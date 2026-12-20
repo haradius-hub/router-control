@@ -22,4 +22,9 @@ grep -q 'without sourcing' "$ROOT_DIR/modules/network.sh"
 grep -q 'Síťová konfigurace nebyla změněna' "$ROOT_DIR/modules/network.sh"
 grep -q 'show_nft_ruleset()' "$ROOT_DIR/modules/firewall.sh"
 grep -q 'show_nft_ruleset ;;' "$ROOT_DIR/modules/firewall.sh"
+grep -q 'validate_dnsmasq_config()' "$ROOT_DIR/modules/dhcp.sh"
+grep -q 'dnsmasq --test --conf-file=' "$ROOT_DIR/modules/dhcp.sh"
+grep -q 'Pouze ověřit konfiguraci dnsmasq' "$ROOT_DIR/modules/dhcp.sh"
+[[ -f "$ROOT_DIR/lib/ip_validation.py" ]]
+[[ -f "$ROOT_DIR/tests/test_ip_validation.py" ]]
 echo "Statické testy router-control: OK"
