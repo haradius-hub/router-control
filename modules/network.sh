@@ -240,7 +240,8 @@ net_backend_menu() {
         "3" "Zálohovat konfigurace před změnou" \
         "4" "Zakázat neaktivního správce sítě (bezpečnostní krok 2)" \
         "5" "Zobrazit fyzické síťové porty (MAC, link, rychlost)" \
-        "6" "Zpět" 3>&1 1>&2 2>&3) || return
+        "6" "Průvodce: připravit návrh WAN/LAN" \
+        "7" "Zpět" 3>&1 1>&2 2>&3) || return
 
     case "$CHOICE" in
         1)
@@ -318,6 +319,7 @@ net_backend_menu() {
             fi
             ;;
         5) show_physical_interfaces ;;
-        6) return ;;
+        6) network_plan_wizard ;;
+        7) return ;;
     esac
 }
