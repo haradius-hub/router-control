@@ -1,4 +1,4 @@
-# router-control v0.3.5
+# router-control v0.3.6
 
 Textové administrační rozhraní pro Debian/Linux router.
 
@@ -107,6 +107,17 @@ Stejnou kontrolu lze spustit příkazem:
 ```bash
 python3 lib/network_config.py validate /var/lib/router-control/ip-plan.json
 ```
+
+## WAN PPPoE a VLAN – datový návrh
+
+Datový model WAN nyní přijímá režim IPv4 `pppoe` a volitelné VLAN ID 1–4094.
+VLAN ID může zůstat prázdné (`null`), protože ne každý poskytovatel VLAN vyžaduje.
+Přihlašovací jméno ani heslo se do `ip-plan.json` neukládají. PPPoE návrh je
+zatím pouze validační; nevytváří VLAN rozhraní, nespouští `pppd` a nemění síť.
+
+Průvodce pro zadání přihlašovacích údajů bude mít možnost heslo dočasně zobrazit
+a znovu skrýt. Výchozí zobrazení zůstane skryté. Tajné údaje budou řešeny
+samostatným zabezpečeným úložištěm, nikoli argumenty příkazové řádky nebo logy.
 
 ## Aktivní firewall
 
