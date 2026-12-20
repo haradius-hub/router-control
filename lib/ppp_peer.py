@@ -31,6 +31,7 @@ except ImportError:  # Direct execution: python3 lib/ppp_peer.py
         _read_regular_at,
         _pppd_quote,
         load_saved_username,
+        validate_credentials,
     )
 
 PEER_DIR_NAME = "peers"
