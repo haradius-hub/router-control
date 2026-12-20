@@ -367,8 +367,8 @@ network_config_plan_wizard() {
         "LAN IPv4 adresa/prefix" 7 1 "" 7 29 32 0 \
         "DHCPv4 rozsah od" 8 1 "" 8 29 32 0 \
         "DHCPv4 rozsah do" 9 1 "" 9 29 32 0 \
-        "LAN IPv6 režim" 10 1 "slaac" 10 29 18 0 \
-        "LAN IPv6 prefix (/64)" 11 1 "" 11 29 42 0 \
+        "LAN IPv6 prefix (/64)" 10 1 "" 10 29 42 0 \
+        "LAN IPv6 režim" 11 1 "slaac" 11 29 18 0 \
         3>&1 1>&2 2>&3) || return
     IFS='|' read -r -a fields <<< "$form_output"
     if (( ${#fields[@]} != 11 )); then
@@ -386,7 +386,7 @@ network_config_plan_wizard() {
         --wan-ipv6-mode "${fields[3]}" --wan-ipv6-address "${fields[4]}" --wan-ipv6-gateway "${fields[5]}" \
         --lan-interfaces "$lan_csv" --lan-macs "$lan_mac_csv" --lan-ipv4-address "${fields[6]}" \
         --dhcp4-start "${fields[7]}" --dhcp4-end "${fields[8]}" \
-        --lan-ipv6-mode "${fields[9]}" --lan-ipv6-prefix "${fields[10]}" >"$err_file" 2>&1; then
+        --lan-ipv6-mode "${fields[10]}" --lan-ipv6-prefix "${fields[9]}" >"$err_file" 2>&1; then
         whiptail --title "$TITLE - IP plán uložen" --scrolltext --msgbox \
             "$(cat "$err_file") Soubor: $plan_file. WAN/LAN porty zatím nejsou přemostěny a konfigurace nebyla aplikována." 13 78
     else
