@@ -408,6 +408,10 @@ pppoe_credentials_wizard() {
             "Nejprve vytvořte a ověřte IP plán v režimu PPPoE. Soubor nebyl nalezen nebo není běžným souborem:\n$plan_file" 10 76
         return
     fi
+    if [[ -e /etc/ppp/router-control/pppoe.secret || -L /etc/ppp/router-control/pppoe.secret ]]; then
+        whiptail --defaultno --yesno \
+            "PPPoE přihlašovací údaje již existují. Opravdu je chcete nahradit novými?" 9 66 || return
+    fi
 
     if python3 "$SCRIPT_DIR/lib/ppp_secrets.py" configure "$plan_file"; then
         whiptail --title "$TITLE - PPPoE údaje" --msgbox \
