@@ -6,21 +6,27 @@ PACKAGE="router-control-v$VERSION"
 OUTPUT_DIR="${1:-$ROOT_DIR/dist}"
 SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-0}"
 
-for item in router-menu config/router.conf lib/validation.sh modules tests/test-static.sh; do
+for item in router-menu config/router.conf lib/validation.sh lib/ip_validation.py modules tests/test-static.sh tests/test_ip_validation.py; do
     [[ -e "$ROOT_DIR/$item" ]] || { echo "Chybí povinná položka: $item" >&2; exit 1; }
 done
 for cmd in bash tar gzip sha256sum python3; do
     command -v "$cmd" >/dev/null || { echo "Chybí příkaz: $cmd" >&2; exit 1; }
 done
 
-echo "[1/4] Kontrola syntaxe Bash..."
+echo "[1/5] Kontrola syntaxe Bash..."
 while IFS= read -r -d '' file; do bash -n "$file"; done < <(
     find "$ROOT_DIR" -type f \( -name '*.sh' -o -name router-menu \) \
         -not -path '*/.git/*' -not -path '*/dist/*' -print0
 )
 
-echo "[2/4] Statické testy..."
+echo "[2/5] Statické testy..."
 bash "$ROOT_DIR/tests/test-static.sh"
+
+echo "[3/5] Python unit testy IPv4/IPv6..."
+(
+    cd "$ROOT_DIR"
+    python3 -m unittest discover -s tests -p 'test_*.py' -v
+)
 
 mkdir -p "$OUTPUT_DIR"
 TMP_DIR="$(mktemp -d)"
@@ -32,7 +38,7 @@ rm -rf "$STAGE/.git" "$STAGE/dist"
 find "$STAGE" -type f \( -name '*.bak*' -o -name '*~' -o -name '*.swp' -o -name '*.pyc' \) -delete
 find "$STAGE" -type d \( -name '__pycache__' -o -name '.pytest_cache' \) -prune -exec rm -rf {} +
 
-echo "[3/4] Vytváření reprodukovatelného archivu..."
+echo "[4/5] Vytváření reprodukovatelného archivu..."
 tar --sort=name --mtime="@$SOURCE_DATE_EPOCH" --owner=0 --group=0 --numeric-owner \
     -cf "$TMP_DIR/$PACKAGE.tar" -C "$TMP_DIR" "$PACKAGE"
 gzip -n -9 "$TMP_DIR/$PACKAGE.tar"
@@ -40,7 +46,7 @@ mv "$TMP_DIR/$PACKAGE.tar.gz" "$OUTPUT_DIR/$PACKAGE.tar.gz"
 chmod 644 "$OUTPUT_DIR/$PACKAGE.tar.gz"
 (cd "$OUTPUT_DIR" && sha256sum "$PACKAGE.tar.gz" > "$PACKAGE.tar.gz.sha256")
 
-echo "[4/4] Ověření archivu..."
+echo "[5/5] Ověření archivu..."
 tar -tzf "$OUTPUT_DIR/$PACKAGE.tar.gz" >/dev/null
 (cd "$OUTPUT_DIR" && sha256sum -c "$PACKAGE.tar.gz.sha256")
 echo "Hotovo: $OUTPUT_DIR/$PACKAGE.tar.gz"
