@@ -204,8 +204,8 @@ def _extract_managed_username(data: bytes, expected_reference: str) -> str:
 def load_saved_username(*, ppp_dir: str | Path = PPPD_DIR, require_root: bool = True) -> str:
     """Return the configured PPPoE username after verifying both auth references."""
     directory = Path(ppp_dir)
-    if not directory.is_absolute():
-        raise CredentialsError("Cesta k PPP konfiguraci musí být absolutní.")
+    if not directory.is_absolute() or ".." in directory.parts:
+        raise CredentialsError("Cesta k PPP konfiguraci musí být absolutní a nesmí obsahovat '..'.")
     if require_root and os.geteuid() != 0:
         raise CredentialsError("Čtení PPPoE údajů vyžaduje oprávnění root.")
     ppp_dir_fd = _check_directory(directory, require_root=require_root)
@@ -237,11 +237,11 @@ def load_saved_username(*, ppp_dir: str | Path = PPPD_DIR, require_root: bool = 
 
         secret_reference = "@" + str(directory / SECRET_DIR_NAME / SECRET_FILE_NAME)
         pap_username = _extract_managed_username(
-            _read_regular_at(ppp_dir_fd, PAP_FILE_NAME, require_root=require_root),
+            _read_private_at(ppp_dir_fd, PAP_FILE_NAME, require_root=require_root),
             secret_reference,
         )
         chap_username = _extract_managed_username(
-            _read_regular_at(ppp_dir_fd, CHAP_FILE_NAME, require_root=require_root),
+            _read_private_at(ppp_dir_fd, CHAP_FILE_NAME, require_root=require_root),
             secret_reference,
         )
         if pap_username != chap_username:
@@ -253,6 +253,28 @@ def load_saved_username(*, ppp_dir: str | Path = PPPD_DIR, require_root: bool = 
         if secret_dir_fd >= 0:
             os.close(secret_dir_fd)
         os.close(ppp_dir_fd)
+
+
+def _read_private_at(dir_fd: int, name: str, *, require_root: bool) -> bytes:
+    try:
+        fd = os.open(name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=dir_fd)
+    except OSError as exc:
+        raise CredentialsError(f"Soubor {name} chybí nebo není bezpečný.") from exc
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:
+            raise CredentialsError(f"Soubor {name} musí být běžný soubor s právy 600.")
+        if require_root and info.st_uid != 0:
+            raise CredentialsError(f"Soubor {name} musí vlastnit root.")
+        chunks: list[bytes] = []
+        while True:
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                break
+            chunks.append(chunk)
+        return b"".join(chunks)
+    finally:
+        os.close(fd)
 
 
 def _ensure_secret_directory(ppp_dir_fd: int, *, require_root: bool) -> int:
@@ -286,8 +308,8 @@ def store_credentials(
     """Store PPPoE credentials without exposing the password in argv or logs."""
     validate_credentials(username, password)
     directory = Path(ppp_dir)
-    if not directory.is_absolute():
-        raise CredentialsError("Cesta k PPP konfiguraci musí být absolutní.")
+    if not directory.is_absolute() or ".." in directory.parts:
+        raise CredentialsError("Cesta k PPP konfiguraci musí být absolutní a nesmí obsahovat '..'.")
     if require_root and os.geteuid() != 0:
         raise CredentialsError("Uložení PPPoE údajů vyžaduje oprávnění root.")
 
