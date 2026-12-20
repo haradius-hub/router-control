@@ -26,6 +26,7 @@ grep -q 'network_config_plan_check()' "$ROOT_DIR/modules/network.sh"
 grep -q 'network_config_plan_check ;;' "$ROOT_DIR/modules/network.sh"
 grep -q 'pppoe_credentials_wizard()' "$ROOT_DIR/modules/network.sh"
 grep -q 'ppp_secrets.py" configure' "$ROOT_DIR/modules/network.sh"
+grep -q '10) pppoe_credentials_wizard ;;' "$ROOT_DIR/modules/network.sh"
 [[ -f "$ROOT_DIR/lib/ppp_secrets.py" ]]
 [[ -f "$ROOT_DIR/tests/test_ppp_secrets.py" ]]
 grep -q 'without sourcing' "$ROOT_DIR/modules/network.sh"
