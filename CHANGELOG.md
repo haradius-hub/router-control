@@ -1,5 +1,12 @@
 # Změny
 
+## 0.3.6
+
+- Datový model WAN rozšířen o režim PPPoE a volitelné VLAN ID (1–4094).
+- PPPoE přihlašovací údaje nejsou součástí IP plánu; bezpečné zadávání a ukládání bude samostatná etapa.
+- Přidány testy PPPoE, VLAN a odmítnutí nepodporované statické IPv6 konfigurace PPPoE.
+- Průvodce bude při zadávání hesla nabízet přepnutí zobrazení/skrytí; zatím není implementováno GUI ani připojení.
+
 ## 0.3.5
 
 - Přidán společný datový model síťového návrhu pro IPv4 a IPv6.
