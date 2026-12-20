@@ -1,4 +1,4 @@
-# router-control v0.3.9
+# router-control v0.3.10
 
 Textové administrační rozhraní pro Debian/Linux router.
 
@@ -34,7 +34,7 @@ chmod +x build-release.sh
 ./build-release.sh
 ```
 
-Vznikne `dist/router-control-v0.3.9.tar.gz` a odpovídající SHA-256 soubor.
+Vznikne `dist/router-control-v0.3.10.tar.gz` a odpovídající SHA-256 soubor.
 Jiný výstupní adresář lze zadat jako první argument. Skript ověří Bash syntaxi,
 statické testy, Python unit testy IPv4/IPv6, obsah archivu a kontrolní součet.
 Výchozí `SOURCE_DATE_EPOCH=0` zajišťuje reprodukovatelné časové značky.
@@ -45,8 +45,8 @@ Kontrola archivu a rozbalení:
 
 ```bash
 cd dist
-sha256sum -c router-control-v0.3.9.tar.gz.sha256
-tar -xzf router-control-v0.3.9.tar.gz
+sha256sum -c router-control-v0.3.10.tar.gz.sha256
+tar -xzf router-control-v0.3.10.tar.gz
 ```
 
 Na cílovém routeru umístěte rozbalený adresář například do
@@ -126,8 +126,9 @@ Heslo se ukládá do /etc/ppp/router-control/pppoe.secret s právy 600
 v adresáři s právy 700. Standardní /etc/ppp/pap-secrets a
 /etc/ppp/chap-secrets obsahují pouze uživatelské jméno a odkaz na tento
 soubor, nikoli samotné heslo. Existující obsah těchto souborů mimo spravovaný
-blok router-control se zachovává. Ukládání vyžaduje root. Údaje nejsou součástí
-IP plánu, argumentů příkazové řádky ani výpisů aplikace.
+blok router-control se zachovává. Ukládání vyžaduje root a nainstalovaný balíček ppp. Údaje nejsou součástí
+IP plánu, argumentů příkazové řádky ani výpisů aplikace. Při chybě zápisu se
+aplikace pokusí obnovit původní PAP/CHAP soubory i heslo.
 
 Po uložení přihlašovacích údajů lze volbou **Připravit PPPoE profil (bez připojení)**
 vytvořit /etc/ppp/peers/router-control. Profil používá Debian plugin
