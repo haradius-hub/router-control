@@ -60,7 +60,11 @@ Nabídka obsahuje také kontrolu uloženého návrhu: ověřuje, zda rozhraní s
 
 Průvodce zatím vytváří pouze návrh. **Nemění aktivní síť, názvy rozhraní, IP adresy, routování ani firewall.** Aplikace návrhu bude samostatná pozdější etapa s validací a možností rollbacku.
 
-## Aktivní firewall\n\nV nabídce Firewall a proxy lze zobrazit právě načtený nftables ruleset včetně handle identifikátorů (`nft -a list ruleset`). Počítadla paketů se zobrazí pouze u pravidel, která obsahují příkaz `counter`; tato funkce pravidla nemění.\n\n## Vypnutí doplňků
+## Aktivní firewall
+
+V nabídce Firewall a proxy lze zobrazit právě načtený nftables ruleset včetně handle identifikátorů (`nft -a list ruleset`). Počítadla paketů se zobrazí pouze u pravidel, která obsahují příkaz `counter`; tato funkce pravidla nemění.
+
+## Vypnutí doplňků
 
 V `config/router.conf` lze uvést například:
 
