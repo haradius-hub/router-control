@@ -1,4 +1,4 @@
-# router-control v0.3.1
+# router-control v0.3.2
 
 Textové administrační rozhraní pro Debian/Linux router.
 
@@ -32,7 +32,7 @@ chmod +x build-release.sh
 ./build-release.sh
 ```
 
-Vznikne `dist/router-control-v0.3.1.tar.gz` a odpovídající SHA-256 soubor.
+Vznikne `dist/router-control-v0.3.2.tar.gz` a odpovídající SHA-256 soubor.
 Jiný výstupní adresář lze zadat jako první argument. Skript ověří Bash syntaxi,
 statické testy, obsah archivu a kontrolní součet. Výchozí
 `SOURCE_DATE_EPOCH=0` zajišťuje reprodukovatelné časové značky.
@@ -43,8 +43,8 @@ Kontrola archivu a rozbalení:
 
 ```bash
 cd dist
-sha256sum -c router-control-v0.3.1.tar.gz.sha256
-tar -xzf router-control-v0.3.1.tar.gz
+sha256sum -c router-control-v0.3.2.tar.gz.sha256
+tar -xzf router-control-v0.3.2.tar.gz
 ```
 
 Na cílovém routeru umístěte rozbalený adresář například do
@@ -56,7 +56,7 @@ Před síťovými změnami mějte lokální nebo alternativní přístup k route
 
 V nabídce Správce sítě lze spustit průvodce, který zobrazí fyzické síťové karty a uloží výběr WAN a LAN portů do `/var/lib/router-control/network-plan.conf`. Soubor obsahuje názvy rozhraní i MAC adresy, aby bylo možné později ověřit, že se porty nezměnily.
 
-Průvodce zatím vytváří pouze návrh. **Nemění aktivní síť, názvy rozhraní, IP adresy, routování ani firewall.** Aplikace návrhu bude samostatná pozdější etapa s validací a možností rollbacku.
+Nabídka obsahuje také kontrolu uloženého návrhu: ověřuje, zda rozhraní stále existují a zda odpovídají uložené MAC adresy. Kontrolní rutina soubor nespouští jako shellový skript.\n\nPrůvodce zatím vytváří pouze návrh. **Nemění aktivní síť, názvy rozhraní, IP adresy, routování ani firewall.** Aplikace návrhu bude samostatná pozdější etapa s validací a možností rollbacku.
 
 ## Vypnutí doplňků
 
