@@ -1,5 +1,14 @@
 # Změny
 
+## 0.3.8
+
+- Přidán bezpečný modul pro interaktivní zadání PPPoE uživatelského jména a hesla.
+- Heslo je ve formuláři standardně skryté; F2 dočasně přepíná zobrazení a skrytí. Heslo se zadává dvakrát.
+- Tajemství se ukládá do samostatného root-only souboru; PAP/CHAP soubory obsahují jen uživatelské jméno a nepřímý odkaz na tajemství.
+- Existující položky v pap-secrets a chap-secrets mimo spravovaný blok zůstávají zachovány.
+- Přidána automatická testovací sada bezpečného ukládání a kontrola zahrnutí do release archivu.
+- Zatím se nevytváří PPP peer konfigurace, nespouští pppd ani nemění síť.
+
 ## 0.3.7
 
 - Textový průvodce WAN/IP návrhu nyní nabízí režim PPPoE a volitelné VLAN ID 1–4094.
