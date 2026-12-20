@@ -401,6 +401,26 @@ network_config_plan_wizard() {
     fi
 }
 
+pppoe_credentials_wizard() {
+    local plan_file="${NETWORK_PLAN_DIR:-/var/lib/router-control}/ip-plan.json"
+    if [[ ! -f "$plan_file" || -L "$plan_file" ]]; then
+        whiptail --title "$TITLE - PPPoE údaje" --msgbox \
+            "Nejprve vytvořte a ověřte IP plán v režimu PPPoE. Soubor nebyl nalezen nebo není běžným souborem:\n$plan_file" 10 76
+        return
+    fi
+
+    if python3 "$SCRIPT_DIR/lib/ppp_secrets.py" configure "$plan_file"; then
+        whiptail --title "$TITLE - PPPoE údaje" --msgbox \
+            "Přihlašovací údaje byly uloženy do zabezpečeného úložiště PPP. Heslo není součástí IP plánu ani výpisů. Aktivní síť se nezměnila." 10 76
+    else
+        local result=$?
+        if (( result != 130 )); then
+            whiptail --title "$TITLE - PPPoE údaje" --msgbox \
+                "Přihlašovací údaje nebyly uloženy. Zkontrolujte hlášení v terminálu. Aktivní síť se nezměnila." 9 74
+        fi
+    fi
+}
+
 network_config_plan_check() {
     local plan_file="${NETWORK_PLAN_DIR:-/var/lib/router-control}/ip-plan.json"
     local err_file="$TMP_DIR/ip-plan-check.err"
@@ -440,7 +460,8 @@ net_backend_menu() {
         "7" "Zkontrolovat uložený návrh WAN/LAN portů" \
         "8" "Průvodce: připravit IPv4/IPv6 a DHCP návrh" \
         "9" "Zkontrolovat uložený IPv4/IPv6 návrh" \
-        "10" "Zpět" 3>&1 1>&2 2>&3) || return
+        "10" "Nastavit PPPoE přihlašovací údaje" \
+        "11" "Zpět" 3>&1 1>&2 2>&3) || return
 
     case "$CHOICE" in
         1)
@@ -522,6 +543,7 @@ net_backend_menu() {
         7) network_plan_check ;;
         8) network_config_plan_wizard ;;
         9) network_config_plan_check ;;
-        10) return ;;
+        10) pppoe_credentials_wizard ;;
+        11) return ;;
     esac
 }
