@@ -1,5 +1,12 @@
 # Změny
 
+## 0.3.7
+
+- Textový průvodce WAN/IP návrhu nyní nabízí režim PPPoE a volitelné VLAN ID 1–4094.
+- Předávání VLAN ID do validačního CLI je podmíněné neprázdnou hodnotou; prázdné pole zůstává null.
+- Rozšířen CLI test tak, aby ověřil vytvoření a načtení PPPoE návrhu s VLAN a nepřítomnost přihlašovacích údajů.
+- PPPoE je stále pouze datový návrh. Přihlašovací údaje, VLAN rozhraní ani připojení se nevytvářejí a síť se nemění.
+
 ## 0.3.6
 
 - Datový model WAN rozšířen o režim PPPoE a volitelné VLAN ID (1–4094).
