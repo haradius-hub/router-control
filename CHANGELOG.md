@@ -1,5 +1,14 @@
 # Změny
 
+## 0.3.5
+
+- Přidán společný datový model síťového návrhu pro IPv4 a IPv6.
+- Přidán průvodce pro výběr WAN/LAN portů a návrh WAN IPv4/IPv6 režimů, LAN IPv4, DHCPv4 a LAN IPv6 prefixu.
+- Validace kontroluje adresní rodiny, statické brány, překryvy podsítí, DHCP rozsah, prefix /64 a duplicity rozhraní.
+- Návrhy se ukládají atomicky jako JSON s omezenými přístupovými právy a lze je samostatně ověřit.
+- Návrh je pouze datový; nevytváří bridge a nemění aktivní síť, DHCP/DNS, Router Advertisements ani firewall.
+- Přidány unit testy konfiguračního modelu a rozšířeny statické kontroly i release balení.
+
 ## 0.3.4
 
 - Přidána read-only kontrola konfigurace dnsmasq pomocí `dnsmasq --test`; služba se nerestartuje.
@@ -14,7 +23,6 @@
 - Přidán přehled právě načteného nftables rulesetu včetně handle identifikátorů.
 - Zobrazení počítadel paketů, pokud jsou součástí konkrétních pravidel; funkce je pouze pro čtení.
 
-
 ## 0.3.2
 
 - Přidán bezpečný průvodce pro návrh rolí WAN/LAN podle fyzických síťových karet.
@@ -22,7 +30,6 @@
 - Přidána kontrola uloženého návrhu WAN/LAN bez spouštění jeho obsahu.
 - Kontrola porovnává existenci rozhraní a uložené MAC adresy.
 - Průvodce zatím nemění aktivní síťovou konfiguraci; slouží jako příprava pro další etapu.
-
 
 ## 0.3.1
 
