@@ -390,6 +390,7 @@ net_backend_menu() {
             ;;
         5) show_physical_interfaces ;;
         6) network_plan_wizard ;;
-        7) network_plan_check ;;\n        8) return ;;
+        7) network_plan_check ;;
+        8) return ;;
     esac
 }
