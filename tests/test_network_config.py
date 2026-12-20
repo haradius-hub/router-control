@@ -35,6 +35,26 @@ class NetworkConfigTests(unittest.TestCase):
     def test_valid_dual_stack_plan(self):
         self.assertEqual(validate_plan(sample_plan()), [])
 
+    def test_valid_pppoe_without_credentials_in_plan(self):
+        plan = sample_plan(wan_ipv4_mode="pppoe", wan_ipv6_mode="auto")
+        self.assertEqual(validate_plan(plan), [])
+        self.assertNotIn("username", plan["wan"])
+        self.assertNotIn("password", plan["wan"])
+
+    def test_pppoe_vlan_is_optional_and_validated(self):
+        self.assertEqual(validate_plan(sample_plan(wan_ipv4_mode="pppoe", wan_vlan_id=848)), [])
+        for invalid in (0, 4095, "848", True):
+            with self.subTest(vlan_id=invalid):
+                errors = validate_plan(sample_plan(wan_vlan_id=invalid))
+                self.assertTrue(any("VLAN ID" in error for error in errors))
+
+    def test_pppoe_rejects_physical_static_ipv6(self):
+        errors = validate_plan(sample_plan(
+            wan_ipv4_mode="pppoe", wan_ipv6_mode="static",
+            wan_ipv6_address="2001:db8:1::10/64", wan_ipv6_gateway="2001:db8:1::1",
+        ))
+        self.assertTrue(any("PPPoE" in error for error in errors))
+
     def test_static_ipv4_and_ipv6_wan(self):
         plan = sample_plan(
             wan_ipv4_mode="static",
@@ -142,6 +162,7 @@ class NetworkConfigTests(unittest.TestCase):
                     "--wan-interface", "enp1s0",
                     "--wan-mac", "02:00:00:00:00:01",
                     "--wan-ipv4-mode", "dhcp",
+                    "--wan-vlan-id", "848",
                     "--wan-ipv6-mode", "auto",
                     "--lan-interfaces", "enp2s0,enp3s0",
                     "--lan-macs", "02:00:00:00:00:02,02:00:00:00:00:03",
