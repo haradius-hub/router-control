@@ -1,4 +1,4 @@
-# router-control v0.3.7
+# router-control v0.3.8
 
 Textové administrační rozhraní pro Debian/Linux router.
 
@@ -32,7 +32,7 @@ chmod +x build-release.sh
 ./build-release.sh
 ```
 
-Vznikne `dist/router-control-v0.3.7.tar.gz` a odpovídající SHA-256 soubor.
+Vznikne `dist/router-control-v0.3.8.tar.gz` a odpovídající SHA-256 soubor.
 Jiný výstupní adresář lze zadat jako první argument. Skript ověří Bash syntaxi,
 statické testy, Python unit testy IPv4/IPv6, obsah archivu a kontrolní součet.
 Výchozí `SOURCE_DATE_EPOCH=0` zajišťuje reprodukovatelné časové značky.
@@ -43,8 +43,8 @@ Kontrola archivu a rozbalení:
 
 ```bash
 cd dist
-sha256sum -c router-control-v0.3.7.tar.gz.sha256
-tar -xzf router-control-v0.3.7.tar.gz
+sha256sum -c router-control-v0.3.8.tar.gz.sha256
+tar -xzf router-control-v0.3.8.tar.gz
 ```
 
 Na cílovém routeru umístěte rozbalený adresář například do
@@ -115,9 +115,20 @@ VLAN ID může zůstat prázdné (`null`), protože ne každý poskytovatel VLAN
 Přihlašovací jméno ani heslo se do `ip-plan.json` neukládají. PPPoE návrh je
 zatím pouze validační; nevytváří VLAN rozhraní, nespouští `pppd` a nemění síť.
 
-Průvodce pro zadání přihlašovacích údajů bude mít možnost heslo dočasně zobrazit
-a znovu skrýt. Výchozí zobrazení zůstane skryté. Tajné údaje budou řešeny
-samostatným zabezpečeným úložištěm, nikoli argumenty příkazové řádky nebo logy.
+V nabídce Správce sítě je volba **Nastavit PPPoE přihlašovací údaje**.
+Je dostupná pouze tehdy, když uložený a ověřený IP plán používá PPPoE.
+Formulář má skryté heslo jako výchozí stav; klávesa F2 jej dočasně zobrazí
+a dalším stiskem znovu skryje. Heslo se zadává dvakrát pro kontrolu překlepu.
+
+Heslo se ukládá do /etc/ppp/router-control/pppoe.secret s právy 600
+v adresáři s právy 700. Standardní /etc/ppp/pap-secrets a
+/etc/ppp/chap-secrets obsahují pouze uživatelské jméno a odkaz na tento
+soubor, nikoli samotné heslo. Existující obsah těchto souborů mimo spravovaný
+blok router-control se zachovává. Ukládání vyžaduje root. Údaje nejsou součástí
+IP plánu, argumentů příkazové řádky ani výpisů aplikace.
+
+Tato etapa pouze ukládá autentizační údaje. Nevytváří PPP peer konfiguraci,
+nespouští pppd, nevytváří VLAN rozhraní a nemění aktivní síť.
 
 ## Aktivní firewall
 
