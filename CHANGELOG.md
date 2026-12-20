@@ -5,7 +5,8 @@
 - Přidán bezpečný průvodce pro návrh rolí WAN/LAN podle fyzických síťových karet.
 - Návrh ukládá názvy rozhraní a MAC adresy do `/var/lib/router-control/network-plan.conf`.
 - Přidána kontrola uloženého návrhu WAN/LAN bez spouštění jeho obsahu.
-- Kontrola porovnává existenci rozhraní a uložené MAC adresy.\n- Průvodce zatím nemění aktivní síťovou konfiguraci; slouží jako příprava pro další etapu.
+- Kontrola porovnává existenci rozhraní a uložené MAC adresy.
+- Průvodce zatím nemění aktivní síťovou konfiguraci; slouží jako příprava pro další etapu.
 
 
 ## 0.3.1
