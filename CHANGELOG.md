@@ -1,5 +1,11 @@
 # Změny
 
+## 0.3.3
+
+- Přidán přehled právě načteného nftables rulesetu včetně handle identifikátorů.
+- Zobrazení počítadel paketů, pokud jsou součástí konkrétních pravidel; funkce je pouze pro čtení.
+
+
 ## 0.3.2
 
 - Přidán bezpečný průvodce pro návrh rolí WAN/LAN podle fyzických síťových karet.
