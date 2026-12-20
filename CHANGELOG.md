@@ -1,5 +1,12 @@
 # Změny
 
+## 0.3.2
+
+- Přidán bezpečný průvodce pro návrh rolí WAN/LAN podle fyzických síťových karet.
+- Návrh ukládá názvy rozhraní a MAC adresy do `/var/lib/router-control/network-plan.conf`.
+- Průvodce zatím nemění aktivní síťovou konfiguraci; slouží jako příprava pro další etapu.
+
+
 ## 0.3.1
 
 - Oddělení povinných základních modulů v `modules/` od volitelných doplňků v `modules/extra/`.
