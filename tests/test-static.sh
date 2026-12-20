@@ -24,6 +24,10 @@ grep -q -- '--wan-vlan-id' "$ROOT_DIR/modules/network.sh"
 grep -q 'network_config_plan_wizard ;;' "$ROOT_DIR/modules/network.sh"
 grep -q 'network_config_plan_check()' "$ROOT_DIR/modules/network.sh"
 grep -q 'network_config_plan_check ;;' "$ROOT_DIR/modules/network.sh"
+grep -q 'pppoe_credentials_wizard()' "$ROOT_DIR/modules/network.sh"
+grep -q 'ppp_secrets.py" configure' "$ROOT_DIR/modules/network.sh"
+[[ -f "$ROOT_DIR/lib/ppp_secrets.py" ]]
+[[ -f "$ROOT_DIR/tests/test_ppp_secrets.py" ]]
 grep -q 'without sourcing' "$ROOT_DIR/modules/network.sh"
 grep -q 'Síťová konfigurace nebyla změněna' "$ROOT_DIR/modules/network.sh"
 grep -q 'show_nft_ruleset()' "$ROOT_DIR/modules/firewall.sh"
