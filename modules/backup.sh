@@ -96,6 +96,17 @@ restore_backup() {
                     continue
                 fi
 
+                if [[ -f "$SELECTED.sha256" ]]; then
+                    if ! (cd "$(dirname "$SELECTED")" && sha256sum -c "$(basename "$SELECTED").sha256") >/dev/null 2>&1; then
+                        whiptail --title "Chybný kontrolní součet" --msgbox \
+                            "SHA-256 kontrola archivu $SELECTED_NAME selhala. Obnova byla zablokována." 10 70
+                        continue
+                    fi
+                else
+                    whiptail --defaultno --yesno \
+                        "Archiv nemá soubor SHA-256 (pravděpodobně starší záloha). Přesto pokračovat?" 10 68 || continue
+                fi
+
                 whiptail --defaultno --yesno \
                     "Obnovit $SELECTED_NAME do /?\n\nZměny v síti aplikujte ručně (kvůli SSH)." \
                     12 64 || continue
