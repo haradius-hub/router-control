@@ -151,7 +151,7 @@ network_plan_wizard() {
     fi
 
     for iface in "${interfaces[@]}"; do
-        info=$(ip -brief addr show dev "$iface" 2>/dev/null | tr '\\n' ' ')
+        info=$(ip -brief addr show dev "$iface" 2>/dev/null | tr '\n' ' ')
         menu_args+=("$iface" "MAC $(cat "/sys/class/net/$iface/address") | ${info:-bez IP adresy}")
     done
 
@@ -202,19 +202,19 @@ network_plan_wizard() {
     fi
     tmp_file=$(mktemp "$state_dir/.network-plan.XXXXXX") || return
     {
-        printf '# Návrh rolí rozhraní vytvořený Router Control Center.\\n'
-        printf '# Pouze návrh: tento soubor nebyl aplikován do síťové konfigurace.\\n'
-        printf 'WAN_IFACE=%q\\n' "$wan"
-        printf 'WAN_MAC=%q\\n' "$mac"
+        printf '# Návrh rolí rozhraní vytvořený Router Control Center.\n'
+        printf '# Pouze návrh: tento soubor nebyl aplikován do síťové konfigurace.\n'
+        printf 'WAN_IFACE=%q\n' "$wan"
+        printf 'WAN_MAC=%q\n' "$mac"
         printf 'LAN_IFACES=('
         printf ' %q' "${lan_ifaces[@]}"
-        printf ' )\\nLAN_MACS=('
+        printf ' )\nLAN_MACS=('
         printf ' %q' "${lan_macs[@]}"
-        printf ' )\\n'
+        printf ' )\n'
     } > "$tmp_file" && chmod 600 "$tmp_file" && mv -f -- "$tmp_file" "$plan_file"
     if [[ $? -eq 0 ]]; then
         whiptail --title "$TITLE - Návrh uložen" --msgbox \
-            "Návrh WAN/LAN byl uložen do:\\n$plan_file\\n\\nWAN: $wan\\nLAN: ${lan_ifaces[*]}\\n\\nSíťová konfigurace nebyla změněna." 13 72
+            "Návrh WAN/LAN byl uložen do:\n$plan_file\n\nWAN: $wan\nLAN: ${lan_ifaces[*]}\n\nSíťová konfigurace nebyla změněna." 13 72
     else
         rm -f -- "$tmp_file"
         whiptail --msgbox "Návrh se nepodařilo bezpečně uložit." 8 56
