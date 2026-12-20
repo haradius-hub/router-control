@@ -296,7 +296,7 @@ network_plan_check() {
 network_config_plan_wizard() {
     local state_dir="${NETWORK_PLAN_DIR:-/var/lib/router-control}"
     local plan_file="$state_dir/ip-plan.json"
-    local iface mac wan="" lan_output="" form_output="" err_file="$TMP_DIR/ip-plan.err"
+    local iface mac wan="" wan_mac="" lan_mac_csv="" lan_output="" form_output="" err_file="$TMP_DIR/ip-plan.err"
     local -a interfaces=() menu_args=() lan_args=() fields=()
     local path
 
@@ -319,6 +319,11 @@ network_config_plan_wizard() {
     wan=$(whiptail --title "$TITLE - IP plán" --menu \
         "Vyberte WAN port. Výběr je pouze návrh." 20 76 10 "${menu_args[@]}" \
         3>&1 1>&2 2>&3) || return
+    wan_mac=$(cat "/sys/class/net/$wan/address" 2>/dev/null || true)
+    [[ "$wan_mac" =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ]] || {
+        whiptail --msgbox "WAN port nemá platnou MAC adresu." 8 52
+        return
+    }
 
     for iface in "${interfaces[@]}"; do
         [[ "$iface" == "$wan" ]] && continue
@@ -339,8 +344,15 @@ network_config_plan_wizard() {
             whiptail --msgbox "Neplatný LAN port. Návrh nebyl uložen." 8 54
             return
         }
+        mac=$(cat "/sys/class/net/$iface/address" 2>/dev/null || true)
+        [[ "$mac" =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ]] || {
+            whiptail --msgbox "LAN port $iface nemá platnou MAC adresu." 8 58
+            return
+        }
         [[ -n "$lan_csv" ]] && lan_csv+=","
+        [[ -n "$lan_mac_csv" ]] && lan_mac_csv+=","
         lan_csv+="$iface"
+        lan_mac_csv+="$mac"
     done <<< "$lan_output"
 
     form_output=$(whiptail --title "$TITLE - IPv4 / IPv6 konfigurace" --form \
@@ -369,10 +381,10 @@ network_config_plan_wizard() {
     fi
     : >"$err_file"
     if python3 "$SCRIPT_DIR/lib/network_config.py" create "$plan_file" \
-        --wan-interface "$wan" \
+        --wan-interface "$wan" --wan-mac "$wan_mac" \
         --wan-ipv4-mode "${fields[0]}" --wan-ipv4-address "${fields[1]}" --wan-ipv4-gateway "${fields[2]}" \
         --wan-ipv6-mode "${fields[3]}" --wan-ipv6-address "${fields[4]}" --wan-ipv6-gateway "${fields[5]}" \
-        --lan-interfaces "$lan_csv" --lan-ipv4-address "${fields[6]}" \
+        --lan-interfaces "$lan_csv" --lan-macs "$lan_mac_csv" --lan-ipv4-address "${fields[6]}" \
         --dhcp4-start "${fields[7]}" --dhcp4-end "${fields[8]}" \
         --lan-ipv6-mode "${fields[9]}" --lan-ipv6-prefix "${fields[10]}" >"$err_file" 2>&1; then
         whiptail --title "$TITLE - IP plán uložen" --scrolltext --msgbox \
