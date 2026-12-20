@@ -344,8 +344,61 @@ network_config_plan_wizard() {
     done <<< "$lan_output"
 
     form_output=$(whiptail --title "$TITLE - IPv4 / IPv6 konfigurace" --form \
-        "Vyplňte parametry návrhu. Režimy: WAN IPv4 dhcp/static/disabled; WAN IPv6 auto/dhcpv6/static/disabled; LAN IPv6 slaac/dhcpv6/off.\n\nVšechny hodnoty se pouze uloží jako návrh, nic se neaplikuje." \
-        23 94 13 --output-separator 
+        "Vyplňte parametry návrhu. Režimy: WAN IPv4 dhcp/static/disabled; WAN IPv6 auto/dhcpv6/static/disabled; LAN IPv6 slaac/dhcpv6/off. Všechny hodnoty se pouze uloží jako návrh, nic se neaplikuje." \
+        23 94 13 --output-separator "|" \
+        "WAN IPv4 režim" 1 1 "dhcp" 1 29 18 0 \
+        "WAN IPv4 adresa/prefix" 2 1 "" 2 29 32 0 \
+        "WAN IPv4 brána" 3 1 "" 3 29 32 0 \
+        "WAN IPv6 režim" 4 1 "auto" 4 29 18 0 \
+        "WAN IPv6 adresa/prefix" 5 1 "" 5 29 42 0 \
+        "WAN IPv6 brána" 6 1 "" 6 29 42 0 \
+        "LAN IPv4 adresa/prefix" 7 1 "" 7 29 32 0 \
+        "DHCPv4 rozsah od" 8 1 "" 8 29 32 0 \
+        "DHCPv4 rozsah do" 9 1 "" 9 29 32 0 \
+        "LAN IPv6 režim" 10 1 "slaac" 10 29 18 0 \
+        "LAN IPv6 prefix (/64)" 11 1 "" 11 29 42 0 \
+        3>&1 1>&2 2>&3) || return
+    IFS='|' read -r -a fields <<< "$form_output"
+    if (( \${#fields[@]} != 11 )); then
+        whiptail --msgbox "Formulář nevrátil všech 11 očekávaných hodnot. Návrh nebyl uložen." 9 70
+        return
+    fi
+
+    if [[ -e "$plan_file" ]]; then
+        whiptail --defaultno --yesno "Návrh $plan_file již existuje. Přepsat jej?" 8 64 || return
+    fi
+    : >"$err_file"
+    if python3 "$SCRIPT_DIR/lib/network_config.py" create "$plan_file" \
+        --wan-interface "$wan" \
+        --wan-ipv4-mode "\${fields[0]}" --wan-ipv4-address "\${fields[1]}" --wan-ipv4-gateway "\${fields[2]}" \
+        --wan-ipv6-mode "\${fields[3]}" --wan-ipv6-address "\${fields[4]}" --wan-ipv6-gateway "\${fields[5]}" \
+        --lan-interfaces "$lan_csv" --lan-ipv4-address "\${fields[6]}" \
+        --dhcp4-start "\${fields[7]}" --dhcp4-end "\${fields[8]}" \
+        --lan-ipv6-mode "\${fields[9]}" --lan-ipv6-prefix "\${fields[10]}" >"$err_file" 2>&1; then
+        whiptail --title "$TITLE - IP plán uložen" --scrolltext --msgbox \
+            "$(cat "$err_file") Soubor: $plan_file. WAN/LAN porty zatím nejsou přemostěny a konfigurace nebyla aplikována." 13 78
+    else
+        whiptail --title "$TITLE - Chyba validace" --scrolltext --msgbox \
+            "$(cat "$err_file") Návrh nebyl uložen ani aplikován." 14 78
+    fi
+}
+
+network_config_plan_check() {
+    local plan_file="\${NETWORK_PLAN_DIR:-/var/lib/router-control}/ip-plan.json"
+    local err_file="$TMP_DIR/ip-plan-check.err"
+    if [[ ! -e "$plan_file" ]]; then
+        whiptail --msgbox "IP návrh nebyl nalezen: $plan_file" 8 68
+        return
+    fi
+    if python3 "$SCRIPT_DIR/lib/network_config.py" validate "$plan_file" >"$err_file" 2>&1; then
+        whiptail --title "$TITLE - IP plán je platný" --scrolltext --msgbox \
+            "$(cat "$err_file") Uložené hodnoty: $(cat "$plan_file") Aktivní síť se nezměnila." 22 82
+    else
+        whiptail --title "$TITLE - Chybný IP plán" --scrolltext --msgbox \
+            "$(cat "$err_file") Aktivní síť se nezměnila." 12 78
+    fi
+}
+
     local CURRENT HAS_NETD HAS_IFUP CFG_NETD CFG_IFUP CHOICE ERR_FILE
     ERR_FILE="$TMP_DIR/net_backend.err"
 
@@ -448,7 +501,9 @@ network_config_plan_wizard() {
         5) show_physical_interfaces ;;
         6) network_plan_wizard ;;
         7) network_plan_check ;;
-        8) return ;;
+        8) network_config_plan_wizard ;;
+        9) network_config_plan_check ;;
+        10) return ;;
     esac
 }
 \\n' \
