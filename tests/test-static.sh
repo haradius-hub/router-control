@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+core=(system backup network dhcp firewall security diagnostics maintenance)
+extra=(interfaces ssh backup_verify sysctl)
+for m in "${core[@]}"; do
+    [[ -f "$ROOT_DIR/modules/$m.sh" ]] || { echo "Chybí základní modul: $m" >&2; exit 1; }
+done
+for m in "${extra[@]}"; do
+    [[ -f "$ROOT_DIR/modules/extra/$m.sh" ]] || { echo "Chybí doplněk: $m" >&2; exit 1; }
+done
+grep -q 'CORE_MODULES=' "$ROOT_DIR/router-menu"
+grep -q 'EXTRA_MODULES_DIR="$SCRIPT_DIR/modules/extra"' "$ROOT_DIR/router-menu"
+grep -q 'DISABLED_MODULES=()' "$ROOT_DIR/config/router.conf"
+grep -q 'write_archive_checksum' "$ROOT_DIR/modules/backup.sh"
+grep -q 'sha256sum -c' "$ROOT_DIR/modules/extra/backup_verify.sh"
+echo "Statické testy router-control: OK"
