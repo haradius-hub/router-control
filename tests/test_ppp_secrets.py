@@ -97,6 +97,13 @@ class PPPSecretsTests(unittest.TestCase):
             self.store()
         self.assertFalse((outside / SECRET_FILE_NAME).exists())
 
+    def test_rejects_existing_unmanaged_username_without_overwriting(self):
+        original = '"user@example.invalid" * "manually-managed-secret"\n'
+        (self.ppp_dir / PAP_FILE_NAME).write_text(original, encoding="utf-8")
+        with self.assertRaises(CredentialsError):
+            self.store()
+        self.assertEqual((self.ppp_dir / PAP_FILE_NAME).read_text(encoding="utf-8"), original)
+
     def test_rejects_malformed_managed_block_without_overwriting(self):
         original = f"{BEGIN_MARKER}\npartial block\n"
         (self.ppp_dir / PAP_FILE_NAME).write_text(original, encoding="utf-8")
