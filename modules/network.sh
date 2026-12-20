@@ -403,6 +403,11 @@ network_config_plan_wizard() {
 
 pppoe_credentials_wizard() {
     local plan_file="${NETWORK_PLAN_DIR:-/var/lib/router-control}/ip-plan.json"
+    if [[ ! -d /etc/ppp || -L /etc/ppp ]]; then
+        whiptail --title "$TITLE - PPPoE údaje" --msgbox \
+            "Chybí bezpečný adresář /etc/ppp. Nejprve nainstalujte balíček ppp (apt install ppp)." 9 70
+        return
+    fi
     if [[ ! -f "$plan_file" || -L "$plan_file" ]]; then
         whiptail --title "$TITLE - PPPoE údaje" --msgbox \
             "Nejprve vytvořte a ověřte IP plán v režimu PPPoE. Soubor nebyl nalezen nebo není běžným souborem:\n$plan_file" 10 76
