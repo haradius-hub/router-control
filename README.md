@@ -32,7 +32,7 @@ chmod +x build-release.sh
 ./build-release.sh
 ```
 
-Vznikne `dist/router-control-v0.3.4.tar.gz` a odpovídající SHA-256 soubor.
+Vznikne `dist/router-control-v0.3.7.tar.gz` a odpovídající SHA-256 soubor.
 Jiný výstupní adresář lze zadat jako první argument. Skript ověří Bash syntaxi,
 statické testy, Python unit testy IPv4/IPv6, obsah archivu a kontrolní součet.
 Výchozí `SOURCE_DATE_EPOCH=0` zajišťuje reprodukovatelné časové značky.
@@ -83,7 +83,7 @@ Funkce jsou zatím pouze validační základ pro budoucí průvodce. **Nejsou je
 V nabídce Správce sítě je průvodce **připravit IPv4/IPv6 a DHCP návrh**.
 Umožňuje vybrat WAN a LAN fyzické porty a zadat:
 
-- WAN IPv4: DHCP, statická adresa/prefix a brána, nebo vypnuto;
+- WAN IPv4: DHCP, statická adresa/prefix a brána, PPPoE, nebo vypnuto;
 - WAN IPv6: automatická konfigurace (SLAAC), DHCPv6, statická adresa/prefix a brána, nebo vypnuto;
 - LAN IPv4 adresu routeru a DHCPv4 rozsah;
 - LAN IPv6 prefix /64 a režim SLAAC, DHCPv6 nebo vypnuto.
