@@ -43,8 +43,8 @@ Kontrola archivu a rozbalení:
 
 ```bash
 cd dist
-sha256sum -c router-control-v0.3.4.tar.gz.sha256
-tar -xzf router-control-v0.3.4.tar.gz
+sha256sum -c router-control-v0.3.7.tar.gz.sha256
+tar -xzf router-control-v0.3.7.tar.gz
 ```
 
 Na cílovém routeru umístěte rozbalený adresář například do
