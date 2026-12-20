@@ -1,4 +1,4 @@
-# router-control v0.3.6
+# router-control v0.3.7
 
 Textové administrační rozhraní pro Debian/Linux router.
 
