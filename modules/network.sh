@@ -290,6 +290,222 @@ network_plan_check() {
     fi
 }
 
+
+# Build a dual-stack configuration draft. This is data-only: no service or
+# kernel configuration is written and no network command is applied.
+network_config_plan_wizard() {
+    local state_dir="${NETWORK_PLAN_DIR:-/var/lib/router-control}"
+    local plan_file="$state_dir/ip-plan.json"
+    local iface mac wan="" lan_output="" form_output="" err_file="$TMP_DIR/ip-plan.err"
+    local -a interfaces=() menu_args=() lan_args=() fields=()
+    local path
+
+    for path in /sys/class/net/*; do
+        [[ -e "$path/device" ]] || continue
+        iface="${path##*/}"
+        [[ "$iface" =~ ^[A-Za-z0-9_.:-]{1,15}$ ]] || continue
+        mac=$(cat "$path/address" 2>/dev/null || true)
+        [[ "$mac" =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ]] || continue
+        interfaces+=("$iface")
+    done
+    if (( ${#interfaces[@]} < 2 )); then
+        whiptail --msgbox "Pro návrh WAN/LAN jsou potřeba alespoň dvě fyzické síťové karty." 8 68
+        return
+    fi
+
+    for iface in "${interfaces[@]}"; do
+        menu_args+=("$iface" "MAC $(cat "/sys/class/net/$iface/address")")
+    done
+    wan=$(whiptail --title "$TITLE - IP plán" --menu \
+        "Vyberte WAN port. Výběr je pouze návrh." 20 76 10 "${menu_args[@]}" \
+        3>&1 1>&2 2>&3) || return
+
+    for iface in "${interfaces[@]}"; do
+        [[ "$iface" == "$wan" ]] && continue
+        lan_args+=("$iface" "MAC $(cat "/sys/class/net/$iface/address")" "ON")
+    done
+    lan_output=$(whiptail --title "$TITLE - IP plán" --separate-output --checklist \
+        "Vyberte porty, které budou členy budoucí LAN (bridge). Zatím se nespojují." \
+        20 76 10 "${lan_args[@]}" 3>&1 1>&2 2>&3) || return
+    [[ -n "$lan_output" ]] || {
+        whiptail --msgbox "Vyberte alespoň jeden LAN port." 8 48
+        return
+    }
+
+    local lan_csv=""
+    while IFS= read -r iface; do
+        [[ -n "$iface" ]] || continue
+        [[ " ${interfaces[*]} " == *" $iface "* && "$iface" != "$wan" ]] || {
+            whiptail --msgbox "Neplatný LAN port. Návrh nebyl uložen." 8 54
+            return
+        }
+        [[ -n "$lan_csv" ]] && lan_csv+=","
+        lan_csv+="$iface"
+    done <<< "$lan_output"
+
+    form_output=$(whiptail --title "$TITLE - IPv4 / IPv6 konfigurace" --form \
+        "Vyplňte parametry návrhu. Režimy: WAN IPv4 dhcp/static/disabled; WAN IPv6 auto/dhcpv6/static/disabled; LAN IPv6 slaac/dhcpv6/off.\n\nVšechny hodnoty se pouze uloží jako návrh, nic se neaplikuje." \
+        23 94 13 --output-separator 
+    local CURRENT HAS_NETD HAS_IFUP CFG_NETD CFG_IFUP CHOICE ERR_FILE
+    ERR_FILE="$TMP_DIR/net_backend.err"
+
+    CURRENT=$(detect_net_backend 2>/dev/null || echo "neznámý")
+    HAS_NETD=$(unit_exists "systemd-networkd.service" && echo "ano" || echo "ne")
+    HAS_IFUP=$(unit_exists "networking.service" && echo "ano" || echo "ne")
+
+    CFG_NETD=$(has_systemd_networkd_config && echo "OK" || echo "CHYBÍ")
+    CFG_IFUP=$(has_ifupdown_config && echo "OK" || echo "CHYBÍ")
+
+    CHOICE=$(whiptail --title "$TITLE - Správce sítě" --menu \
+        "Aktivní: $CURRENT\nnetworkd: unit=$HAS_NETD, conf=$CFG_NETD | ifupdown: unit=$HAS_IFUP, conf=$CFG_IFUP\n(Změna se neaplikuje hned, SSH zůstává nedotčeno.)" \
+        20 78 6 \
+        "1" "Ověřit a povolit systemd-networkd (vyžaduje *.network)" \
+        "2" "Ověřit a povolit ifupdown / networking (vyžaduje interfaces)" \
+        "3" "Zálohovat konfigurace před změnou" \
+        "4" "Zakázat neaktivního správce sítě (bezpečnostní krok 2)" \
+        "5" "Zobrazit fyzické síťové porty (MAC, link, rychlost)" \
+        "6" "Průvodce: připravit návrh WAN/LAN" \
+        "7" "Zkontrolovat uložený návrh WAN/LAN portů" \
+        "8" "Průvodce: připravit IPv4/IPv6 a DHCP návrh" \
+        "9" "Zkontrolovat uložený IPv4/IPv6 návrh" \
+        "10" "Zpět" 3>&1 1>&2 2>&3) || return
+
+    case "$CHOICE" in
+        1)
+            if [[ "$HAS_NETD" != "ano" ]]; then
+                whiptail --msgbox "systemd-networkd není nainstalován." 8 48
+                return
+            fi
+            if ! has_systemd_networkd_config; then
+                whiptail --title "Chybí konfigurace" --msgbox \
+                    "V $NETWORKD_DIR nebyl nalezen žádný neprázdný soubor *.network.\nPovolení systemd-networkd bylo zablokováno." 10 66
+                return
+            fi
+
+            whiptail --defaultno --yesno \
+                "Konfigurace $NETWORKD_DIR/*.network nalezena.\nPovolit systemd-networkd při startu?\n\nStávající běžící síť nebude automaticky vypnuta." \
+                12 64 || return
+
+            : >"$ERR_FILE"
+            if systemctl enable systemd-networkd >"$ERR_FILE" 2>&1; then
+                whiptail --msgbox "systemd-networkd povolen.\nOvěřte rozhraní a restart proveďte z konzole." 10 62
+            else
+                show_cmd_error "Chyba systemd-networkd" "$ERR_FILE" "Nepodařilo se povolit systemd-networkd."
+            fi
+            ;;
+        2)
+            if [[ "$HAS_IFUP" != "ano" ]]; then
+                whiptail --msgbox "ifupdown (networking.service) není nainstalován." 8 54
+                return
+            fi
+            if ! has_ifupdown_config; then
+                whiptail --title "Chybí konfigurace" --msgbox \
+                    "Nebyla nalezena platná konfigurace v $IFUPDOWN_MAIN ani $IFUPDOWN_DIR.\nPovolení networking bylo zablokováno." 10 68
+                return
+            fi
+
+            whiptail --defaultno --yesno \
+                "Konfigurace ifupdown nalezena.\nPovolit networking při startu?\n\nStávající běžící síť nebude automaticky vypnuta." \
+                12 64 || return
+
+            : >"$ERR_FILE"
+            if systemctl enable networking >"$ERR_FILE" 2>&1; then
+                whiptail --msgbox "networking povolen.\nOvěřte rozhraní a restart proveďte z konzole." 10 62
+            else
+                show_cmd_error "Chyba networking" "$ERR_FILE" "Nepodařilo se povolit networking."
+            fi
+            ;;
+        3) backup_configs ;;
+        4)
+            local TO_DISABLE=""
+            if systemctl is-active --quiet systemd-networkd 2>/dev/null && \
+               systemctl is-enabled --quiet networking 2>/dev/null && \
+               has_systemd_networkd_config; then
+                TO_DISABLE="networking"
+            elif systemctl is-active --quiet networking 2>/dev/null && \
+                 systemctl is-enabled --quiet systemd-networkd 2>/dev/null && \
+                 has_ifupdown_config; then
+                TO_DISABLE="systemd-networkd"
+            fi
+
+            if [[ -z "$TO_DISABLE" ]]; then
+                whiptail --msgbox \
+                    "Není co bezpečně zakázat (chybí aktivní správce, ověřená konfigurace nebo záložní jednotka)." \
+                    10 68
+                return
+            fi
+
+            whiptail --defaultno --yesno \
+                "Zakázat neaktivní službu '$TO_DISABLE' při startu?\nAktivní správce zůstane beze změny." 10 62 || return
+
+            : >"$ERR_FILE"
+            if systemctl disable "$TO_DISABLE" >"$ERR_FILE" 2>&1; then
+                whiptail --msgbox "Služba $TO_DISABLE byla zakázána." 8 48
+            else
+                show_cmd_error "Chyba disable" "$ERR_FILE" "Nepodařilo se zakázat $TO_DISABLE."
+            fi
+            ;;
+        5) show_physical_interfaces ;;
+        6) network_plan_wizard ;;
+        7) network_plan_check ;;
+        8) return ;;
+    esac
+}
+\\n' \
+        "WAN IPv4 režim" 1 1 "dhcp" 1 29 18 0 \
+        "WAN IPv4 adresa/prefix" 2 1 "" 2 29 32 0 \
+        "WAN IPv4 brána" 3 1 "" 3 29 32 0 \
+        "WAN IPv6 režim" 4 1 "auto" 4 29 18 0 \
+        "WAN IPv6 adresa/prefix" 5 1 "" 5 29 42 0 \
+        "WAN IPv6 brána" 6 1 "" 6 29 42 0 \
+        "LAN IPv4 adresa/prefix" 7 1 "" 7 29 32 0 \
+        "DHCPv4 rozsah od" 8 1 "" 8 29 32 0 \
+        "DHCPv4 rozsah do" 9 1 "" 9 29 32 0 \
+        "LAN IPv6 režim" 10 1 "slaac" 10 29 18 0 \
+        "LAN IPv6 prefix (/64)" 11 1 "" 11 29 42 0 \
+        3>&1 1>&2 2>&3) || return
+    mapfile -t fields <<< "$form_output"
+    if (( ${#fields[@]} != 11 )); then
+        whiptail --msgbox "Formulář nevrátil všech 11 očekávaných hodnot. Návrh nebyl uložen." 9 70
+        return
+    fi
+
+    if [[ -e "$plan_file" ]]; then
+        whiptail --defaultno --yesno "Návrh $plan_file již existuje. Přepsat jej?" 8 64 || return
+    fi
+    : >"$err_file"
+    if python3 "$SCRIPT_DIR/lib/network_config.py" create "$plan_file" \
+        --wan-interface "$wan" \
+        --wan-ipv4-mode "${fields[0]}" --wan-ipv4-address "${fields[1]}" --wan-ipv4-gateway "${fields[2]}" \
+        --wan-ipv6-mode "${fields[3]}" --wan-ipv6-address "${fields[4]}" --wan-ipv6-gateway "${fields[5]}" \
+        --lan-interfaces "$lan_csv" --lan-ipv4-address "${fields[6]}" \
+        --dhcp4-start "${fields[7]}" --dhcp4-end "${fields[8]}" \
+        --lan-ipv6-mode "${fields[9]}" --lan-ipv6-prefix "${fields[10]}" >"$err_file" 2>&1; then
+        whiptail --title "$TITLE - IP plán uložen" --scrolltext --msgbox \
+            "$(cat "$err_file")\n\nSoubor: $plan_file\nWAN/LAN porty zatím nejsou přemostěny a konfigurace nebyla aplikována." 13 78
+    else
+        whiptail --title "$TITLE - Chyba validace" --scrolltext --msgbox \
+            "$(cat "$err_file")\n\nNávrh nebyl uložen ani aplikován." 14 78
+    fi
+}
+
+network_config_plan_check() {
+    local plan_file="${NETWORK_PLAN_DIR:-/var/lib/router-control}/ip-plan.json"
+    local err_file="$TMP_DIR/ip-plan-check.err"
+    if [[ ! -e "$plan_file" ]]; then
+        whiptail --msgbox "IP návrh nebyl nalezen: $plan_file" 8 68
+        return
+    fi
+    if python3 "$SCRIPT_DIR/lib/network_config.py" validate "$plan_file" >"$err_file" 2>&1; then
+        whiptail --title "$TITLE - IP plán je platný" --scrolltext --msgbox \
+            "$(cat "$err_file")\n\nUložené hodnoty:\n$(cat "$plan_file")\n\nPouze kontrola dat. Aktivní síť se nezměnila." 22 82
+    else
+        whiptail --title "$TITLE - Chybný IP plán" --scrolltext --msgbox \
+            "$(cat "$err_file")\n\nAktivní síť se nezměnila." 12 78
+    fi
+}
+
+
 net_backend_menu() {
     local CURRENT HAS_NETD HAS_IFUP CFG_NETD CFG_IFUP CHOICE ERR_FILE
     ERR_FILE="$TMP_DIR/net_backend.err"
