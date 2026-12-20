@@ -39,8 +39,17 @@ statické testy, obsah archivu a kontrolní součet. Výchozí
 
 ## Instalace
 
-Po ověření SHA-256 archiv rozbalte a umístěte projekt například do
-`/opt/router-control`. Spusťte `router-menu` jako root.
+Kontrola archivu a rozbalení:
+
+```bash
+cd dist
+sha256sum -c router-control-v0.3.1.tar.gz.sha256
+tar -xzf router-control-v0.3.1.tar.gz
+```
+
+Na cílovém routeru umístěte rozbalený adresář například do
+`/opt/router-control` a spusťte `sudo /opt/router-control/router-menu`.
+Projekt a konfigurace musí být chráněny před zápisem běžnými uživateli.
 Před síťovými změnami mějte lokální nebo alternativní přístup k routeru.
 
 ## Vypnutí doplňků
