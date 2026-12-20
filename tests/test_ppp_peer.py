@@ -91,6 +91,17 @@ class PPPPeerTests(unittest.TestCase):
             prepare_peer_config(self.plan_path, ppp_dir=self.ppp_dir, require_root=False)
         self.assertEqual(target.read_text(encoding="utf-8"), "do not modify\n")
 
+    def test_direct_script_imports_and_displays_help(self):
+        script = Path(__file__).resolve().parents[1] / "lib" / "ppp_peer.py"
+        import subprocess
+        import sys
+        result = subprocess.run(
+            [sys.executable, str(script), "--help"],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("prepare", result.stdout)
+
     def test_prepare_requires_saved_credentials(self):
         (self.ppp_dir / "pap-secrets").unlink()
         with self.assertRaises(CredentialsError):
