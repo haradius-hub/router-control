@@ -1,0 +1,144 @@
+ROUTER-CONTROL v0.3.x
+Pracovni popis administracniho rozhrani a struktury projektu
+Stav dokumentu: pripraveno podle dosud dostupnych podkladu; pred nasazenim porovnat se skutecnym obsahem v0.3.1.
+
+1. CO JE ROUTER-CONTROL
+-----------------------
+router-control je textove administracni rozhrani pro spravu linuxoveho routeru.
+Hlavnim vstupnim bodem je skript "router-menu", ktery spousti hlavni menu a
+predava ovladani jednotlivym modulům. Projekt je navrzen modularne: zakladni
+funkce jsou v modules/ a volitelne doplnkove funkce v modules/extra/.
+
+Tento dokument popisuje znamou architekturu. Neni to potvrzeni, ze kazdy
+uvedeny modul je ve vsech sestavenich v0.3.1 pritomen.
+
+2. ZAKLADNI STRUKTURA
+---------------------
+router-control/
+|
++-- router-menu
+|   Hlavni spousteci skript administracniho rozhrani. Nacita konfiguraci,
+|   knihovny a moduly, zobrazuje menu a smeruje volby na prislusne funkce.
+|
++-- config/
+|   +-- router.conf
+|       Hlavni konfiguracni soubor projektu. Je nacitan pomoci Bash "source",
+|       tedy jde o Bash kod, nikoli o obecny .ini/.env soubor.
+|       Zde mohou byt nastavena uzivatelska nastaveni a seznam vypnutych
+|       doplnkovych modulu (napr. DISABLED_MODULES), pokud je tato funkce
+|       soucasti konkretni verze.
+|
++-- lib/
+|   +-- validation.sh
+|       Sdilene validacni funkce pouzivane moduly a hlavnim menu.
+|       Ve starsim zakladu v0.3 bylo potvrzeno nacitani tohoto souboru.
+|   +-- dalsi knihovny
+|       Dalsi soubory zde uvadejte pouze tehdy, pokud jsou ve skutecnem stromu.
+|
++-- modules/
+|   +-- system.sh
+|   +-- backup.sh
+|   +-- network.sh
+|   +-- dhcp.sh
+|   +-- firewall.sh
+|   +-- security.sh
+|   +-- diagnostics.sh
+|   +-- maintenance.sh
+|   |   Zakladni moduly znamé z puvodniho v0.3. V konkretni verzi se muze
+|   |   seznam lisit; rozhodujici je skutecny obsah adresare.
+|   |
+|   +-- extra/
+|       +-- interfaces.sh
+|       +-- ssh.sh
+|       +-- backup_verify.sh
+|       +-- sysctl.sh
+|           Doplnkove moduly dodane v samostatnem balicku. Jejich funkce:
+|           - interfaces: podrobnejsi informace o sitovych rozhranich
+|           - ssh: audit/prehled nastaveni SSH
+|           - backup_verify: overovani zaloh
+|           - sysctl: prehled/administrace vybranych kernelovych parametru
+|
++-- README / dalsi dokumentace
+    Pokud existuji, obsahuji navod a poznamky k pouziti. Presne nazvy je
+    nutne prevzit ze skutecneho stromu projektu.
+
+3. JAK SPOLU CASTI SOUVISEJI
+----------------------------
+1) Uzivatel spusti router-menu.
+2) router-menu nacte config/router.conf.
+3) Nactou se sdilene funkce z lib/.
+4) Nactou se moduly z modules/.
+5) Hlavni menu nabidne dostupne administracni funkce.
+6) Dopl nove moduly v modules/extra/ mohou byt nacitany automaticky, pokud
+   je v dane verzi zapojena jejich registrace/autoload mechanismus.
+
+DULEZITE ROZLISENI:
+V puvodnim zakladu v0.3 byly zakladni moduly nacitany staticky primo pomoci
+jednotlivych prikazu "source" a polozky hlavniho menu byly pevne definovane.
+Samostatny navrh autoloadu se tykal doplnkovych modulu. Nelze proto bez
+kontroly predpokladat, ze DISABLED_MODULES vypina i zakladni moduly.
+
+4. VYPINANI DOPLNKOVYCH MODULU
+------------------------------
+Pokud konkretni v0.3.1 obsahuje podporu DISABLED_MODULES, seznam se nastavuje
+v config/router.conf. Nazvy se obvykle uvadeji bez pripony .sh, napr.:
+
+DISABLED_MODULES=(
+    "ssh"
+    "sysctl"
+)
+
+To je pouze priklad konfigurace; pouzijte jej jen tehdy, pokud jej dana
+verze router-menu skutecne podporuje. Vypnuty modul by mel byt preskocen
+pred jeho nactenim pomoci source, aby se ani nezaregistroval v menu.
+
+5. BALENI VE WINDOWS
+--------------------
+Soubor "build-router-control.ps1" je pomocny balici skript pro Windows 10/11.
+Vytvori:
+- router-control-v0.3.1.tar.gz
+- router-control-v0.3.1.tar.gz.sha256
+
+Postup:
+1) Rozbal/uloz zdrojovy projekt do jedne slozky, ktera primo obsahuje
+   router-menu, config/ a dalsi adresare.
+2) Otevri PowerShell v adresari, kde mas build-router-control.ps1.
+3) Spust:
+   powershell -ExecutionPolicy Bypass -File .\build-router-control.ps1
+4) Zadej cestu ke zdrojove slozce projektu.
+5) Skript se pokusi overit Bash syntaxi pomoci Git Bash (bash.exe), pripadne
+   WSL. Pokud neni ani jedno dostupne, skonci s vysvetlenim.
+6) Vystupni archiv a SHA-256 soubor ulozi do aktualniho adresare.
+
+Pokud chces pouze preskocit kontrolu syntaxe (neni to doporuceno pro finalni
+nasazeni), lze pouzit:
+   powershell -ExecutionPolicy Bypass -File .\build-router-control.ps1 -SkipBashSyntaxCheck
+
+Poznamka: skript pouziva systemovy tar.exe dostupny ve Windows 10/11. Archiv
+je kompatibilni s beznym tar/gzip na Linuxu. Windows tar nemusi poskytovat
+stejnou bitovou reprodukovatelnost metadat jako GNU tar s pevnym casem,
+vlastnikem a razenim.
+
+6. CO JE NUTNE OVERIT PRED NASAZENIM
+------------------------------------
+- Ze zdrojova slozka skutecne odpovida verzi 0.3.1.
+- Ze router-menu nacita vsechny moduly, ktere maji byt dostupne.
+- Ze modules/extra/ je skutecne zapojeno do nacitani a registrace menu.
+- Ze DISABLED_MODULES ovlada presne ty moduly, ktere dokumentace tvrdi.
+- Ze vsechny skripty projdou "bash -n".
+- Ze archiv obsahuje spravnou strukturu a SHA-256 kontrola vraci OK.
+- Ze prava souboru a adresaru budou po instalaci na Linuxu nastavena spravne.
+
+7. BEZPECNOSTNI POZNAMKY
+------------------------
+- router.conf je Bash skript nacitany pomoci source. Musi byt duveryhodny
+  a nesmi byt zapisovatelny beznym uzivatelem, pokud se spousti s root pravy.
+- Administracni rozhrani spoustej s pravy odpovidajicimi operacim, ktere
+  provadi. Nepouzivej zbytecne root prava pro bezne cteni.
+- Pred prvnim nasazenim testuj na cilovem routeru a mej pripraveny pristup
+  mimo spravovane sitove rozhrani, aby zmena site nezablokovala spravu.
+
+KONEC
+-----
+Tento soubor je orientacni technicky popis, nikoli finalni audit zdrojoveho
+kodu. Presny strom a jednotlive funkce je treba potvrdit z archivu v0.3.1.
