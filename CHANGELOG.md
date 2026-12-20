@@ -1,5 +1,14 @@
 # Změny
 
+## 0.3.4
+
+- Přidána read-only kontrola konfigurace dnsmasq pomocí `dnsmasq --test`; služba se nerestartuje.
+- Zpřesněno zobrazení DHCP pronájmů a duplicit IP/MAC.
+- Neúspěšné sousedské záznamy jsou označeny společně jako ARP/NDP, protože `ip neigh` může obsahovat IPv4 i IPv6.
+- Přidán validační základ IPv4/IPv6: adresy s prefixy, CIDR sítě, překryvy podsítí a kontrola bran.
+- Přidány automatické Python unit testy a jejich spuštění v CI i při sestavení archivu.
+- Validační funkce zatím nemění síť a nejsou napojené na konfigurační průvodce.
+
 ## 0.3.3
 
 - Přidán přehled právě načteného nftables rulesetu včetně handle identifikátorů.
