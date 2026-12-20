@@ -259,12 +259,12 @@ network_plan_check() {
         return
     fi
 
-    if [[ -d "/sys/class/net/$wan" ]]; then
+    if [[ -d "/sys/class/net/$wan" && -e "/sys/class/net/$wan/device" ]]; then
         current_mac=$(cat "/sys/class/net/$wan/address" 2>/dev/null || true)
         if [[ "${current_mac,,}" != "${wan_mac,,}" ]]; then
             errors+="WAN $wan: MAC adresa se změnila (uloženo $wan_mac, nyní $current_mac).\n"
         else report+="WAN: $wan ($wan_mac) – OK\n"; fi
-    else errors+="WAN rozhraní $wan nyní neexistuje.\n"; fi
+    else errors+="WAN rozhraní $wan nyní neexistuje nebo není fyzickou kartou.\n"; fi
 
     for i in "${!lan_ifaces[@]}"; do
         iface="${lan_ifaces[$i]}"; item="${lan_macs[$i]}"
@@ -275,12 +275,12 @@ network_plan_check() {
         for ((j=0; j<i; j++)); do
             [[ "${lan_ifaces[$j]}" == "$iface" ]] && errors+="LAN rozhraní $iface je uvedeno vícekrát.\n"
         done
-        if [[ -d "/sys/class/net/$iface" ]]; then
+        if [[ -d "/sys/class/net/$iface" && -e "/sys/class/net/$iface/device" ]]; then
             current_mac=$(cat "/sys/class/net/$iface/address" 2>/dev/null || true)
             if [[ "${current_mac,,}" != "${item,,}" ]]; then
                 errors+="LAN $iface: MAC adresa se změnila (uloženo $item, nyní $current_mac).\n"
             else report+="LAN: $iface ($item) – OK\n"; fi
-        else errors+="LAN rozhraní $iface nyní neexistuje.\n"; fi
+        else errors+="LAN rozhraní $iface nyní neexistuje nebo není fyzickou kartou.\n"; fi
     done
 
     if [[ -n "$errors" ]]; then
