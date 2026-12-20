@@ -16,7 +16,7 @@ show_nft_ruleset() {
     }
     [[ -n "$output" ]] || output="Aktivní nftables ruleset je prázdný."
     whiptail --title "$TITLE - Aktivní nftables ruleset" --scrolltext --msgbox \
-        "$output\\n\\nPoznámka: počítadla paketů jsou zobrazena pouze u pravidel, která obsahují příkaz counter." 24 86
+        "$output\n\nPoznámka: počítadla paketů jsou zobrazena pouze u pravidel, která obsahují příkaz counter." 24 86
 }
 
 firewall_menu() {
@@ -66,7 +66,8 @@ firewall_menu() {
                         "Reload/restart Caddy selhal (zkontrolujte 'journalctl -u caddy')."
                 fi
                 ;;
-            5) show_nft_ruleset ;;\n            6) backup_configs ;;
+            5) show_nft_ruleset ;;
+            6) backup_configs ;;
             7) restore_backup ;;
             8) break ;;
         esac
