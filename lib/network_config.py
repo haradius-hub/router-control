@@ -14,7 +14,10 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from lib.ip_validation import parse_interface, parse_network, validate_gateway
+try:
+    from .ip_validation import parse_interface, parse_network, validate_gateway
+except ImportError:  # Direct execution: python3 lib/network_config.py
+    from ip_validation import parse_interface, parse_network, validate_gateway
 
 SCHEMA_VERSION = 1
 IFACE_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,15}$")
