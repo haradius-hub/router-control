@@ -25,6 +25,11 @@ sudo apt update
 sudo apt install whiptail python3 tar gzip coreutils findutils
 ```
 
+Pro PPPoE funkce navíc nainstalujte:
+```bash
+sudo apt install ppp
+```
+
 ## Sestavení archivu
 
 V kořenovém adresáři repozitáře:
