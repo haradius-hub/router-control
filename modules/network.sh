@@ -356,37 +356,43 @@ network_config_plan_wizard() {
     done <<< "$lan_output"
 
     form_output=$(whiptail --title "$TITLE - IPv4 / IPv6 konfigurace" --form \
-        "Vyplňte parametry návrhu. Režimy: WAN IPv4 dhcp/static/disabled; WAN IPv6 auto/dhcpv6/static/disabled; LAN IPv6 slaac/dhcpv6/off. Všechny hodnoty se pouze uloží jako návrh, nic se neaplikuje." \
-        23 94 13 --output-separator "|" \
+        "Vyplňte parametry návrhu. WAN IPv4: dhcp/static/pppoe/disabled; VLAN ID je volitelné (1-4094). WAN IPv6: auto/dhcpv6/static/disabled; LAN IPv6: slaac/dhcpv6/off. Nic se neaplikuje." \
+        24 96 14 --output-separator "|" \
         "WAN IPv4 režim" 1 1 "dhcp" 1 29 18 0 \
-        "WAN IPv4 adresa/prefix" 2 1 "" 2 29 32 0 \
-        "WAN IPv4 brána" 3 1 "" 3 29 32 0 \
-        "WAN IPv6 režim" 4 1 "auto" 4 29 18 0 \
-        "WAN IPv6 adresa/prefix" 5 1 "" 5 29 42 0 \
-        "WAN IPv6 brána" 6 1 "" 6 29 42 0 \
-        "LAN IPv4 adresa/prefix" 7 1 "" 7 29 32 0 \
-        "DHCPv4 rozsah od" 8 1 "" 8 29 32 0 \
-        "DHCPv4 rozsah do" 9 1 "" 9 29 32 0 \
-        "LAN IPv6 prefix (/64)" 10 1 "" 10 29 42 0 \
-        "LAN IPv6 režim" 11 1 "slaac" 11 29 18 0 \
+        "WAN VLAN ID (volitelné)" 2 1 "" 2 29 12 0 \
+        "WAN IPv4 adresa/prefix" 3 1 "" 3 29 32 0 \
+        "WAN IPv4 brána" 4 1 "" 4 29 32 0 \
+        "WAN IPv6 režim" 5 1 "auto" 5 29 18 0 \
+        "WAN IPv6 adresa/prefix" 6 1 "" 6 29 42 0 \
+        "WAN IPv6 brána" 7 1 "" 7 29 42 0 \
+        "LAN IPv4 adresa/prefix" 8 1 "" 8 29 32 0 \
+        "DHCPv4 rozsah od" 9 1 "" 9 29 32 0 \
+        "DHCPv4 rozsah do" 10 1 "" 10 29 32 0 \
+        "LAN IPv6 prefix (/64)" 11 1 "" 11 29 42 0 \
+        "LAN IPv6 režim" 12 1 "slaac" 12 29 18 0 \
         3>&1 1>&2 2>&3) || return
     IFS='|' read -r -a fields <<< "$form_output"
-    if (( ${#fields[@]} != 11 )); then
-        whiptail --msgbox "Formulář nevrátil všech 11 očekávaných hodnot. Návrh nebyl uložen." 9 70
+    if (( ${#fields[@]} != 12 )); then
+        whiptail --msgbox "Formulář nevrátil všech 12 očekávaných hodnot. Návrh nebyl uložen." 9 70
         return
     fi
 
     if [[ -e "$plan_file" ]]; then
         whiptail --defaultno --yesno "Návrh $plan_file již existuje. Přepsat jej?" 8 64 || return
     fi
+    local -a vlan_args=()
+    if [[ -n "${fields[1]}" ]]; then
+        vlan_args=(--wan-vlan-id "${fields[1]}")
+    fi
     : >"$err_file"
     if python3 "$SCRIPT_DIR/lib/network_config.py" create "$plan_file" \
         --wan-interface "$wan" --wan-mac "$wan_mac" \
-        --wan-ipv4-mode "${fields[0]}" --wan-ipv4-address "${fields[1]}" --wan-ipv4-gateway "${fields[2]}" \
-        --wan-ipv6-mode "${fields[3]}" --wan-ipv6-address "${fields[4]}" --wan-ipv6-gateway "${fields[5]}" \
-        --lan-interfaces "$lan_csv" --lan-macs "$lan_mac_csv" --lan-ipv4-address "${fields[6]}" \
-        --dhcp4-start "${fields[7]}" --dhcp4-end "${fields[8]}" \
-        --lan-ipv6-mode "${fields[10]}" --lan-ipv6-prefix "${fields[9]}" >"$err_file" 2>&1; then
+        --wan-ipv4-mode "${fields[0]}" "${vlan_args[@]}" \
+        --wan-ipv4-address "${fields[2]}" --wan-ipv4-gateway "${fields[3]}" \
+        --wan-ipv6-mode "${fields[4]}" --wan-ipv6-address "${fields[5]}" --wan-ipv6-gateway "${fields[6]}" \
+        --lan-interfaces "$lan_csv" --lan-macs "$lan_mac_csv" --lan-ipv4-address "${fields[7]}" \
+        --dhcp4-start "${fields[8]}" --dhcp4-end "${fields[9]}" \
+        --lan-ipv6-mode "${fields[11]}" --lan-ipv6-prefix "${fields[10]}" >"$err_file" 2>&1; then
         whiptail --title "$TITLE - IP plán uložen" --scrolltext --msgbox \
             "$(cat "$err_file") Soubor: $plan_file. WAN/LAN porty zatím nejsou přemostěny a konfigurace nebyla aplikována." 13 78
     else
