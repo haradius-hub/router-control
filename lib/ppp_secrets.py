@@ -221,19 +221,13 @@ def load_saved_username(*, ppp_dir: str | Path = PPPD_DIR, require_root: bool = 
             raise CredentialsError("Adresář PPPoE tajemství nemá bezpečná oprávnění.")
         if require_root and secret_dir_info.st_uid != 0:
             raise CredentialsError("Adresář PPPoE tajemství musí vlastnit root.")
-        secret_fd = os.open(
-            SECRET_FILE_NAME,
-            os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0),
-            dir_fd=secret_dir_fd,
-        )
+        secret_content = _read_private_at(secret_dir_fd, SECRET_FILE_NAME, require_root=require_root)
         try:
-            secret_info = os.fstat(secret_fd)
-            if not stat.S_ISREG(secret_info.st_mode) or secret_info.st_mode & 0o077:
-                raise CredentialsError("Soubor PPPoE tajemství nemá bezpečná oprávnění.")
-            if require_root and secret_info.st_uid != 0:
-                raise CredentialsError("Soubor PPPoE tajemství musí vlastnit root.")
-        finally:
-            os.close(secret_fd)
+            secret_words = shlex.split(secret_content.decode("utf-8"), comments=False, posix=True)
+        except (UnicodeDecodeError, ValueError) as exc:
+            raise CredentialsError("Soubor PPPoE tajemství má neplatný formát.") from exc
+        if len(secret_words) != 1 or not secret_words[0]:
+            raise CredentialsError("Soubor PPPoE tajemství je prázdný nebo má neplatný formát.")
 
         secret_reference = "@" + str(directory / SECRET_DIR_NAME / SECRET_FILE_NAME)
         pap_username = _extract_managed_username(
