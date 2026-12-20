@@ -1,5 +1,7 @@
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -119,6 +121,32 @@ class NetworkConfigTests(unittest.TestCase):
             os.chmod(path, 0o644)
             with self.assertRaises(ValueError):
                 load_plan(path)
+
+    def test_direct_cli_create_and_validate(self):
+        script = Path(__file__).resolve().parents[1] / "lib" / "network_config.py"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "ip-plan.json"
+            create = subprocess.run(
+                [
+                    sys.executable, str(script), "create", str(path),
+                    "--wan-interface", "enp1s0",
+                    "--wan-ipv4-mode", "dhcp",
+                    "--wan-ipv6-mode", "auto",
+                    "--lan-interfaces", "enp2s0,enp3s0",
+                    "--lan-ipv4-address", "192.168.50.1/24",
+                    "--dhcp4-start", "192.168.50.100",
+                    "--dhcp4-end", "192.168.50.200",
+                    "--lan-ipv6-mode", "slaac",
+                    "--lan-ipv6-prefix", "fd42:1234:5678:50::/64",
+                ],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(create.returncode, 0, create.stdout + create.stderr)
+            check = subprocess.run(
+                [sys.executable, str(script), "validate", str(path)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
 
     def test_reject_unknown_schema(self):
         plan = sample_plan()
