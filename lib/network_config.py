@@ -84,8 +84,12 @@ def validate_plan(plan: dict[str, Any]) -> list[str]:
             errors.append("LAN obsahuje duplicitní MAC adresy.")
 
     wan_v4_mode = wan.get("ipv4_mode")
-    if wan_v4_mode not in {"dhcp", "static", "disabled"}:
-        errors.append("WAN IPv4 režim musí být dhcp, static nebo disabled.")
+    if wan_v4_mode not in {"dhcp", "static", "pppoe", "disabled"}:
+        errors.append("WAN IPv4 režim musí být dhcp, static, pppoe nebo disabled.")
+    vlan_id = wan.get("vlan_id")
+    if vlan_id is not None and (isinstance(vlan_id, bool) or not isinstance(vlan_id, int) or not 1 <= vlan_id <= 4094):
+        errors.append("WAN VLAN ID musí být celé číslo v rozsahu 1 až 4094, nebo null.")
+
     wan_v4 = None
     if wan_v4_mode == "static":
         try:
@@ -96,6 +100,8 @@ def validate_plan(plan: dict[str, Any]) -> list[str]:
             errors.append(f"WAN IPv4: {exc}")
     elif wan.get("ipv4_address") or wan.get("ipv4_gateway"):
         errors.append("WAN IPv4 adresa/brána musí být prázdná, pokud režim není static.")
+    if wan_v4_mode == "pppoe" and wan.get("ipv6_mode") == "static":
+        errors.append("U PPPoE zatím nelze zadat statickou IPv6 adresu na fyzickém WAN.")
 
     wan_v6_mode = wan.get("ipv6_mode")
     if wan_v6_mode not in {"auto", "dhcpv6", "static", "disabled"}:
@@ -163,12 +169,13 @@ def build_plan(*, wan_interface: str, wan_mac: str, wan_ipv4_mode: str, wan_ipv4
                wan_ipv4_gateway: str, wan_ipv6_mode: str, wan_ipv6_address: str,
                wan_ipv6_gateway: str, lan_interfaces: list[str], lan_macs: list[str], lan_ipv4_address: str,
                dhcp4_start: str, dhcp4_end: str, lan_ipv6_mode: str,
-               lan_ipv6_prefix: str) -> dict[str, Any]:
+               lan_ipv6_prefix: str, wan_vlan_id: int | None = None) -> dict[str, Any]:
     return {
         "schema_version": SCHEMA_VERSION,
         "status": "draft",
         "wan": {
             "interface": wan_interface, "mac": wan_mac, "ipv4_mode": wan_ipv4_mode,
+            "vlan_id": wan_vlan_id,
             "ipv4_address": wan_ipv4_address, "ipv4_gateway": wan_ipv4_gateway,
             "ipv6_mode": wan_ipv6_mode, "ipv6_address": wan_ipv6_address,
             "ipv6_gateway": wan_ipv6_gateway,
@@ -226,7 +233,8 @@ def main() -> int:
     create.add_argument("path")
     create.add_argument("--wan-interface", required=True)
     create.add_argument("--wan-mac", required=True)
-    create.add_argument("--wan-ipv4-mode", required=True)
+    create.add_argument("--wan-ipv4-mode", required=True, choices=("dhcp", "static", "pppoe", "disabled"))
+    create.add_argument("--wan-vlan-id", type=int, default=None, help="volitelné WAN VLAN ID (1–4094)")
     create.add_argument("--wan-ipv4-address", default="")
     create.add_argument("--wan-ipv4-gateway", default="")
     create.add_argument("--wan-ipv6-mode", required=True)
@@ -246,6 +254,7 @@ def main() -> int:
                 wan_interface=args.wan_interface,
                 wan_mac=args.wan_mac,
                 wan_ipv4_mode=args.wan_ipv4_mode,
+                wan_vlan_id=args.wan_vlan_id,
                 wan_ipv4_address=args.wan_ipv4_address,
                 wan_ipv4_gateway=args.wan_ipv4_gateway,
                 wan_ipv6_mode=args.wan_ipv6_mode,
