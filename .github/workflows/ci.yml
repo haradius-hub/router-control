@@ -16,5 +16,7 @@ jobs:
           )
       - name: Static tests
         run: bash tests/test-static.sh
+      - name: Python unit tests
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
       - name: Build release archive
         run: bash ./build-release.sh "$RUNNER_TEMP/router-control-release"
