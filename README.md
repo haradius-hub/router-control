@@ -56,7 +56,9 @@ Před síťovými změnami mějte lokální nebo alternativní přístup k route
 
 V nabídce Správce sítě lze spustit průvodce, který zobrazí fyzické síťové karty a uloží výběr WAN a LAN portů do `/var/lib/router-control/network-plan.conf`. Soubor obsahuje názvy rozhraní i MAC adresy, aby bylo možné později ověřit, že se porty nezměnily.
 
-Nabídka obsahuje také kontrolu uloženého návrhu: ověřuje, zda rozhraní stále existují a zda odpovídají uložené MAC adresy. Kontrolní rutina soubor nespouští jako shellový skript.\n\nPrůvodce zatím vytváří pouze návrh. **Nemění aktivní síť, názvy rozhraní, IP adresy, routování ani firewall.** Aplikace návrhu bude samostatná pozdější etapa s validací a možností rollbacku.
+Nabídka obsahuje také kontrolu uloženého návrhu: ověřuje, zda rozhraní stále existují a zda odpovídají uložené MAC adresy. Kontrolní rutina soubor nespouští jako shellový skript.
+
+Průvodce zatím vytváří pouze návrh. **Nemění aktivní síť, názvy rozhraní, IP adresy, routování ani firewall.** Aplikace návrhu bude samostatná pozdější etapa s validací a možností rollbacku.
 
 ## Vypnutí doplňků
 
