@@ -179,6 +179,82 @@ def _replace_managed_block(original: bytes, username: str, secret_reference: str
     return ("\n".join(lines) + "\n").encode("utf-8")
 
 
+def _extract_managed_username(data: bytes, expected_reference: str) -> str:
+    try:
+        lines = data.decode("utf-8").splitlines()
+    except UnicodeDecodeError as exc:
+        raise CredentialsError("PPP secrets soubor není platný UTF-8 text.") from exc
+    starts = [i for i, line in enumerate(lines) if line == BEGIN_MARKER]
+    ends = [i for i, line in enumerate(lines) if line == END_MARKER]
+    if len(starts) != 1 or len(ends) != 1 or ends[0] <= starts[0]:
+        raise CredentialsError("Spravovaný PPPoE záznam nebyl nalezen nebo je poškozený.")
+    entries = [line for line in lines[starts[0] + 1:ends[0]] if line.strip()]
+    if len(entries) != 1:
+        raise CredentialsError("Spravovaný PPPoE záznam má neplatnou strukturu.")
+    try:
+        words = shlex.split(entries[0], comments=True, posix=True)
+    except ValueError as exc:
+        raise CredentialsError("Spravovaný PPPoE záznam nelze bezpečně přečíst.") from exc
+    if len(words) != 3 or words[1] != "*" or words[2] != expected_reference:
+        raise CredentialsError("PAP/CHAP záznam neodkazuje na očekávané PPPoE tajemství.")
+    validate_credentials(words[0], "validation-only")
+    return words[0]
+
+
+def load_saved_username(*, ppp_dir: str | Path = PPPD_DIR, require_root: bool = True) -> str:
+    """Return the configured PPPoE username after verifying both auth references."""
+    directory = Path(ppp_dir)
+    if not directory.is_absolute():
+        raise CredentialsError("Cesta k PPP konfiguraci musí být absolutní.")
+    if require_root and os.geteuid() != 0:
+        raise CredentialsError("Čtení PPPoE údajů vyžaduje oprávnění root.")
+    ppp_dir_fd = _check_directory(directory, require_root=require_root)
+    secret_dir_fd = -1
+    try:
+        secret_dir_fd = os.open(
+            SECRET_DIR_NAME,
+            os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0),
+            dir_fd=ppp_dir_fd,
+        )
+        secret_dir_info = os.fstat(secret_dir_fd)
+        if not stat.S_ISDIR(secret_dir_info.st_mode) or secret_dir_info.st_mode & 0o077:
+            raise CredentialsError("Adresář PPPoE tajemství nemá bezpečná oprávnění.")
+        if require_root and secret_dir_info.st_uid != 0:
+            raise CredentialsError("Adresář PPPoE tajemství musí vlastnit root.")
+        secret_fd = os.open(
+            SECRET_FILE_NAME,
+            os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0),
+            dir_fd=secret_dir_fd,
+        )
+        try:
+            secret_info = os.fstat(secret_fd)
+            if not stat.S_ISREG(secret_info.st_mode) or secret_info.st_mode & 0o077:
+                raise CredentialsError("Soubor PPPoE tajemství nemá bezpečná oprávnění.")
+            if require_root and secret_info.st_uid != 0:
+                raise CredentialsError("Soubor PPPoE tajemství musí vlastnit root.")
+        finally:
+            os.close(secret_fd)
+
+        secret_reference = "@" + str(directory / SECRET_DIR_NAME / SECRET_FILE_NAME)
+        pap_username = _extract_managed_username(
+            _read_regular_at(ppp_dir_fd, PAP_FILE_NAME, require_root=require_root),
+            secret_reference,
+        )
+        chap_username = _extract_managed_username(
+            _read_regular_at(ppp_dir_fd, CHAP_FILE_NAME, require_root=require_root),
+            secret_reference,
+        )
+        if pap_username != chap_username:
+            raise CredentialsError("Uživatelská jména v PAP a CHAP souboru se neshodují.")
+        return pap_username
+    except OSError as exc:
+        raise CredentialsError("Uložené PPPoE tajemství nebylo nalezeno nebo není bezpečné.") from exc
+    finally:
+        if secret_dir_fd >= 0:
+            os.close(secret_dir_fd)
+        os.close(ppp_dir_fd)
+
+
 def _ensure_secret_directory(ppp_dir_fd: int, *, require_root: bool) -> int:
     try:
         os.mkdir(SECRET_DIR_NAME, 0o700, dir_fd=ppp_dir_fd)
