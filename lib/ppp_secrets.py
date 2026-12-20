@@ -150,6 +150,9 @@ def _replace_managed_block(original: bytes, username: str, secret_reference: str
             raise CredentialsError("V PPP secrets souboru je chybné pořadí spravovaného bloku.")
         del lines[start:end + 1]
 
+    if any(line.rstrip().endswith("\\") for line in lines):
+        raise CredentialsError("PPP secrets soubor používá pokračování řádků; bezpečná úprava byla odmítnuta.")
+
     # Do not silently create a second entry for an account managed by an
     # administrator outside this application's marked block.
     for line in lines:
@@ -359,7 +362,7 @@ def configure_from_terminal(plan_path: str | Path) -> int:
         username = ""
         print("PPPoE přihlašovací údaje byly bezpečně uloženy. Síť nebyla změněna.")
         return 0
-    except UserCancelled:
+    except (UserCancelled, KeyboardInterrupt):
         print("Zadávání PPPoE údajů bylo zrušeno; nic nebylo změněno.")
         return 130
     except (CredentialsError, OSError, ValueError, curses.error) as exc:
