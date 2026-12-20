@@ -11,12 +11,10 @@ import argparse
 import curses
 import fcntl
 import os
-import re
 import secrets
 import stat
 import sys
 from pathlib import Path
-from typing import TextIO
 
 PPPD_DIR = Path("/etc/ppp")
 SECRET_DIR_NAME = "router-control"
