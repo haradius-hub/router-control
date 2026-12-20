@@ -52,7 +52,13 @@ Na cílovém routeru umístěte rozbalený adresář například do
 Projekt a konfigurace musí být chráněny před zápisem běžnými uživateli.
 Před síťovými změnami mějte lokální nebo alternativní přístup k routeru.
 
-## Prvotní konfigurace WAN/LAN (návrh)\n\nV nabídce Správce sítě lze spustit průvodce, který zobrazí fyzické síťové karty a uloží výběr WAN a LAN portů do `/var/lib/router-control/network-plan.conf`. Soubor obsahuje názvy rozhraní i MAC adresy, aby bylo možné později ověřit, že se porty nezměnily.\n\nPrůvodce zatím vytváří pouze návrh. **Nemění aktivní síť, názvy rozhraní, IP adresy, routování ani firewall.** Aplikace návrhu bude samostatná pozdější etapa s validací a možností rollbacku.\n\n## Vypnutí doplňků
+## Prvotní konfigurace WAN/LAN (návrh)
+
+V nabídce Správce sítě lze spustit průvodce, který zobrazí fyzické síťové karty a uloží výběr WAN a LAN portů do `/var/lib/router-control/network-plan.conf`. Soubor obsahuje názvy rozhraní i MAC adresy, aby bylo možné později ověřit, že se porty nezměnily.
+
+Průvodce zatím vytváří pouze návrh. **Nemění aktivní síť, názvy rozhraní, IP adresy, routování ani firewall.** Aplikace návrhu bude samostatná pozdější etapa s validací a možností rollbacku.
+
+## Vypnutí doplňků
 
 V `config/router.conf` lze uvést například:
 
