@@ -1,5 +1,13 @@
 # Změny
 
+## 0.3.9
+
+- Přidán generátor Debian pppd peer profilu z platného WAN/LAN plánu a uložených PPPoE údajů.
+- Profil používá rp-pppoe.so, vybraný fyzický WAN nebo stabilní jméno budoucí VLAN, MTU/MRU 1492 a IPv6CP podle plánu.
+- Profil se ukládá atomicky s právy 600; cizí existující soubor se nepřepisuje.
+- Nová položka menu profil pouze připraví. pppd/pon se nespouští a VLAN ani síť se nemění.
+- Přidány testy renderování profilu, VLAN názvu, IPv6 volby, oprávnění a odmítnutí cizího souboru.
+
 ## 0.3.8
 
 - Přidán bezpečný modul pro interaktivní zadání PPPoE uživatelského jména a hesla.
