@@ -88,8 +88,9 @@ Umožňuje vybrat WAN a LAN fyzické porty a zadat:
 - LAN IPv4 adresu routeru a DHCPv4 rozsah;
 - LAN IPv6 prefix /64 a režim SLAAC, DHCPv6 nebo vypnuto.
 
-Návrh se ukládá do `/var/lib/router-control/ip-plan.json` s právy 600
-v adresáři s právy 700. Uložení je atomické. Při načtení se odmítá symlink
+Návrh ukládá názvy portů i jejich MAC adresy, aby bylo možné při pozdější aplikaci
+ověřit identitu fyzických karet. Ukládá se do `/var/lib/router-control/ip-plan.json`
+s právy 600 v adresáři s právy 700. Uložení je atomické. Při načtení se odmítá symlink
 a soubor s příliš otevřenými právy. Validace kontroluje adresní rodiny,
 brány, rozsahy DHCP, prefix /64, duplicity portů a překryv statických WAN/LAN
 podsítí.
