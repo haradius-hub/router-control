@@ -13,6 +13,7 @@ from lib.ppp_secrets import (
     SECRET_FILE_NAME,
     CredentialsError,
     _pppd_quote,
+    load_saved_username,
     store_credentials,
 )
 
@@ -70,6 +71,22 @@ class PPPSecretsTests(unittest.TestCase):
         secret = (self.ppp_dir / SECRET_DIR_NAME / SECRET_FILE_NAME).read_text(encoding="utf-8")
         self.assertEqual(secret, '"second-secret"\n')
         self.assertNotIn("first-secret", secret)
+
+    def test_load_saved_username_verifies_pap_chap_and_secret(self):
+        self.store(username="stored-user", password="stored-password")
+        self.assertEqual(load_saved_username(ppp_dir=self.ppp_dir, require_root=False), "stored-user")
+
+    def test_load_saved_username_rejects_insecure_auth_file(self):
+        self.store(username="stored-user", password="stored-password")
+        os.chmod(self.ppp_dir / PAP_FILE_NAME, 0o644)
+        with self.assertRaises(CredentialsError):
+            load_saved_username(ppp_dir=self.ppp_dir, require_root=False)
+
+    def test_load_saved_username_rejects_missing_secret_file(self):
+        self.store(username="stored-user", password="stored-password")
+        (self.ppp_dir / SECRET_DIR_NAME / SECRET_FILE_NAME).unlink()
+        with self.assertRaises(CredentialsError):
+            load_saved_username(ppp_dir=self.ppp_dir, require_root=False)
 
     def test_permissions_are_restricted(self):
         self.store()
