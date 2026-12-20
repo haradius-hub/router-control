@@ -115,6 +115,13 @@ class PPPSecretsTests(unittest.TestCase):
             self.store()
         self.assertEqual((self.ppp_dir / PAP_FILE_NAME).read_text(encoding="utf-8"), original)
 
+    def test_rejects_line_continuation_without_overwriting(self):
+        original = '"other-user" * "other-secret" \\\ncontinued\n'
+        (self.ppp_dir / PAP_FILE_NAME).write_text(original, encoding="utf-8")
+        with self.assertRaises(CredentialsError):
+            self.store()
+        self.assertEqual((self.ppp_dir / PAP_FILE_NAME).read_text(encoding="utf-8"), original)
+
     def test_rejects_malformed_managed_block_without_overwriting(self):
         original = f"{BEGIN_MARKER}\npartial block\n"
         (self.ppp_dir / PAP_FILE_NAME).write_text(original, encoding="utf-8")
