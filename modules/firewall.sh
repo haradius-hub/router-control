@@ -31,7 +31,7 @@ firewall_menu() {
             "2" "Validovat a načíst nftables (nft -c + reload)" \
             "3" "Upravit Caddyfile ($caddy_conf)" \
             "4" "Validovat a obnovit Caddy" \
-            "5" "Zobrazit aktivní pravidla a počítadla" \\
+            "5" "Zobrazit aktivní pravidla a počítadla" \
             "6" "Zálohovat konfigurace" \
             "7" "Obnovit konfiguraci ze zálohy" \
             "8" "Zpět" 3>&1 1>&2 2>&3) || break
