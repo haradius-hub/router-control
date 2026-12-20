@@ -12,6 +12,7 @@ import curses
 import fcntl
 import os
 import secrets
+import shlex
 import stat
 import sys
 from pathlib import Path
@@ -149,6 +150,18 @@ def _replace_managed_block(original: bytes, username: str, secret_reference: str
             raise CredentialsError("V PPP secrets souboru je chybné pořadí spravovaného bloku.")
         del lines[start:end + 1]
 
+    # Do not silently create a second entry for an account managed by an
+    # administrator outside this application's marked block.
+    for line in lines:
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        try:
+            words = shlex.split(line, comments=True, posix=True)
+        except ValueError as exc:
+            raise CredentialsError("Existující PPP secrets soubor obsahuje nečitelný řádek; nebyl změněn.") from exc
+        if words and words[0] == username:
+            raise CredentialsError("Toto PPPoE uživatelské jméno už existuje mimo spravovaný blok. Nejprve ověřte ruční konfiguraci v PPP secrets souboru.")
+
     block = [
         BEGIN_MARKER,
         f"{_pppd_quote(username)} * {_pppd_quote(secret_reference)}",
@@ -241,10 +254,8 @@ def _draw_form(stdscr, username: str, password: str, confirmation: str,
                active: int, reveal: bool, message: str) -> None:
     stdscr.erase()
     height, width = stdscr.getmaxyx()
-    if height < 14 or width < 62:
-        stdscr.addstr(0, 0, "Terminál je příliš malý. Zvětšete jej alespoň na 62 × 14 znaků.")
-        stdscr.refresh()
-        return
+    if height < 14 or width < 80:
+        raise CredentialsError("Terminál je příliš malý. Zvětšete jej alespoň na 80 × 14 znaků.")
 
     stdscr.addstr(0, 2, "Router Control – PPPoE přihlašovací údaje")
     stdscr.addstr(2, 2, "Heslo se standardně nezobrazuje. F2 přepíná zobrazení/skrytí.")
@@ -351,7 +362,7 @@ def configure_from_terminal(plan_path: str | Path) -> int:
     except UserCancelled:
         print("Zadávání PPPoE údajů bylo zrušeno; nic nebylo změněno.")
         return 130
-    except (CredentialsError, OSError, ValueError) as exc:
+    except (CredentialsError, OSError, ValueError, curses.error) as exc:
         print(f"PPPoE údaje nebyly uloženy: {exc}", file=sys.stderr)
         return 1
 
