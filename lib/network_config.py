@@ -196,11 +196,45 @@ def main() -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     check = sub.add_parser("validate", help="ověří uložený návrh bez jeho aplikace")
     check.add_argument("path")
+    create = sub.add_parser("create", help="ověří a bezpečně uloží nový návrh")
+    create.add_argument("path")
+    create.add_argument("--wan-interface", required=True)
+    create.add_argument("--wan-ipv4-mode", required=True)
+    create.add_argument("--wan-ipv4-address", default="")
+    create.add_argument("--wan-ipv4-gateway", default="")
+    create.add_argument("--wan-ipv6-mode", required=True)
+    create.add_argument("--wan-ipv6-address", default="")
+    create.add_argument("--wan-ipv6-gateway", default="")
+    create.add_argument("--lan-interfaces", required=True, help="názvy oddělené čárkou")
+    create.add_argument("--lan-ipv4-address", required=True)
+    create.add_argument("--dhcp4-start", required=True)
+    create.add_argument("--dhcp4-end", required=True)
+    create.add_argument("--lan-ipv6-mode", required=True)
+    create.add_argument("--lan-ipv6-prefix", default="")
     args = parser.parse_args()
     try:
-        plan = load_plan(args.path)
-        print("Návrh je syntakticky a logicky platný (nebyl aplikován).")
-        print(f"WAN: {plan['wan']['interface']} | LAN: {', '.join(plan['lan']['interfaces'])}")
+        if args.command == "create":
+            plan = build_plan(
+                wan_interface=args.wan_interface,
+                wan_ipv4_mode=args.wan_ipv4_mode,
+                wan_ipv4_address=args.wan_ipv4_address,
+                wan_ipv4_gateway=args.wan_ipv4_gateway,
+                wan_ipv6_mode=args.wan_ipv6_mode,
+                wan_ipv6_address=args.wan_ipv6_address,
+                wan_ipv6_gateway=args.wan_ipv6_gateway,
+                lan_interfaces=[item for item in args.lan_interfaces.split(",") if item],
+                lan_ipv4_address=args.lan_ipv4_address,
+                dhcp4_start=args.dhcp4_start,
+                dhcp4_end=args.dhcp4_end,
+                lan_ipv6_mode=args.lan_ipv6_mode,
+                lan_ipv6_prefix=args.lan_ipv6_prefix,
+            )
+            save_plan(args.path, plan)
+            print("Návrh byl ověřen a bezpečně uložen. Síť nebyla změněna.")
+        else:
+            plan = load_plan(args.path)
+            print("Návrh je syntakticky a logicky platný (nebyl aplikován).")
+            print(f"WAN: {plan['wan']['interface']} | LAN: {', '.join(plan['lan']['interfaces'])}")
         return 0
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"Chyba návrhu: {exc}")
