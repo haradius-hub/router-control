@@ -161,7 +161,7 @@ class NetworkConfigTests(unittest.TestCase):
                     sys.executable, str(script), "create", str(path),
                     "--wan-interface", "enp1s0",
                     "--wan-mac", "02:00:00:00:00:01",
-                    "--wan-ipv4-mode", "dhcp",
+                    "--wan-ipv4-mode", "pppoe",
                     "--wan-vlan-id", "848",
                     "--wan-ipv6-mode", "auto",
                     "--lan-interfaces", "enp2s0,enp3s0",
@@ -175,6 +175,11 @@ class NetworkConfigTests(unittest.TestCase):
                 capture_output=True, text=True, check=False,
             )
             self.assertEqual(create.returncode, 0, create.stdout + create.stderr)
+            saved_plan = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(saved_plan["wan"]["ipv4_mode"], "pppoe")
+            self.assertEqual(saved_plan["wan"]["vlan_id"], 848)
+            self.assertNotIn("username", saved_plan["wan"])
+            self.assertNotIn("password", saved_plan["wan"])
             check = subprocess.run(
                 [sys.executable, str(script), "validate", str(path)],
                 capture_output=True, text=True, check=False,
