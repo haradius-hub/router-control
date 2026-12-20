@@ -1,5 +1,12 @@
 # Změny
 
+## 0.3.10
+
+- Zpevněno ukládání PPPoE údajů: PAP, CHAP a soubor s heslem se při chybě zápisu vracejí do původního stavu.
+- Přidán test simulovaného selhání zápisu CHAP souboru a ověření úplného rollbacku.
+- Omezen maximální rozsah hesla s rezervou pro escapování formátu pppd.
+- Průvodce před zadáním údajů ověřuje existenci adresáře /etc/ppp a upozorní na chybějící balíček ppp.
+
 ## 0.3.9
 
 - Přidán generátor Debian pppd peer profilu z platného WAN/LAN plánu a uložených PPPoE údajů.
