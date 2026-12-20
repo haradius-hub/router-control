@@ -310,7 +310,7 @@ net_backend_menu() {
         "4" "Zakázat neaktivního správce sítě (bezpečnostní krok 2)" \
         "5" "Zobrazit fyzické síťové porty (MAC, link, rychlost)" \
         "6" "Průvodce: připravit návrh WAN/LAN" \
-        "7" "Zkontrolovat uložený návrh WAN/LAN" \\
+        "7" "Zkontrolovat uložený návrh WAN/LAN" \
         "8" "Zpět" 3>&1 1>&2 2>&3) || return
 
     case "$CHOICE" in
