@@ -1,4 +1,4 @@
-# router-control v0.3.3
+# router-control v0.3.4
 
 Textové administrační rozhraní pro Debian/Linux router.
 
@@ -16,7 +16,7 @@ Základní moduly tímto seznamem vypnout nelze.
 
 Debian 12 nebo kompatibilní Linux, Bash 4+, whiptail, tar, gzip, sha256sum,
 find a Python 3. Další nástroje (nft, caddy, cscli, smartctl, sensors,
-ethtool, wg, tailscale) jsou potřeba jen pro odpovídající funkce.
+ethtool, wg, tailscale, dnsmasq) jsou potřeba jen pro odpovídající funkce.
 
 ```bash
 sudo apt update
@@ -32,10 +32,10 @@ chmod +x build-release.sh
 ./build-release.sh
 ```
 
-Vznikne `dist/router-control-v0.3.3.tar.gz` a odpovídající SHA-256 soubor.
+Vznikne `dist/router-control-v0.3.4.tar.gz` a odpovídající SHA-256 soubor.
 Jiný výstupní adresář lze zadat jako první argument. Skript ověří Bash syntaxi,
-statické testy, obsah archivu a kontrolní součet. Výchozí
-`SOURCE_DATE_EPOCH=0` zajišťuje reprodukovatelné časové značky.
+statické testy, Python unit testy IPv4/IPv6, obsah archivu a kontrolní součet.
+Výchozí `SOURCE_DATE_EPOCH=0` zajišťuje reprodukovatelné časové značky.
 
 ## Instalace
 
@@ -43,8 +43,8 @@ Kontrola archivu a rozbalení:
 
 ```bash
 cd dist
-sha256sum -c router-control-v0.3.3.tar.gz.sha256
-tar -xzf router-control-v0.3.3.tar.gz
+sha256sum -c router-control-v0.3.4.tar.gz.sha256
+tar -xzf router-control-v0.3.4.tar.gz
 ```
 
 Na cílovém routeru umístěte rozbalený adresář například do
@@ -59,6 +59,24 @@ V nabídce Správce sítě lze spustit průvodce, který zobrazí fyzické síť
 Nabídka obsahuje také kontrolu uloženého návrhu: ověřuje, zda rozhraní stále existují a zda odpovídají uložené MAC adresy. Kontrolní rutina soubor nespouští jako shellový skript.
 
 Průvodce zatím vytváří pouze návrh. **Nemění aktivní síť, názvy rozhraní, IP adresy, routování ani firewall.** Aplikace návrhu bude samostatná pozdější etapa s validací a možností rollbacku.
+
+## DHCP a DNS
+
+V nabídce DHCP / DNS lze zobrazit dnsmasq pronájmy a základní duplicity IP/MAC. Kontrola sousedů vypisuje neúspěšné ARP/NDP záznamy.
+
+Nová volba **Pouze ověřit konfiguraci dnsmasq** spouští `dnsmasq --test --conf-file=...`. Kontroluje syntaxi zvoleného souboru a jeho zahrnutých konfigurací. Službu nerestartuje a nemění aktivní síť. Samotné ověření vyžaduje nainstalovaný příkaz `dnsmasq`.
+
+## IPv4 a IPv6 – validační základ
+
+`lib/ip_validation.py` obsahuje čisté validační funkce založené na standardní knihovně Pythonu:
+
+- parsování IPv4/IPv6 adres s prefixem;
+- parsování CIDR sítí a odmítnutí sítí s host bity;
+- zjištění překryvu podsítí stejné adresní rodiny;
+- kontrolu IPv4 brány vůči podsíti;
+- kontrolu IPv6 brány v prefixu nebo link-local adresy.
+
+Funkce jsou zatím pouze validační základ pro budoucí průvodce. **Nejsou ještě napojené na grafické menu a nevytvářejí ani neaplikují síťovou konfiguraci.** IPv6 forwarding, DHCPv6, Router Advertisements, DNS a IPv6 firewall zatím implementovány nejsou.
 
 ## Aktivní firewall
 
