@@ -39,6 +39,17 @@ class PPPSecretsTests(unittest.TestCase):
             self.assertIn("@" + str(secret_path), content)
             self.assertNotIn(password, content)
 
+    def test_quotes_special_characters_in_username_and_password(self):
+        username = 'user#tag"slash\\name'
+        password = '@literal with "quotes" and \\ slashes'
+        self.store(username=username, password=password)
+        secret_path = self.ppp_dir / SECRET_DIR_NAME / SECRET_FILE_NAME
+        self.assertEqual(secret_path.read_text(encoding="utf-8"), _pppd_quote(password) + "\n")
+        pap = (self.ppp_dir / PAP_FILE_NAME).read_text(encoding="utf-8")
+        self.assertIn(_pppd_quote(username), pap)
+        self.assertIn("@" + str(secret_path), pap)
+        self.assertNotIn(password, pap)
+
     def test_preserves_existing_entries_and_manages_only_its_block(self):
         (self.ppp_dir / PAP_FILE_NAME).write_text(
             '# Existing provider entry\n"other-user" * "other-secret"\n', encoding="utf-8"
