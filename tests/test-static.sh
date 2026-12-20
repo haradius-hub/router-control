@@ -12,6 +12,7 @@ done
 grep -q 'CORE_MODULES=' "$ROOT_DIR/router-menu"
 grep -q 'EXTRA_MODULES_DIR="$SCRIPT_DIR/modules/extra"' "$ROOT_DIR/router-menu"
 grep -q 'DISABLED_MODULES=()' "$ROOT_DIR/config/router.conf"
+grep -q "v$(cat "$ROOT_DIR/VERSION")" "$ROOT_DIR/config/router.conf"
 grep -q 'write_archive_checksum' "$ROOT_DIR/modules/backup.sh"
 grep -q 'sha256sum -c' "$ROOT_DIR/modules/extra/backup_verify.sh"
 grep -q 'network_plan_wizard()' "$ROOT_DIR/modules/network.sh"
