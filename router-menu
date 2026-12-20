@@ -1,109 +1,76 @@
 #!/usr/bin/env bash
 set -u
-
-if [[ $EUID -ne 0 ]]; then
-    echo "Spusťte jako root (sudo router-menu)"
-    exit 1
-fi
-
-command -v whiptail >/dev/null 2>&1 || {
-    echo "Chybí whiptail (apt install whiptail)"
-    exit 1
-}
-
+if [[ $EUID -ne 0 ]]; then echo "Spusťte jako root (sudo router-menu)"; exit 1; fi
+command -v whiptail >/dev/null 2>&1 || { echo "Chybí whiptail (apt install whiptail)"; exit 1; }
 SCRIPT_DIR="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd)"
-
 TMP_DIR=$(mktemp -d /tmp/router-control.XXXXXX)
 trap 'rm -rf -- "$TMP_DIR"' EXIT
-
-# shellcheck source=config/router.conf
 source "$SCRIPT_DIR/config/router.conf"
-# shellcheck source=lib/validation.sh
 source "$SCRIPT_DIR/lib/validation.sh"
+TITLE="${TITLE:-Router Control}"
 
+# Základní vrstva: načítá se pevně a nelze ji vypnout přes DISABLED_MODULES.
+CORE_MODULES=(system backup network dhcp firewall security diagnostics maintenance)
+for module in "${CORE_MODULES[@]}"; do
+    module_file="$SCRIPT_DIR/modules/$module.sh"
+    [[ -f "$module_file" ]] || { echo "Chybí základní modul: $module_file" >&2; exit 1; }
+    source "$module_file" || { echo "Nelze načíst základní modul: $module_file" >&2; exit 1; }
+done
+
+# Doplňková vrstva: automatické načítání pouze z modules/extra/.
+DISABLED_MODULES=("${DISABLED_MODULES[@]:-}")
+MENU_ENTRIES=()
+EXTRA_MODULES_DIR="$SCRIPT_DIR/modules/extra"
 is_module_disabled() {
-    local name="$1"
-    local disabled
-    for disabled in "${DISABLED_MODULES[@]:-}"; do
-        [[ "$disabled" == "$name" ]] && return 0
-    done
+    local name="$1" disabled
+    for disabled in "${DISABLED_MODULES[@]}"; do [[ "$disabled" == "$name" ]] && return 0; done
     return 1
 }
-
-MENU_ENTRIES=()
-MODULES_DIR="$SCRIPT_DIR/modules"
-
-if [[ -d "$MODULES_DIR" ]]; then
-    while IFS= read -r mod_file; do
-        mod_name=$(basename "$mod_file" .sh)
-        if is_module_disabled "$mod_name"; then
-            continue
-        fi
-        # shellcheck source=/dev/null
-        source "$mod_file"
-    done < <(find "$MODULES_DIR" -maxdepth 1 -type f -name '*.sh' | LC_ALL=C sort)
-fi
+load_extra_modules() {
+    local file name files=()
+    [[ -d "$EXTRA_MODULES_DIR" ]] || return 0
+    mapfile -d '' -t files < <(find "$EXTRA_MODULES_DIR" -maxdepth 1 -type f -name '*.sh' -print0 | sort -z)
+    for file in "${files[@]}"; do
+        name=$(basename "$file" .sh)
+        is_module_disabled "$name" && continue
+        source "$file" || echo "Varování: nelze načíst doplněk $file" >&2
+    done
+}
+load_extra_modules
 
 run_autoload_menu() {
-    local valid_entries=() menu_args=() entry id label func chosen i=1
-
-    for entry in "${MENU_ENTRIES[@]:-}"; do
+    local entries=() args=() entry id label func chosen i=1
+    for entry in "${MENU_ENTRIES[@]}"; do
         IFS='|' read -r id label func <<<"$entry"
         [[ -n "$id" && -n "$label" && -n "$func" ]] || continue
-        valid_entries+=("$entry")
-        menu_args+=("$i" "$label")
-        ((i++))
+        declare -F "$func" >/dev/null 2>&1 || continue
+        entries+=("$entry"); args+=("$i" "$label"); ((i+=1))
     done
-
-    if [[ ${#valid_entries[@]} -eq 0 ]]; then
-        whiptail --msgbox "V adresáři modules/ nejsou žádné aktivní registrované moduly." 8 62
+    if [[ ${#entries[@]} -eq 0 ]]; then
+        whiptail --msgbox "V modules/extra/ nejsou žádné aktivní registrované moduly." 9 68
         return
     fi
-
-    chosen=$(whiptail --title "${TITLE:-Router Control} - Rozšířené moduly" \
-        --menu "Automaticky načtené moduly:" 20 74 10 "${menu_args[@]}" 3>&1 1>&2 2>&3) || return
-
-    entry="${valid_entries[$((chosen - 1))]}"
+    chosen=$(whiptail --title "$TITLE - Rozšířené moduly" --menu "Automaticky načtené doplňky:" 20 74 10 "${args[@]}" 3>&1 1>&2 2>&3) || return
+    [[ "$chosen" =~ ^[0-9]+$ ]] || return
+    ((chosen >= 1 && chosen <= ${#entries[@]})) || return
+    entry="${entries[$((chosen-1))]}"
     IFS='|' read -r _ _ func <<<"$entry"
-    if declare -F "$func" >/dev/null 2>&1; then
-        "$func"
-    else
-        whiptail --msgbox "Funkce '$func' není definována." 8 50
-    fi
+    "$func"
 }
-
 while true; do
     BACKEND=$(detect_net_backend 2>/dev/null || echo "neznámý")
     CHOICE=$(whiptail --title "$TITLE" --menu "Aktivní správce sítě: $BACKEND" 24 78 14 \
-        "1" "Stav systému, disk a služby" \
-        "2" "Správce sítě (networkd / ifupdown)" \
-        "3" "Přehled 802.1Q VLAN rozhraní" \
-        "4" "VPN / Tunely (WireGuard, Tailscale)" \
-        "5" "DHCP / DNS a konflikty" \
-        "6" "Firewall a Caddy" \
-        "7" "Diagnostika (routes, DNS, logy, SMART)" \
-        "8" "CrowdSec (blokované IP, alerty, bouncery)" \
-        "9" "Zálohovat konfigurace" \
-        "10" "Správa a obnova záloh" \
-        "11" "Aktualizace Debianu" \
-        "12" "Restart / Vypnutí routeru" \
-        "13" "Rozšířené moduly (auto-load)" \
-        "14" "Ukončit" 3>&1 1>&2 2>&3) || exit 0
-
+        "1" "Stav systému, disk a služby" "2" "Správce sítě (networkd / ifupdown)" \
+        "3" "Přehled 802.1Q VLAN rozhraní" "4" "VPN / Tunely (WireGuard, Tailscale)" \
+        "5" "DHCP / DNS a konflikty" "6" "Firewall a Caddy" \
+        "7" "Diagnostika (routes, DNS, logy, SMART)" "8" "CrowdSec (blokované IP, alerty, bouncery)" \
+        "9" "Zálohovat konfigurace" "10" "Správa a obnova záloh" \
+        "11" "Aktualizace Debianu" "12" "Restart / Vypnutí routeru" \
+        "13" "Rozšířené moduly (modules/extra)" "14" "Ukončit" 3>&1 1>&2 2>&3) || exit 0
     case "$CHOICE" in
-        1) show_status ;;
-        2) net_backend_menu ;;
-        3) show_vlans ;;
-        4) show_vpn ;;
-        5) dhcp_menu ;;
-        6) firewall_menu ;;
-        7) diag_menu ;;
-        8) crowdsec_menu ;;
-        9) backup_configs ;;
-        10) restore_backup ;;
-        11) update_packages ;;
-        12) power_menu ;;
-        13) run_autoload_menu ;;
-        14) exit 0 ;;
+        1) show_status ;; 2) net_backend_menu ;; 3) show_vlans ;; 4) show_vpn ;;
+        5) dhcp_menu ;; 6) firewall_menu ;; 7) diag_menu ;; 8) crowdsec_menu ;;
+        9) backup_configs ;; 10) restore_backup ;; 11) update_packages ;;
+        12) power_menu ;; 13) run_autoload_menu ;; 14) exit 0 ;;
     esac
 done

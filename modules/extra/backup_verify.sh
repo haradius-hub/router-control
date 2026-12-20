@@ -25,7 +25,7 @@ verify_backups_menu() {
     while IFS= read -r f; do
         sha_file="${f}.sha256"
         if [[ -f "$sha_file" ]]; then
-            if sha256sum -c "$sha_file" >/dev/null 2>&1; then
+            if (cd "$backup_dir" && sha256sum -c "$(basename "$sha_file")") >/dev/null 2>&1; then
                 status="SHA-OK"
             else
                 status="SHA-FAIL"

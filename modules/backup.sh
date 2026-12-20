@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 set -u
 
+write_archive_checksum() {
+    local archive="$1" base
+    base=$(basename "$archive")
+    (cd "$(dirname "$archive")" && sha256sum -- "$base" > "$base.sha256")
+}
 prune_archives() {
-    local pattern="$1"
-    local keep="$2"
-    local list=()
+    local pattern="$1" keep="$2" list=() old
     mapfile -t list < <(ls -1t "$BACKUP_DIR"/$pattern 2>/dev/null || true)
     if [[ ${#list[@]} -gt "$keep" ]]; then
-        rm -f -- "${list[@]:$keep}"
+        for old in "${list[@]:$keep}"; do rm -f -- "$old" "$old.sha256"; done
     fi
 }
 
@@ -29,8 +32,9 @@ backup_configs() {
     STAMP=$(date +"%Y%m%d-%H%M%S")
     ARCHIVE="$BACKUP_DIR/router-config-$STAMP.tar.gz"
 
-    if tar -czf "$ARCHIVE" -C / "${REL_TARGETS[@]}" 2>"$ERR_FILE" && archive_is_safe "$ARCHIVE"; then
+    if tar -czf "$ARCHIVE" -C / "${REL_TARGETS[@]}" 2>"$ERR_FILE" && archive_is_safe "$ARCHIVE" && write_archive_checksum "$ARCHIVE"; then
         chmod 600 "$ARCHIVE"
+        chmod 600 "$ARCHIVE.sha256"
         prune_archives "router-config-*.tar.gz" "${KEEP_BACKUPS:-20}"
         SIZE=$(du -h "$ARCHIVE" | awk '{print $1}')
         SHA=$(sha256sum "$ARCHIVE" | awk '{print $1}')
@@ -101,8 +105,9 @@ restore_backup() {
                 PRE_ARCHIVE="$BACKUP_DIR/pre-restore-$(date +"%Y%m%d-%H%M%S").tar.gz"
                 if [[ ${#TARGETS[@]} -gt 0 ]]; then
                     REL_TARGETS=("${TARGETS[@]#/}")
-                    if tar -czf "$PRE_ARCHIVE" -C / "${REL_TARGETS[@]}" 2>/dev/null; then
+                    if tar -czf "$PRE_ARCHIVE" -C / "${REL_TARGETS[@]}" 2>/dev/null && archive_is_safe "$PRE_ARCHIVE" && write_archive_checksum "$PRE_ARCHIVE"; then
                         chmod 600 "$PRE_ARCHIVE"
+                        chmod 600 "$PRE_ARCHIVE.sha256"
                         prune_archives "pre-restore-*.tar.gz" "${KEEP_PRE_RESTORE:-5}"
                     else
                         PRE_ARCHIVE=""
@@ -112,7 +117,7 @@ restore_backup() {
                 fi
 
                 : >"$ERR_FILE"
-                if tar --no-same-owner -xzf "$SELECTED" -C / 2>"$ERR_FILE"; then
+                if tar --no-same-owner --no-same-permissions -xzf "$SELECTED" -C / 2>"$ERR_FILE"; then
                     whiptail --title "Obnova hotová" --msgbox \
                         "Obnova dokončena.\nZáchrana: ${PRE_ARCHIVE:-nevznikla}" 10 60
                     return

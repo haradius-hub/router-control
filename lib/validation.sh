@@ -27,30 +27,29 @@ detect_physical_disk() {
 
 archive_is_safe() {
     local archive="$1"
-    local listing mode path
-
-    listing=$(tar -tvzf "$archive" 2>/dev/null) || return 1
-    [[ -z "$listing" ]] && return 1
-
-    while IFS= read -r line; do
-        mode=${line%% *}
-        path=${line##* }
-
-        case "$mode" in
-            -*|d*) ;;
-            *) return 1 ;;
-        esac
-
-        if [[ "$path" == /* || "$path" == *..* ]]; then
-            return 1
-        fi
-
-        if [[ "$path" != "etc" && "$path" != "etc/"* && "$path" != "./etc" && "$path" != "./etc/"* ]]; then
-            return 1
-        fi
-    done <<<"$listing"
-
-    return 0
+    command -v python3 >/dev/null 2>&1 || return 1
+    python3 - "$archive" <<'PY'
+import posixpath, sys, tarfile
+try:
+    with tarfile.open(sys.argv[1], "r:gz") as tf:
+        members=tf.getmembers()
+        if not members: raise ValueError("empty")
+        seen=set()
+        for m in members:
+            name=m.name
+            clean=name.rstrip("/")
+            parts=clean.split("/")
+            if (not clean or name.startswith("/") or
+                any(p in ("", ".", "..") for p in parts) or
+                posixpath.normpath(clean)!=clean or
+                (clean!="etc" and not clean.startswith("etc/")) or
+                clean in seen or not (m.isfile() or m.isdir())):
+                raise ValueError("unsafe archive member")
+            seen.add(clean)
+except Exception:
+    sys.exit(1)
+sys.exit(0)
+PY
 }
 
 show_cmd_error() {
