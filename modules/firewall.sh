@@ -26,7 +26,7 @@ firewall_menu() {
 
     while true; do
         local choice
-        choice=$(whiptail --title "$TITLE - Firewall a proxy" --menu "Vyberte akci:" 18 70 7 \
+        choice=$(whiptail --title "$TITLE - Firewall a proxy" --menu "Vyberte akci:" 20 76 9 \
             "1" "Upravit nftables ($nft_conf)" \
             "2" "Validovat a načíst nftables (nft -c + reload)" \
             "3" "Upravit Caddyfile ($caddy_conf)" \
