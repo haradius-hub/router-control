@@ -19,6 +19,7 @@ try:
         _read_regular_at,
         _pppd_quote,
         load_saved_username,
+        validate_credentials,
     )
 except ImportError:  # Direct execution: python3 lib/ppp_peer.py
     from network_config import load_plan, validate_plan
@@ -45,6 +46,7 @@ def render_peer_config(plan: dict, username: str) -> str:
     wan = plan["wan"]
     if wan["ipv4_mode"] != "pppoe":
         raise CredentialsError("WAN návrh není v režimu PPPoE.")
+    validate_credentials(username, "validation-only")
 
     vlan_id = wan.get("vlan_id")
     if vlan_id is None:
@@ -69,6 +71,7 @@ def render_peer_config(plan: dict, username: str) -> str:
         "usepeerdns",
         "defaultroute",
         "persist",
+        "maxfail 0",
         "noauth",
         "hide-password",
         "mtu 1492",
