@@ -6,7 +6,7 @@ PACKAGE="router-control-v$VERSION"
 OUTPUT_DIR="${1:-$ROOT_DIR/dist}"
 SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-0}"
 
-for item in router-menu config/router.conf lib/validation.sh lib/ip_validation.py lib/network_config.py modules tests/test-static.sh tests/test_ip_validation.py tests/test_network_config.py; do
+for item in router-menu config/router.conf lib/validation.sh lib/ip_validation.py lib/network_config.py lib/ppp_secrets.py modules tests/test-static.sh tests/test_ip_validation.py tests/test_network_config.py tests/test_ppp_secrets.py; do
     [[ -e "$ROOT_DIR/$item" ]] || { echo "Chybí povinná položka: $item" >&2; exit 1; }
 done
 for cmd in bash tar gzip sha256sum python3; do
