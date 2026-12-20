@@ -1,4 +1,4 @@
-# router-control v0.3.4
+# router-control v0.3.5
 
 Textové administrační rozhraní pro Debian/Linux router.
 
@@ -77,6 +77,35 @@ Nová volba **Pouze ověřit konfiguraci dnsmasq** spouští `dnsmasq --test --c
 - kontrolu IPv6 brány v prefixu nebo link-local adresy.
 
 Funkce jsou zatím pouze validační základ pro budoucí průvodce. **Nejsou ještě napojené na grafické menu a nevytvářejí ani neaplikují síťovou konfiguraci.** IPv6 forwarding, DHCPv6, Router Advertisements, DNS a IPv6 firewall zatím implementovány nejsou.
+
+## Dual-stack konfigurační návrh (IPv4 / IPv6)
+
+V nabídce Správce sítě je průvodce **připravit IPv4/IPv6 a DHCP návrh**.
+Umožňuje vybrat WAN a LAN fyzické porty a zadat:
+
+- WAN IPv4: DHCP, statická adresa/prefix a brána, nebo vypnuto;
+- WAN IPv6: automatická konfigurace (SLAAC), DHCPv6, statická adresa/prefix a brána, nebo vypnuto;
+- LAN IPv4 adresu routeru a DHCPv4 rozsah;
+- LAN IPv6 prefix /64 a režim SLAAC, DHCPv6 nebo vypnuto.
+
+Návrh se ukládá do `/var/lib/router-control/ip-plan.json` s právy 600
+v adresáři s právy 700. Uložení je atomické. Při načtení se odmítá symlink
+a soubor s příliš otevřenými právy. Validace kontroluje adresní rodiny,
+brány, rozsahy DHCP, prefix /64, duplicity portů a překryv statických WAN/LAN
+podsítí.
+
+Více vybraných LAN portů je v této fázi pouze seznam budoucích členů LAN bridge.
+**Bridge se nevytváří a porty se nespojují.** Návrh je pouze datový: neprovádí
+změny rozhraní, IP adres, routování, DNS, DHCP služby, Router Advertisements,
+DHCPv6 ani firewallu. Automatická WAN IPv6 konfigurace je zatím jen uložená
+volba; implementace SLAAC/DHCPv6 klienta a serveru je další etapa.
+
+Návrh lze zkontrolovat volbou **Zkontrolovat uložený IPv4/IPv6 návrh**.
+Stejnou kontrolu lze spustit příkazem:
+
+```bash
+python3 lib/network_config.py validate /var/lib/router-control/ip-plan.json
+```
 
 ## Aktivní firewall
 
