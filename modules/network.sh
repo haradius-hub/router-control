@@ -221,6 +221,73 @@ network_plan_wizard() {
     fi
 }
 
+
+# Validate a saved plan without sourcing or executing its contents.
+network_plan_check() {
+    local state_dir="${NETWORK_PLAN_DIR:-/var/lib/router-control}"
+    local plan_file="$state_dir/network-plan.conf"
+    local line wan="" wan_mac="" lan_raw="" mac_raw=""
+    local current_mac iface item errors="" report=""
+    local i j
+    local -a lan_ifaces=() lan_macs=()
+
+    if [[ ! -f "$plan_file" || -L "$plan_file" ]]; then
+        whiptail --title "$TITLE - Kontrola návrhu" --msgbox \
+            "Uložený návrh nebyl nalezen nebo není běžným souborem:\n$plan_file" 9 70
+        return
+    fi
+    [[ "$(stat -c '%a' "$plan_file" 2>/dev/null)" == "600" ]] || errors+="Soubor nemá očekávaná přístupová práva 600.\\n"
+
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        [[ -z "$line" || "$line" == \\#* ]] && continue
+        case "$line" in
+            WAN_IFACE=*) wan="${line#WAN_IFACE=}" ;;
+            WAN_MAC=*) wan_mac="${line#WAN_MAC=}" ;;
+            LAN_IFACES=\(*\)) lan_raw="${line#LAN_IFACES=(}"; lan_raw="${lan_raw%)}" ;;
+            LAN_MACS=\(*\)) mac_raw="${line#LAN_MACS=(}"; mac_raw="${mac_raw%)}" ;;
+            *) errors+="Neznámý nebo poškozený řádek v návrhu.\\n" ;;
+        esac
+    done < "$plan_file"
+
+    [[ "$wan" =~ ^[A-Za-z0-9_.:-]{1,15}$ ]] || errors+="Neplatné WAN rozhraní v návrhu.\\n"
+    [[ "$wan_mac" =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ]] || errors+="Neplatná WAN MAC adresa v návrhu.\\n"
+    read -r -a lan_ifaces <<< "$lan_raw"
+    read -r -a lan_macs <<< "$mac_raw"
+    if (( ${#lan_ifaces[@]} == 0 || ${#lan_ifaces[@]} != ${#lan_macs[@]} )); then
+        errors+="Počet LAN rozhraní a MAC adres nesouhlasí nebo je seznam prázdný.\\n"
+    fi
+
+    if [[ -d "/sys/class/net/$wan" ]]; then
+        current_mac=$(cat "/sys/class/net/$wan/address" 2>/dev/null || true)
+        if [[ "${current_mac,,}" != "${wan_mac,,}" ]]; then
+            errors+="WAN $wan: MAC adresa se změnila (uloženo $wan_mac, nyní $current_mac).\\n"
+        else report+="WAN: $wan ($wan_mac) – OK\\n"; fi
+    else errors+="WAN rozhraní $wan nyní neexistuje.\\n"; fi
+
+    for i in "${!lan_ifaces[@]}"; do
+        iface="${lan_ifaces[$i]}"; item="${lan_macs[$i]}"
+        if [[ ! "$iface" =~ ^[A-Za-z0-9_.:-]{1,15}$ || ! "$item" =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ]]; then
+            errors+="Neplatná položka LAN v návrhu.\\n"; continue
+        fi
+        if [[ "$iface" == "$wan" ]]; then errors+="Rozhraní $iface je současně WAN i LAN.\\n"; continue; fi
+        for ((j=0; j<i; j++)); do
+            [[ "${lan_ifaces[$j]}" == "$iface" ]] && errors+="LAN rozhraní $iface je uvedeno vícekrát.\\n"
+        done
+        if [[ -d "/sys/class/net/$iface" ]]; then
+            current_mac=$(cat "/sys/class/net/$iface/address" 2>/dev/null || true)
+            if [[ "${current_mac,,}" != "${item,,}" ]]; then
+                errors+="LAN $iface: MAC adresa se změnila (uloženo $item, nyní $current_mac).\\n"
+            else report+="LAN: $iface ($item) – OK\\n"; fi
+        else errors+="LAN rozhraní $iface nyní neexistuje.\\n"; fi
+    done
+
+    if [[ -n "$errors" ]]; then
+        whiptail --title "$TITLE - Návrh neprošel kontrolou" --scrolltext --msgbox "Návrh nebyl ověřen.\\n\\n$errors\\n$report" 20 78
+    else
+        whiptail --title "$TITLE - Návrh je platný" --scrolltext --msgbox "Všechna rozhraní a MAC adresy odpovídají aktuálnímu systému.\\n\\n$report\\nToto ověřuje pouze identitu portů, nikoli síťovou konfiguraci. Nic nebylo změněno." 16 76
+    fi
+}
+
 net_backend_menu() {
     local CURRENT HAS_NETD HAS_IFUP CFG_NETD CFG_IFUP CHOICE ERR_FILE
     ERR_FILE="$TMP_DIR/net_backend.err"
@@ -241,7 +308,8 @@ net_backend_menu() {
         "4" "Zakázat neaktivního správce sítě (bezpečnostní krok 2)" \
         "5" "Zobrazit fyzické síťové porty (MAC, link, rychlost)" \
         "6" "Průvodce: připravit návrh WAN/LAN" \
-        "7" "Zpět" 3>&1 1>&2 2>&3) || return
+        "7" "Zkontrolovat uložený návrh WAN/LAN" \\
+        "8" "Zpět" 3>&1 1>&2 2>&3) || return
 
     case "$CHOICE" in
         1)
@@ -320,6 +388,6 @@ net_backend_menu() {
             ;;
         5) show_physical_interfaces ;;
         6) network_plan_wizard ;;
-        7) return ;;
+        7) network_plan_check ;;\n        8) return ;;
     esac
 }
