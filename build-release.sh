@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+VERSION="$(cat "$ROOT_DIR/VERSION")"
+PACKAGE="router-control-v$VERSION"
+OUTPUT_DIR="${1:-$ROOT_DIR/dist}"
+SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-0}"
+
+for item in router-menu config/router.conf lib/validation.sh modules tests/test-static.sh; do
+    [[ -e "$ROOT_DIR/$item" ]] || { echo "Chybí povinná položka: $item" >&2; exit 1; }
+done
+for cmd in bash tar gzip sha256sum python3; do
+    command -v "$cmd" >/dev/null || { echo "Chybí příkaz: $cmd" >&2; exit 1; }
+done
+
+echo "[1/4] Kontrola syntaxe Bash..."
+while IFS= read -r -d '' file; do bash -n "$file"; done < <(
+    find "$ROOT_DIR" -type f \( -name '*.sh' -o -name router-menu \) \
+        -not -path '*/.git/*' -not -path '*/dist/*' -print0
+)
+
+echo "[2/4] Statické testy..."
+bash "$ROOT_DIR/tests/test-static.sh"
+
+mkdir -p "$OUTPUT_DIR"
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf -- "$TMP_DIR"' EXIT
+STAGE="$TMP_DIR/$PACKAGE"
+mkdir -p "$STAGE"
+cp -a "$ROOT_DIR/." "$STAGE/"
+rm -rf "$STAGE/.git" "$STAGE/dist"
+find "$STAGE" -type f \( -name '*.bak*' -o -name '*~' -o -name '*.swp' -o -name '*.pyc' \) -delete
+find "$STAGE" -type d \( -name '__pycache__' -o -name '.pytest_cache' \) -prune -exec rm -rf {} +
+
+echo "[3/4] Vytváření reprodukovatelného archivu..."
+tar --sort=name --mtime="@$SOURCE_DATE_EPOCH" --owner=0 --group=0 --numeric-owner \
+    -cf "$TMP_DIR/$PACKAGE.tar" -C "$TMP_DIR" "$PACKAGE"
+gzip -n -9 "$TMP_DIR/$PACKAGE.tar"
+mv "$TMP_DIR/$PACKAGE.tar.gz" "$OUTPUT_DIR/$PACKAGE.tar.gz"
+chmod 644 "$OUTPUT_DIR/$PACKAGE.tar.gz"
+(cd "$OUTPUT_DIR" && sha256sum "$PACKAGE.tar.gz" > "$PACKAGE.tar.gz.sha256")
+
+echo "[4/4] Ověření archivu..."
+tar -tzf "$OUTPUT_DIR/$PACKAGE.tar.gz" >/dev/null
+(cd "$OUTPUT_DIR" && sha256sum -c "$PACKAGE.tar.gz.sha256")
+echo "Hotovo: $OUTPUT_DIR/$PACKAGE.tar.gz"
