@@ -12,6 +12,7 @@ from lib.network_config import build_plan, load_plan, save_plan, validate_plan
 def sample_plan(**overrides):
     values = {
         "wan_interface": "enp1s0",
+        "wan_mac": "02:00:00:00:00:01",
         "wan_ipv4_mode": "dhcp",
         "wan_ipv4_address": "",
         "wan_ipv4_gateway": "",
@@ -19,6 +20,7 @@ def sample_plan(**overrides):
         "wan_ipv6_address": "",
         "wan_ipv6_gateway": "",
         "lan_interfaces": ["enp2s0", "enp3s0"],
+        "lan_macs": ["02:00:00:00:00:02", "02:00:00:00:00:03"],
         "lan_ipv4_address": "192.168.50.1/24",
         "dhcp4_start": "192.168.50.100",
         "dhcp4_end": "192.168.50.200",
@@ -47,6 +49,14 @@ class NetworkConfigTests(unittest.TestCase):
     def test_reject_same_wan_and_lan_interface(self):
         errors = validate_plan(sample_plan(wan_interface="enp2s0"))
         self.assertTrue(any("současně WAN a LAN" in error for error in errors))
+
+    def test_reject_missing_lan_mac(self):
+        errors = validate_plan(sample_plan(lan_macs=["02:00:00:00:00:02"]))
+        self.assertTrue(any("Počet LAN MAC" in error for error in errors))
+
+    def test_reject_invalid_mac(self):
+        errors = validate_plan(sample_plan(wan_mac="not-a-mac"))
+        self.assertTrue(any("neplatná MAC" in error for error in errors))
 
     def test_reject_duplicate_lan_interface(self):
         errors = validate_plan(sample_plan(lan_interfaces=["enp2s0", "enp2s0"]))
@@ -130,9 +140,11 @@ class NetworkConfigTests(unittest.TestCase):
                 [
                     sys.executable, str(script), "create", str(path),
                     "--wan-interface", "enp1s0",
+                    "--wan-mac", "02:00:00:00:00:01",
                     "--wan-ipv4-mode", "dhcp",
                     "--wan-ipv6-mode", "auto",
                     "--lan-interfaces", "enp2s0,enp3s0",
+                    "--lan-macs", "02:00:00:00:00:02,02:00:00:00:00:03",
                     "--lan-ipv4-address", "192.168.50.1/24",
                     "--dhcp4-start", "192.168.50.100",
                     "--dhcp4-end", "192.168.50.200",
