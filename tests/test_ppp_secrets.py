@@ -2,6 +2,9 @@ import os
 import stat
 import tempfile
 import unittest
+from unittest.mock import patch
+
+import lib.ppp_secrets as ppp_secrets
 from pathlib import Path
 
 from lib.ppp_secrets import (
@@ -60,6 +63,33 @@ class PPPSecretsTests(unittest.TestCase):
         self.assertIn('"other-user" * "other-secret"', content)
         self.assertEqual(content.count(BEGIN_MARKER), 1)
         self.assertEqual(content.count(END_MARKER), 1)
+
+    def test_store_rolls_back_all_files_when_chap_update_fails(self):
+        self.store(username="old-user", password="old-password")
+        pap_path = self.ppp_dir / PAP_FILE_NAME
+        chap_path = self.ppp_dir / CHAP_FILE_NAME
+        secret_path = self.ppp_dir / SECRET_DIR_NAME / SECRET_FILE_NAME
+        before = (pap_path.read_bytes(), chap_path.read_bytes(), secret_path.read_bytes())
+        real_write = ppp_secrets._atomic_write_at
+        failed_once = False
+
+        def fail_first_chap_write(dir_fd, name, data, *, require_root):
+            nonlocal failed_once
+            if name == CHAP_FILE_NAME and not failed_once:
+                failed_once = True
+                raise CredentialsError("simulated write failure")
+            return real_write(dir_fd, name, data, require_root=require_root)
+
+        with patch("lib.ppp_secrets._atomic_write_at", side_effect=fail_first_chap_write):
+            with self.assertRaisesRegex(CredentialsError, "původní konfigurace byla obnovena"):
+                store_credentials(
+                    "new-user", "new-password",
+                    ppp_dir=self.ppp_dir, require_root=False,
+                )
+
+        after = (pap_path.read_bytes(), chap_path.read_bytes(), secret_path.read_bytes())
+        self.assertEqual(after, before)
+        self.assertEqual(load_saved_username(ppp_dir=self.ppp_dir, require_root=False), "old-user")
 
     def test_repeated_store_replaces_managed_block_without_duplicates(self):
         self.store(password="first-secret")
