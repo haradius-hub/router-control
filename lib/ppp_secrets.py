@@ -25,7 +25,7 @@ CHAP_FILE_NAME = "chap-secrets"
 BEGIN_MARKER = "# BEGIN router-control managed PPPoE"
 END_MARKER = "# END router-control managed PPPoE"
 MAX_USERNAME_LENGTH = 256
-MAX_PASSWORD_BYTES = 512
+MAX_PASSWORD_BYTES = 400
 
 
 class CredentialsError(ValueError):
@@ -292,6 +292,30 @@ def _ensure_secret_directory(ppp_dir_fd: int, *, require_root: bool) -> int:
     return secret_dir_fd
 
 
+def _regular_file_exists_at(dir_fd: int, name: str, *, require_root: bool) -> bool:
+    try:
+        info = os.stat(name, dir_fd=dir_fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return False
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+        raise CredentialsError(f"Soubor {name} není bezpečný běžný soubor.")
+    if require_root and info.st_uid != 0:
+        raise CredentialsError(f"Soubor {name} musí vlastnit root.")
+    return True
+
+
+def _restore_at(dir_fd: int, name: str, original: bytes | None, existed: bool,
+                *, require_root: bool) -> None:
+    if existed:
+        _atomic_write_at(dir_fd, name, original or b"", require_root=require_root)
+    else:
+        try:
+            os.unlink(name, dir_fd=dir_fd)
+            os.fsync(dir_fd)
+        except FileNotFoundError:
+            pass
+
+
 def store_credentials(
     username: str,
     password: str,
@@ -325,18 +349,42 @@ def store_credentials(
         secret_dir_fd = _ensure_secret_directory(ppp_dir_fd, require_root=require_root)
         secret_path = str(directory / SECRET_DIR_NAME / SECRET_FILE_NAME)
 
+        pap_exists = _regular_file_exists_at(ppp_dir_fd, PAP_FILE_NAME, require_root=require_root)
+        chap_exists = _regular_file_exists_at(ppp_dir_fd, CHAP_FILE_NAME, require_root=require_root)
+        secret_exists = _regular_file_exists_at(secret_dir_fd, SECRET_FILE_NAME, require_root=require_root)
         pap_original = _read_regular_at(ppp_dir_fd, PAP_FILE_NAME, require_root=require_root)
         chap_original = _read_regular_at(ppp_dir_fd, CHAP_FILE_NAME, require_root=require_root)
+        secret_original = (
+            _read_private_at(secret_dir_fd, SECRET_FILE_NAME, require_root=require_root)
+            if secret_exists else None
+        )
         pap_updated = _replace_managed_block(pap_original, username, "@" + secret_path)
         chap_updated = _replace_managed_block(chap_original, username, "@" + secret_path)
-
-        # Validate both shared secrets files before changing the current password.
         secret_content = (_pppd_quote(password) + "\n").encode("utf-8")
-        _atomic_write_at(secret_dir_fd, SECRET_FILE_NAME, secret_content, require_root=require_root)
 
-        # Both outputs are fully prepared and validated before either is replaced.
-        _atomic_write_at(ppp_dir_fd, PAP_FILE_NAME, pap_updated, require_root=require_root)
-        _atomic_write_at(ppp_dir_fd, CHAP_FILE_NAME, chap_updated, require_root=require_root)
+        # Prepare both auth-file contents before writing. If any atomic replacement
+        # fails, restore all three previous files (or remove newly created ones).
+        try:
+            _atomic_write_at(ppp_dir_fd, PAP_FILE_NAME, pap_updated, require_root=require_root)
+            _atomic_write_at(ppp_dir_fd, CHAP_FILE_NAME, chap_updated, require_root=require_root)
+            _atomic_write_at(secret_dir_fd, SECRET_FILE_NAME, secret_content, require_root=require_root)
+        except (OSError, CredentialsError) as exc:
+            rollback_errors = []
+            for dir_fd, name, original, existed in (
+                (ppp_dir_fd, PAP_FILE_NAME, pap_original, pap_exists),
+                (ppp_dir_fd, CHAP_FILE_NAME, chap_original, chap_exists),
+                (secret_dir_fd, SECRET_FILE_NAME, secret_original, secret_exists),
+            ):
+                try:
+                    _restore_at(dir_fd, name, original, existed, require_root=require_root)
+                except (OSError, CredentialsError):
+                    rollback_errors.append(name)
+            if rollback_errors:
+                raise CredentialsError(
+                    "Uložení PPPoE údajů selhalo a automatický návrat nebyl úplný. "
+                    "Zkontrolujte soubory pap-secrets, chap-secrets a router-control/pppoe.secret."
+                ) from exc
+            raise CredentialsError("Uložení PPPoE údajů selhalo; původní konfigurace byla obnovena.") from exc
     finally:
         if secret_dir_fd >= 0:
             os.close(secret_dir_fd)
