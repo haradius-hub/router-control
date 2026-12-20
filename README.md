@@ -16,7 +16,9 @@ Základní moduly tímto seznamem vypnout nelze.
 
 Debian 12 nebo kompatibilní Linux, Bash 4+, whiptail, tar, gzip, sha256sum,
 find a Python 3. Další nástroje (nft, caddy, cscli, smartctl, sensors,
-ethtool, wg, tailscale, dnsmasq) jsou potřeba jen pro odpovídající funkce.
+ethtool, wg, tailscale, dnsmasq, ppp) jsou potřeba jen pro odpovídající funkce.
+Balíček ppp musí být nainstalovaný před uložením PPPoE údajů, protože poskytuje
+standardní adresář /etc/ppp a soubory pro autentizaci.
 
 ```bash
 sudo apt update
