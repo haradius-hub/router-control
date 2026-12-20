@@ -218,13 +218,15 @@ def store_credentials(
 
         secret_dir_fd = _ensure_secret_directory(ppp_dir_fd, require_root=require_root)
         secret_path = str(directory / SECRET_DIR_NAME / SECRET_FILE_NAME)
-        secret_content = (_pppd_quote(password) + "\n").encode("utf-8")
-        _atomic_write_at(secret_dir_fd, SECRET_FILE_NAME, secret_content, require_root=require_root)
 
         pap_original = _read_regular_at(ppp_dir_fd, PAP_FILE_NAME, require_root=require_root)
         chap_original = _read_regular_at(ppp_dir_fd, CHAP_FILE_NAME, require_root=require_root)
         pap_updated = _replace_managed_block(pap_original, username, "@" + secret_path)
         chap_updated = _replace_managed_block(chap_original, username, "@" + secret_path)
+
+        # Validate both shared secrets files before changing the current password.
+        secret_content = (_pppd_quote(password) + "\n").encode("utf-8")
+        _atomic_write_at(secret_dir_fd, SECRET_FILE_NAME, secret_content, require_root=require_root)
 
         # Both outputs are fully prepared and validated before either is replaced.
         _atomic_write_at(ppp_dir_fd, PAP_FILE_NAME, pap_updated, require_root=require_root)
