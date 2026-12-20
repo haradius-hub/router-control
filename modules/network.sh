@@ -359,7 +359,7 @@ network_config_plan_wizard() {
         "LAN IPv6 prefix (/64)" 11 1 "" 11 29 42 0 \
         3>&1 1>&2 2>&3) || return
     IFS='|' read -r -a fields <<< "$form_output"
-    if (( \${#fields[@]} != 11 )); then
+    if (( ${#fields[@]} != 11 )); then
         whiptail --msgbox "Formulář nevrátil všech 11 očekávaných hodnot. Návrh nebyl uložen." 9 70
         return
     fi
@@ -370,11 +370,11 @@ network_config_plan_wizard() {
     : >"$err_file"
     if python3 "$SCRIPT_DIR/lib/network_config.py" create "$plan_file" \
         --wan-interface "$wan" \
-        --wan-ipv4-mode "\${fields[0]}" --wan-ipv4-address "\${fields[1]}" --wan-ipv4-gateway "\${fields[2]}" \
-        --wan-ipv6-mode "\${fields[3]}" --wan-ipv6-address "\${fields[4]}" --wan-ipv6-gateway "\${fields[5]}" \
-        --lan-interfaces "$lan_csv" --lan-ipv4-address "\${fields[6]}" \
-        --dhcp4-start "\${fields[7]}" --dhcp4-end "\${fields[8]}" \
-        --lan-ipv6-mode "\${fields[9]}" --lan-ipv6-prefix "\${fields[10]}" >"$err_file" 2>&1; then
+        --wan-ipv4-mode "${fields[0]}" --wan-ipv4-address "${fields[1]}" --wan-ipv4-gateway "${fields[2]}" \
+        --wan-ipv6-mode "${fields[3]}" --wan-ipv6-address "${fields[4]}" --wan-ipv6-gateway "${fields[5]}" \
+        --lan-interfaces "$lan_csv" --lan-ipv4-address "${fields[6]}" \
+        --dhcp4-start "${fields[7]}" --dhcp4-end "${fields[8]}" \
+        --lan-ipv6-mode "${fields[9]}" --lan-ipv6-prefix "${fields[10]}" >"$err_file" 2>&1; then
         whiptail --title "$TITLE - IP plán uložen" --scrolltext --msgbox \
             "$(cat "$err_file") Soubor: $plan_file. WAN/LAN porty zatím nejsou přemostěny a konfigurace nebyla aplikována." 13 78
     else
@@ -384,7 +384,7 @@ network_config_plan_wizard() {
 }
 
 network_config_plan_check() {
-    local plan_file="\${NETWORK_PLAN_DIR:-/var/lib/router-control}/ip-plan.json"
+    local plan_file="${NETWORK_PLAN_DIR:-/var/lib/router-control}/ip-plan.json"
     local err_file="$TMP_DIR/ip-plan-check.err"
     if [[ ! -e "$plan_file" ]]; then
         whiptail --msgbox "IP návrh nebyl nalezen: $plan_file" 8 68
@@ -399,6 +399,7 @@ network_config_plan_check() {
     fi
 }
 
+net_backend_menu() {
     local CURRENT HAS_NETD HAS_IFUP CFG_NETD CFG_IFUP CHOICE ERR_FILE
     ERR_FILE="$TMP_DIR/net_backend.err"
 
@@ -662,6 +663,8 @@ net_backend_menu() {
         5) show_physical_interfaces ;;
         6) network_plan_wizard ;;
         7) network_plan_check ;;
-        8) return ;;
+        8) network_config_plan_wizard ;;
+        9) network_config_plan_check ;;
+        10) return ;;
     esac
 }
