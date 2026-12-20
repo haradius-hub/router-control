@@ -125,6 +125,102 @@ show_vpn() {
     whiptail --title "$TITLE - VPN / Tunely" --scrolltext --msgbox "$OUT" 22 82
 }
 
+# Prepare a persistent WAN/LAN role draft. This deliberately does not alter
+# kernel links, networkd, ifupdown, routes, firewall or DNS configuration.
+network_plan_wizard() {
+    local state_dir="${NETWORK_PLAN_DIR:-/var/lib/router-control}"
+    local plan_file="$state_dir/network-plan.conf"
+    local tmp_file iface mac info wan="" lan_output="" count=0
+    local -a interfaces=() menu_args=() lan_ifaces=() lan_macs=()
+    local path
+
+    for path in /sys/class/net/*; do
+        [[ -e "$path/device" ]] || continue
+        iface="${path##*/}"
+        [[ "$iface" =~ ^[A-Za-z0-9_.:-]{1,15}$ ]] || continue
+        mac=$(cat "$path/address" 2>/dev/null || true)
+        [[ "$mac" =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ]] || continue
+        interfaces+=("$iface")
+        ((count+=1))
+    done
+
+    if (( count < 2 )); then
+        whiptail --title "$TITLE - Prvotní konfigurace" --msgbox \
+            "Pro návrh WAN/LAN je potřeba alespoň dvě fyzické síťové karty. Nalezeno: $count." 9 68
+        return
+    fi
+
+    for iface in "${interfaces[@]}"; do
+        info=$(ip -brief addr show dev "$iface" 2>/dev/null | tr '\\n' ' ')
+        menu_args+=("$iface" "MAC $(cat "/sys/class/net/$iface/address") | ${info:-bez IP adresy}")
+    done
+
+    wan=$(whiptail --title "$TITLE - Prvotní konfigurace" --menu \
+        "Vyberte fyzický port, který bude sloužit jako WAN. Zatím se nic nemění." \
+        20 86 10 "${menu_args[@]}" 3>&1 1>&2 2>&3) || return
+    [[ -n "$wan" ]] || return
+
+    local -a lan_args=()
+    for iface in "${interfaces[@]}"; do
+        [[ "$iface" == "$wan" ]] && continue
+        lan_args+=("$iface" "MAC $(cat "/sys/class/net/$iface/address")" "ON")
+    done
+
+    lan_output=$(whiptail --title "$TITLE - Prvotní konfigurace" --separate-output --checklist \
+        "Vyberte jeden nebo více portů LAN. WAN port '$wan' je vyřazen." \
+        20 86 10 "${lan_args[@]}" 3>&1 1>&2 2>&3) || return
+
+    [[ -n "$lan_output" ]] || {
+        whiptail --msgbox "Musíte vybrat alespoň jeden LAN port." 8 52
+        return
+    }
+
+    while IFS= read -r iface; do
+        [[ -n "$iface" ]] || continue
+        [[ " ${interfaces[*]} " == *" $iface "* && "$iface" != "$wan" ]] || {
+            whiptail --msgbox "Výběr obsahuje neplatné rozhraní. Návrh nebyl uložen." 8 62
+            return
+        }
+        lan_ifaces+=("$iface")
+        mac=$(cat "/sys/class/net/$iface/address" 2>/dev/null || true)
+        [[ "$mac" =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ]] || return
+        lan_macs+=("$mac")
+    done <<< "$lan_output"
+
+    (( ${#lan_ifaces[@]} > 0 )) || return
+    mac=$(cat "/sys/class/net/$wan/address" 2>/dev/null || true)
+    [[ "$mac" =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ]] || return
+
+    if [[ -e "$plan_file" ]]; then
+        whiptail --defaultno --yesno \
+            "Návrh již existuje: $plan_file\nPřepsat jej novým výběrem?" 10 68 || return
+    fi
+
+    if ! install -d -m 700 "$state_dir"; then
+        whiptail --msgbox "Nelze vytvořit adresář $state_dir." 8 60
+        return
+    fi
+    tmp_file=$(mktemp "$state_dir/.network-plan.XXXXXX") || return
+    {
+        printf '# Návrh rolí rozhraní vytvořený Router Control Center.\\n'
+        printf '# Pouze návrh: tento soubor nebyl aplikován do síťové konfigurace.\\n'
+        printf 'WAN_IFACE=%q\\n' "$wan"
+        printf 'WAN_MAC=%q\\n' "$mac"
+        printf 'LAN_IFACES=('
+        printf ' %q' "${lan_ifaces[@]}"
+        printf ' )\\nLAN_MACS=('
+        printf ' %q' "${lan_macs[@]}"
+        printf ' )\\n'
+    } > "$tmp_file" && chmod 600 "$tmp_file" && mv -f -- "$tmp_file" "$plan_file"
+    if [[ $? -eq 0 ]]; then
+        whiptail --title "$TITLE - Návrh uložen" --msgbox \
+            "Návrh WAN/LAN byl uložen do:\\n$plan_file\\n\\nWAN: $wan\\nLAN: ${lan_ifaces[*]}\\n\\nSíťová konfigurace nebyla změněna." 13 72
+    else
+        rm -f -- "$tmp_file"
+        whiptail --msgbox "Návrh se nepodařilo bezpečně uložit." 8 56
+    fi
+}
+
 net_backend_menu() {
     local CURRENT HAS_NETD HAS_IFUP CFG_NETD CFG_IFUP CHOICE ERR_FILE
     ERR_FILE="$TMP_DIR/net_backend.err"
