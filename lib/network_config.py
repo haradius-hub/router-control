@@ -29,6 +29,12 @@ def _require_iface(value: str, label: str) -> str:
     return value
 
 
+def _require_mac(value: str, label: str) -> str:
+    if not isinstance(value, str) or not re.fullmatch(r"(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}", value):
+        raise ValueError(f"{label}: neplatná MAC adresa")
+    return value.lower()
+
+
 def validate_plan(plan: dict[str, Any]) -> list[str]:
     """Return validation errors; an empty list means the plan is internally valid."""
     errors: list[str] = []
@@ -60,6 +66,22 @@ def validate_plan(plan: dict[str, Any]) -> list[str]:
             errors.append(str(exc))
     if wan_iface and wan_iface in normalized_lans:
         errors.append("Stejné rozhraní nemůže být současně WAN a LAN.")
+    try:
+        _require_mac(wan.get("mac"), "WAN")
+    except ValueError as exc:
+        errors.append(str(exc))
+    lan_macs = lan.get("macs")
+    if not isinstance(lan_macs, list) or len(lan_macs) != len(normalized_lans):
+        errors.append("Počet LAN MAC adres musí odpovídat počtu LAN rozhraní.")
+    else:
+        normalized_macs = []
+        for mac in lan_macs:
+            try:
+                normalized_macs.append(_require_mac(mac, "LAN"))
+            except ValueError as exc:
+                errors.append(str(exc))
+        if len(set(normalized_macs)) != len(normalized_macs):
+            errors.append("LAN obsahuje duplicitní MAC adresy.")
 
     wan_v4_mode = wan.get("ipv4_mode")
     if wan_v4_mode not in {"dhcp", "static", "disabled"}:
@@ -121,8 +143,9 @@ def validate_plan(plan: dict[str, Any]) -> list[str]:
             lan_v6 = parse_network(lan.get("ipv6_prefix", ""), 6)
             if lan_v6.prefixlen != 64:
                 raise ValueError("pro tento návrh LAN se SLAAC/DHCPv6 je vyžadován prefix /64")
-            if lan_v6.network_address.is_multicast or lan_v6.network_address.is_link_local:
-                raise ValueError("LAN prefix nesmí být multicast ani link-local")
+            if (lan_v6.network_address.is_multicast or lan_v6.network_address.is_link_local
+                    or lan_v6.network_address.is_unspecified or lan_v6.network_address.is_loopback):
+                raise ValueError("LAN prefix nesmí být multicast, link-local, unspecified ani loopback")
         except (ValueError, TypeError) as exc:
             errors.append(f"LAN IPv6: {exc}")
     elif lan.get("ipv6_prefix"):
@@ -136,22 +159,22 @@ def validate_plan(plan: dict[str, Any]) -> list[str]:
     return errors
 
 
-def build_plan(*, wan_interface: str, wan_ipv4_mode: str, wan_ipv4_address: str,
+def build_plan(*, wan_interface: str, wan_mac: str, wan_ipv4_mode: str, wan_ipv4_address: str,
                wan_ipv4_gateway: str, wan_ipv6_mode: str, wan_ipv6_address: str,
-               wan_ipv6_gateway: str, lan_interfaces: list[str], lan_ipv4_address: str,
+               wan_ipv6_gateway: str, lan_interfaces: list[str], lan_macs: list[str], lan_ipv4_address: str,
                dhcp4_start: str, dhcp4_end: str, lan_ipv6_mode: str,
                lan_ipv6_prefix: str) -> dict[str, Any]:
     return {
         "schema_version": SCHEMA_VERSION,
         "status": "draft",
         "wan": {
-            "interface": wan_interface, "ipv4_mode": wan_ipv4_mode,
+            "interface": wan_interface, "mac": wan_mac, "ipv4_mode": wan_ipv4_mode,
             "ipv4_address": wan_ipv4_address, "ipv4_gateway": wan_ipv4_gateway,
             "ipv6_mode": wan_ipv6_mode, "ipv6_address": wan_ipv6_address,
             "ipv6_gateway": wan_ipv6_gateway,
         },
         "lan": {
-            "interfaces": lan_interfaces, "ipv4_address": lan_ipv4_address,
+            "interfaces": lan_interfaces, "macs": lan_macs, "ipv4_address": lan_ipv4_address,
             "dhcp4_start": dhcp4_start, "dhcp4_end": dhcp4_end,
             "ipv6_mode": lan_ipv6_mode, "ipv6_prefix": lan_ipv6_prefix,
         },
@@ -202,6 +225,7 @@ def main() -> int:
     create = sub.add_parser("create", help="ověří a bezpečně uloží nový návrh")
     create.add_argument("path")
     create.add_argument("--wan-interface", required=True)
+    create.add_argument("--wan-mac", required=True)
     create.add_argument("--wan-ipv4-mode", required=True)
     create.add_argument("--wan-ipv4-address", default="")
     create.add_argument("--wan-ipv4-gateway", default="")
@@ -209,6 +233,7 @@ def main() -> int:
     create.add_argument("--wan-ipv6-address", default="")
     create.add_argument("--wan-ipv6-gateway", default="")
     create.add_argument("--lan-interfaces", required=True, help="názvy oddělené čárkou")
+    create.add_argument("--lan-macs", required=True, help="MAC adresy oddělené čárkou ve stejném pořadí")
     create.add_argument("--lan-ipv4-address", required=True)
     create.add_argument("--dhcp4-start", required=True)
     create.add_argument("--dhcp4-end", required=True)
@@ -219,6 +244,7 @@ def main() -> int:
         if args.command == "create":
             plan = build_plan(
                 wan_interface=args.wan_interface,
+                wan_mac=args.wan_mac,
                 wan_ipv4_mode=args.wan_ipv4_mode,
                 wan_ipv4_address=args.wan_ipv4_address,
                 wan_ipv4_gateway=args.wan_ipv4_gateway,
@@ -226,6 +252,7 @@ def main() -> int:
                 wan_ipv6_address=args.wan_ipv6_address,
                 wan_ipv6_gateway=args.wan_ipv6_gateway,
                 lan_interfaces=[item for item in args.lan_interfaces.split(",") if item],
+                lan_macs=[item for item in args.lan_macs.split(",") if item],
                 lan_ipv4_address=args.lan_ipv4_address,
                 dhcp4_start=args.dhcp4_start,
                 dhcp4_end=args.dhcp4_end,
