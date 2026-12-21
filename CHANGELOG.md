@@ -1,5 +1,12 @@
 # Změny
 
+## 0.3.11
+
+- Průvodce IP plánem před formulářem vysvětluje jednotlivá pole, očekávané hodnoty a příklady.
+- Doplněno vysvětlení rozdílu mezi fyzickým WAN připojením (VDSL bridge/ONT/Ethernet) a protokolem WAN.
+- Zpřesněny popisky položek formuláře IPv4/IPv6 a DHCP rozsahu.
+- PPPoE formulář jasněji popisuje původ přihlašovacích údajů a ovládání zobrazení/skrytí hesla klávesou F2.
+
 ## 0.3.10
 
 - Zpevněno ukládání PPPoE údajů: PAP, CHAP a soubor s heslem se při chybě zápisu vracejí do původního stavu.
