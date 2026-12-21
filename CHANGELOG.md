@@ -1,5 +1,14 @@
 # Změny
 
+## 0.5.0 – 2026-12-21
+
+- Přidán validovaný datový model firewall politiky WAN/LAN.
+- Přidán generátor nftables návrhu pro forward chain a IPv4 masquerading.
+- Validace kontroluje názvy rozhraní, IPv4 síť, volitelný IPv6 prefix /64 a konzistenci pravidel.
+- Politika se ukládá atomicky s právy 600; generátor nic neaplikuje a neprovádí flush ruleset.
+- Přidány unit testy a zahrnutí do release archivu.
+- Automatická aplikace, správa více zón a časově omezený rollback zatím nejsou implementovány.
+
 ## 0.4.10 – 2026-12-21
 
 - Přidána správa volitelných modulů přímo do hlavního terminálového menu.
