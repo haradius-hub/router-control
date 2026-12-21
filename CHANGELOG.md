@@ -1,5 +1,12 @@
 # Změny
 
+## 0.4.1
+
+- Přidána root-only správa rolí existujících systémových účtů přes skupiny router-control-admin/operator/monitor.
+- Správa zachovává ostatní skupiny uživatele, vyžaduje explicitní potvrzení, odmítá změny účtu root a při chybě se pokouší o obnovu původních spravovaných skupin.
+- Přidána whiptail nabídka pro výpis účtů, přiřazení a odebrání role; změna se projeví po novém přihlášení.
+- Hlavní menu zůstává root-only; neprivilegované operace čekají na samostatný úzce vymezený privilegovaný broker.
+
 ## 0.4.0
 
 - Přidán read-only základ řízení přístupu podle systémových skupin: admin, operator a monitor; neznámé role jsou implicitně odmítnuty.
