@@ -569,6 +569,25 @@ network_config_plan_check() {
     fi
 }
 
+
+# Read-only LAN bridge preflight. It never creates a bridge or changes links.
+lan_bridge_preflight() {
+    local plan_file="${IP_PLAN_FILE:-/var/lib/router-control/ip-plan.json}"
+    local err_file="$TMP_DIR/lan-preflight.err"
+    if [[ ! -f "$plan_file" || -L "$plan_file" ]]; then
+        whiptail --title "$TITLE - Kontrola LAN bridge" --msgbox \
+            "Uložený IP plán nebyl nalezen nebo není bezpečným běžným souborem:\\n$plan_file" 10 72
+        return 1
+    fi
+    if ! python3 "$SCRIPT_DIR/lib/network_preflight.py" "$plan_file" >"$err_file" 2>&1; then
+        whiptail --title "$TITLE - LAN bridge není připraven" --scrolltext --msgbox \
+            "$(cat "$err_file")\\n\\nBridge nebyl vytvořen a aktivní síť nebyla změněna." 20 78
+        return 1
+    fi
+    whiptail --title "$TITLE - LAN bridge předběžně ověřen" --scrolltext --msgbox \
+        "$(cat "$err_file")\\n\\nJde pouze o předběžnou kontrolu. Bridge nebyl vytvořen a síť nebyla změněna." 18 78
+}
+
 net_backend_menu() {
     local CURRENT HAS_NETD HAS_IFUP CFG_NETD CFG_IFUP CHOICE ERR_FILE
     ERR_FILE="$TMP_DIR/net_backend.err"
@@ -582,7 +601,7 @@ net_backend_menu() {
 
     CHOICE=$(whiptail --title "$TITLE - Správce sítě" --menu \
         "Aktivní: $CURRENT\nnetworkd: unit=$HAS_NETD, conf=$CFG_NETD | ifupdown: unit=$HAS_IFUP, conf=$CFG_IFUP\n(Změna se neaplikuje hned, SSH zůstává nedotčeno.)" \
-        20 78 6 \
+        22 82 8 \
         "1" "Ověřit a povolit systemd-networkd (vyžaduje *.network)" \
         "2" "Ověřit a povolit ifupdown / networking (vyžaduje interfaces)" \
         "3" "Zálohovat konfigurace před změnou" \
@@ -597,7 +616,8 @@ net_backend_menu() {
         "12" "Zkontrolovat připravenost PPPoE (pouze čtení)" \
         "13" "Správa WAN VLAN" \
         "14" "Správa PPPoE spojení" \
-        "15" "Zpět" 3>&1 1>&2 2>&3) || return
+        "15" "Kontrola připravenosti LAN bridge (pouze čtení)" \
+        "16" "Zpět" 3>&1 1>&2 2>&3) || return
 
     case "$CHOICE" in
         1)
@@ -684,6 +704,6 @@ net_backend_menu() {
         12) pppoe_preflight_check ;;
         13) vlan_runtime_menu ;;
         14) pppoe_runtime_menu ;;
-        15) return ;;
+        15) lan_bridge_preflight ;;\n        16) return ;;
     esac
 }
