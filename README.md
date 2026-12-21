@@ -19,13 +19,13 @@ Modul `lib/privileged_broker.py` obsahuje autorizační politiku podle UID a sys
 
 Broker v této fázi dovoluje pouze read-only akce `metrics`, `status` a `diagnostics`. Status čte údaje z `/proc`, `/sys` a kapacitu kořenového filesystému; diagnostika čte IPv4 routovací a ARP tabulku. Neprovádí ping, DNS dotazy ani externí příkazy. Zálohování, obnova, správa sítě, uživatelů, Dockeru, VPN a notifikací zůstávají výslovně odmítnuty. Požadavek je omezen na 4096 bajtů a musí obsahovat pouze klíč `action`. Neplatný JSON, neznámé akce a chybějící oprávnění končí odmítnutím.
 
-**Transport má oddělený handler jednoho klientského spojení a testy skutečného `socketpair` round-trip spojení včetně kernelového UID a odmítnutí chybného rámování. Broker zatím není napojen do `router-menu` ani do systemd a není určen k instalaci na cílový router.** Spuštění modulu vyžaduje root. Socket má práva 0660 a vlastní jej root se skupinou `router-control-broker`; připojit se mohou pouze root a účty s přidělenou rolí router-control. Každá akce se navíc nezávisle autorizuje podle kernelově ověřeného UID a role. Správa rolí udržuje členství v transportní skupině souběžně s rolí; změna se projeví po novém přihlášení uživatele. Není zde shell, obecný command dispatch ani sudo pravidlo.
+**Transport má oddělený handler jednoho klientského spojení a testy skutečného `socketpair` round-trip spojení včetně kernelového UID a odmítnutí chybného rámování. Broker je samostatná systemd služba s odděleným klientem; zatím není napojen do `router-menu` a před nasazením na cílový router vyžaduje ověření sandboxu na konkrétní verzi Debianu.** Spuštění modulu vyžaduje root. Socket má práva 0660 a vlastní jej root se skupinou `router-control-broker`; připojit se mohou pouze root a účty s přidělenou rolí router-control. Každá akce se navíc nezávisle autorizuje podle kernelově ověřeného UID a role. Správa rolí udržuje členství v transportní skupině souběžně s rolí; změna se projeví po novém přihlášení uživatele. Není zde shell, obecný command dispatch ani sudo pravidlo.
 
 ## Privilegovaný broker – transportní přístup (0.4.4)
 
 Při přiřazení role admin, operator nebo monitor správa uživatelů přidá účet také do skupiny router-control-broker. Odebrání role odebere i toto členství. Broker socket je root:router-control-broker s režimem 0660; účty mimo tuto skupinu se k transportu nepřipojí. Samotné členství ve skupině nestačí k provedení akce: broker znovu ověřuje UID a RBAC oprávnění. Skupina se vytváří při správě rolí. Již existující role uživatelé musí být znovu přiřazeni ke své roli, aby získali transportní členství.
 
-Broker zatím obsluhuje spojení sériově a není systemd službou ani součástí menu. Síťové/konfigurační operace nejsou dostupné. Tato verze stále není připravena jako plnohodnotná neprivilegovaná administrace.
+Broker zatím obsluhuje spojení sériově; systemd jednotka a klient jsou popsány v následující části. Přímé napojení do menu zatím chybí. Síťové/konfigurační operace nejsou dostupné. Tato verze stále není připravena jako plnohodnotná neprivilegovaná administrace.
 
 ## Broker jako systemd služba a klient (0.4.5)
 
