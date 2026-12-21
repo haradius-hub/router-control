@@ -1,9 +1,9 @@
 import unittest
-from unittest.mock import patch, call
+from unittest.mock import patch, Mock
 from types import SimpleNamespace
 
 from lib.user_management import (
-    MANAGED_GROUPS, ROLE_GROUPS, UserManagementError, _account, assign_role, list_users,
+    UserManagementError, _account, assign_role, list_users,
 )
 
 
@@ -33,7 +33,7 @@ class UserManagementTests(unittest.TestCase):
     def test_assigns_role_without_touching_unrelated_groups(self):
         original = {"router-control-admin", "audio", "video"}
         account = SimpleNamespace(pw_uid=1001, pw_name="alice", pw_gid=1001)
-        runner = unittest.mock.Mock(return_value=SimpleNamespace(returncode=0, stderr="", stdout=""))
+        runner = Mock(return_value=SimpleNamespace(returncode=0, stderr="", stdout=""))
         with patch("lib.user_management.os.getuid", return_value=0), patch(
             "lib.user_management.pwd.getpwnam", return_value=account
         ), patch("lib.user_management._ensure_groups"), patch(
@@ -59,6 +59,38 @@ class UserManagementTests(unittest.TestCase):
         self.assertEqual([c.args[0] for c in runner.call_args_list], [
             ["gpasswd", "-d", "alice", "router-control-operator"]
         ])
+
+    def test_failed_assignment_restores_only_missing_original_role(self):
+        account = SimpleNamespace(pw_uid=1001, pw_name="alice", pw_gid=1001)
+        original = {"router-control-admin", "audio"}
+        runner = Mock(side_effect=[
+            SimpleNamespace(returncode=0, stderr="", stdout=""),
+            SimpleNamespace(returncode=1, stderr="simulated failure", stdout=""),
+            SimpleNamespace(returncode=0, stderr="", stdout=""),
+        ])
+        with patch("lib.user_management.os.getuid", return_value=0), patch(
+            "lib.user_management.pwd.getpwnam", return_value=account
+        ), patch("lib.user_management._ensure_groups"), patch(
+            "lib.user_management._member_groups", side_effect=[original, {"audio"}]
+        ):
+            with self.assertRaisesRegex(UserManagementError, "původní role byla obnovena"):
+                assign_role("alice", "monitor", confirm=True, runner=runner)
+        commands = [c.args[0] for c in runner.call_args_list]
+        self.assertEqual(commands, [
+            ["gpasswd", "-d", "alice", "router-control-admin"],
+            ["usermod", "-a", "-G", "router-control-monitor", "alice"],
+            ["usermod", "-a", "-G", "router-control-admin", "alice"],
+        ])
+
+    def test_list_users_skips_non_interactive_service_accounts(self):
+        accounts = [
+            SimpleNamespace(pw_uid=1001, pw_name="alice", pw_gid=1001, pw_shell="/bin/bash"),
+            SimpleNamespace(pw_uid=1002, pw_name="service", pw_gid=1002, pw_shell="/usr/sbin/nologin"),
+        ]
+        with patch("lib.user_management.pwd.getpwall", return_value=accounts), patch(
+            "lib.user_management._member_groups", return_value=set()
+        ):
+            self.assertEqual(list_users(), [{"username": "alice", "role": "none"}])
 
     def test_rejects_unknown_role(self):
         with patch("lib.user_management.os.getuid", return_value=0), patch(
