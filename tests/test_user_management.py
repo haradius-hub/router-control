@@ -35,7 +35,7 @@ class UserManagementTests(unittest.TestCase):
             "lib.user_management.pwd.getpwnam",
             return_value=SimpleNamespace(pw_uid=1001, pw_name="alice", pw_gid=1001),
         ):
-            with self.assertRaisesRegex(UserManagementError, "Neznámou"):
+            with self.assertRaisesRegex(UserManagementError, "Neznámá"):
                 assign_role("alice", "superuser", confirm=True)
 
 
