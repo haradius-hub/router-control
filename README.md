@@ -1,4 +1,4 @@
-# router-control v0.4.4
+# router-control v0.4.5
 
 Textové administrační rozhraní pro Debian/Linux router.
 
@@ -27,6 +27,46 @@ Při přiřazení role admin, operator nebo monitor správa uživatelů přidá 
 
 Broker zatím obsluhuje spojení sériově a není systemd službou ani součástí menu. Síťové/konfigurační operace nejsou dostupné. Tato verze stále není připravena jako plnohodnotná neprivilegovaná administrace.
 
+## Broker jako systemd služba a klient (0.4.5)
+
+Verze 0.4.5 přidává systemd jednotku `systemd/router-control-broker.service`
+a omezeného klienta `lib/privileged_broker_client.py`. Služba běží jako root,
+ale má omezené systémové schopnosti, přístup pouze k Unix socketům a zapisuje
+jen do runtime adresáře. Socket zůstává `root:router-control-broker` s právy
+`0660`. Klient před připojením ověřuje typ socketu, vlastníka, skupinu a práva.
+Podporuje pouze akci `metrics`.
+
+### Ruční instalace brokeru na Debianu
+
+Tato část je samostatný test privilegovaného brokeru; hlavní menu stále zůstává
+root-only a broker zatím nepovoluje správu sítě ani jiné změnové akce.
+
+Po rozbalení projektu do `/opt/router-control`:
+
+```bash
+sudo python3 /opt/router-control/lib/user_management.py assign "$USER" monitor --confirm
+sudo install -m 0644 /opt/router-control/systemd/router-control-broker.service /etc/systemd/system/router-control-broker.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now router-control-broker.service
+```
+
+Po přiřazení role se odhlaste a znovu přihlaste, aby se načetlo nové členství
+ve skupinách. Poté spusťte jako běžný uživatel (bez sudo):
+
+```bash
+python3 /opt/router-control/lib/privileged_broker_client.py metrics
+```
+
+Služba vyžaduje existující skupinu `router-control-broker`, kterou vytvoří
+správa uživatelů při prvním přiřazení role. Stav služby lze ověřit přes
+`systemctl status router-control-broker` a její log přes
+`journalctl -u router-control-broker -b`. Odstranění služby:
+`sudo systemctl disable --now router-control-broker.service`.
+
+Než se tato služba nasadí na router, je nutné ověřit její sandbox na konkrétní
+verzi Debianu a chování při restartu. CI ověřuje syntaxi, testy a sestavení
+archivu, nikoli běh systemd na FUTRO.
+
 ## Požadavky
 
 Debian 12 nebo kompatibilní Linux, Bash 4+, whiptail, tar, gzip, sha256sum,
@@ -54,7 +94,7 @@ chmod +x build-release.sh
 ./build-release.sh
 ```
 
-Vznikne `dist/router-control-v0.4.4.tar.gz` a odpovídající SHA-256 soubor.
+Vznikne `dist/router-control-v0.4.5.tar.gz` a odpovídající SHA-256 soubor.
 Jiný výstupní adresář lze zadat jako první argument. Skript ověří Bash syntaxi,
 statické testy, Python unit testy IPv4/IPv6, obsah archivu a kontrolní součet.
 Výchozí `SOURCE_DATE_EPOCH=0` zajišťuje reprodukovatelné časové značky.
@@ -65,8 +105,8 @@ Kontrola archivu a rozbalení:
 
 ```bash
 cd dist
-sha256sum -c router-control-v0.4.4.tar.gz.sha256
-tar -xzf router-control-v0.4.4.tar.gz
+sha256sum -c router-control-v0.4.5.tar.gz.sha256
+tar -xzf router-control-v0.4.5.tar.gz
 ```
 
 Na cílovém routeru umístěte rozbalený adresář například do
