@@ -1,5 +1,13 @@
 # Změny
 
+## 0.4.2
+
+- Přidán základ autorizační politiky budoucího privilegovaného brokeru: pevná mapa akcí na capabilities, kontrola role podle UID a systémových skupin a fail-closed odmítnutí neznámých akcí či nedostupné identity.
+- Přidány testy rolí monitor/operator/admin, odmítnutí neznámé akce a chybějící identity.
+- Modul zatím nic nespouští, neposlouchá na socketu a není napojen na sudo ani menu; důvěryhodné získání UID přes SO_PEERCRED a bezpečný dispatcher jsou další krok.
+- Rozšířeno release balení a statické kontroly.
+
+
 ## 0.4.1
 
 - Přidána root-only správa rolí existujících systémových účtů přes skupiny router-control-admin/operator/monitor.
