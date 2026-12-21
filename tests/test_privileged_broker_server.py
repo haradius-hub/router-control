@@ -12,7 +12,7 @@ from lib.privileged_broker_server import (
 
 class BrokerTransportPolicyTests(unittest.TestCase):
     def test_only_metrics_is_exposed_in_first_phase(self):
-        self.assertEqual(READ_ONLY_ACTIONS, frozenset({"metrics"}))
+        self.assertEqual(READ_ONLY_ACTIONS, frozenset({"metrics", "status", "diagnostics"}))
 
     def test_authorized_metrics_request_returns_metrics(self):
         with patch("lib.privileged_broker_server.authorize_action",
@@ -22,6 +22,13 @@ class BrokerTransportPolicyTests(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertEqual(result["result"], "router_control_up 1\n")
 
+    def test_authorized_status_and_diagnostics_are_read_only(self):
+        with patch("lib.privileged_broker_server.authorize_action", return_value={"authorized": True}):
+            status = process_request(b'{"action":"status"}', 1001, status_provider=lambda: "snapshot")
+            diag = process_request(b'{"action":"diagnostics"}', 1001, diagnostics_provider=lambda: "routes")
+        self.assertEqual(status, {"ok": True, "result": "snapshot"})
+        self.assertEqual(diag, {"ok": True, "result": "routes"})
+
     def test_denied_peer_cannot_read_metrics(self):
         with patch("lib.privileged_broker_server.authorize_action",
                    return_value={"authorized": False}):
@@ -29,7 +36,7 @@ class BrokerTransportPolicyTests(unittest.TestCase):
         self.assertEqual(result, {"ok": False, "error": "permission_denied"})
 
     def test_mutating_and_unimplemented_actions_are_rejected(self):
-        for action in ("restore_backup", "manage_network", "shell", "status"):
+        for action in ("restore_backup", "manage_network", "shell", "create_backup"):
             with self.subTest(action=action):
                 result = process_request(json.dumps({"action": action}).encode(), 0)
                 self.assertEqual(result, {"ok": False, "error": "action_not_available"})
