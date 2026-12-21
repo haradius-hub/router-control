@@ -494,7 +494,7 @@ vlan_runtime_menu() {
 }
 
 pppoe_runtime_menu() {
-    local plan_file="\${NETWORK_PLAN_DIR:-/var/lib/router-control}/ip-plan.json"
+    local plan_file="${NETWORK_PLAN_DIR:-/var/lib/router-control}/ip-plan.json"
     local action output
     if [[ ! -f "$plan_file" || -L "$plan_file" ]]; then
         whiptail --title "$TITLE - PPPoE spojení" --msgbox \
