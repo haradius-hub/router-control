@@ -1,5 +1,5 @@
 [Unit]
-Description=router-control privileged broker (read-only metrics phase)
+Description=router-control privileged broker (read-only status, diagnostics and metrics)
 Documentation=https://github.com/haradius-hub/router-control
 After=local-fs.target
 ConditionPathIsDirectory=/opt/router-control
