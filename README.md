@@ -1,4 +1,4 @@
-# router-control v0.4.5
+# router-control v0.4.6
 
 Textové administrační rozhraní pro Debian/Linux router.
 
@@ -17,7 +17,7 @@ Základní moduly tímto seznamem vypnout nelze.
 Role admin, operator a monitor jsou odvozovány z vyhrazených systémových skupin.
 Modul `lib/privileged_broker.py` obsahuje autorizační politiku podle UID a systémových skupin. Modul `lib/privileged_broker_server.py` přidává Unix-socket transport: UID klienta získává z kernelového `SO_PEERCRED`, nikoli z JSON požadavku.
 
-První provozní fáze dovoluje pouze akci `metrics` (read-only Prometheus metriky). `status` a `diagnostics` zatím nejsou implementovány jako broker akce; zálohování, obnova, správa sítě, uživatelů, Dockeru, VPN a notifikací jsou výslovně odmítnuty. Požadavek je omezen na 4096 bajtů a musí obsahovat pouze klíč `action`. Neplatný JSON, neznámé akce a chybějící oprávnění končí odmítnutím.
+Broker v této fázi dovoluje pouze read-only akce `metrics`, `status` a `diagnostics`. Status čte údaje z `/proc`, `/sys` a kapacitu kořenového filesystému; diagnostika čte IPv4 routovací a ARP tabulku. Neprovádí ping, DNS dotazy ani externí příkazy. Zálohování, obnova, správa sítě, uživatelů, Dockeru, VPN a notifikací zůstávají výslovně odmítnuty. Požadavek je omezen na 4096 bajtů a musí obsahovat pouze klíč `action`. Neplatný JSON, neznámé akce a chybějící oprávnění končí odmítnutím.
 
 **Transport má oddělený handler jednoho klientského spojení a testy skutečného `socketpair` round-trip spojení včetně kernelového UID a odmítnutí chybného rámování. Broker zatím není napojen do `router-menu` ani do systemd a není určen k instalaci na cílový router.** Spuštění modulu vyžaduje root. Socket má práva 0660 a vlastní jej root se skupinou `router-control-broker`; připojit se mohou pouze root a účty s přidělenou rolí router-control. Každá akce se navíc nezávisle autorizuje podle kernelově ověřeného UID a role. Správa rolí udržuje členství v transportní skupině souběžně s rolí; změna se projeví po novém přihlášení uživatele. Není zde shell, obecný command dispatch ani sudo pravidlo.
 
@@ -34,7 +34,7 @@ a omezeného klienta `lib/privileged_broker_client.py`. Služba běží jako roo
 ale má omezené systémové schopnosti, přístup pouze k Unix socketům a zapisuje
 jen do runtime adresáře. Socket zůstává `root:router-control-broker` s právy
 `0660`. Klient před připojením ověřuje typ socketu, vlastníka, skupinu a práva.
-Podporuje pouze akci `metrics`.
+Podporuje pouze read-only akce `metrics`, `status` a `diagnostics`.
 
 ### Ruční instalace brokeru na Debianu
 
@@ -94,7 +94,7 @@ chmod +x build-release.sh
 ./build-release.sh
 ```
 
-Vznikne `dist/router-control-v0.4.5.tar.gz` a odpovídající SHA-256 soubor.
+Vznikne `dist/router-control-v0.4.6.tar.gz` a odpovídající SHA-256 soubor.
 Jiný výstupní adresář lze zadat jako první argument. Skript ověří Bash syntaxi,
 statické testy, Python unit testy IPv4/IPv6, obsah archivu a kontrolní součet.
 Výchozí `SOURCE_DATE_EPOCH=0` zajišťuje reprodukovatelné časové značky.
@@ -105,8 +105,8 @@ Kontrola archivu a rozbalení:
 
 ```bash
 cd dist
-sha256sum -c router-control-v0.4.5.tar.gz.sha256
-tar -xzf router-control-v0.4.5.tar.gz
+sha256sum -c router-control-v0.4.6.tar.gz.sha256
+tar -xzf router-control-v0.4.6.tar.gz
 ```
 
 Na cílovém routeru umístěte rozbalený adresář například do
