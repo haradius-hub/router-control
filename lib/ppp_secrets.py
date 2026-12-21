@@ -401,8 +401,9 @@ def _draw_form(stdscr, username: str, password: str, confirmation: str,
         raise CredentialsError("Terminál je příliš malý. Zvětšete jej alespoň na 80 × 14 znaků.")
 
     stdscr.addstr(0, 2, "Router Control – PPPoE přihlašovací údaje")
-    stdscr.addstr(2, 2, "Heslo se standardně nezobrazuje. F2 přepíná zobrazení/skrytí.")
-    labels = ["Uživatelské jméno", "Heslo", "Potvrzení hesla"]
+    stdscr.addstr(2, 2, "Údaje přesně podle poskytovatele internetu.")
+    stdscr.addstr(3, 2, "Heslo je skryté; F2 jej dočasně zobrazí nebo znovu skryje.")
+    labels = ["Jméno od poskytovatele", "Heslo od poskytovatele", "Potvrzení hesla"]
     values = [username, password, confirmation]
     for index, (label, value) in enumerate(zip(labels, values)):
         y = 4 + index * 2
@@ -417,7 +418,7 @@ def _draw_form(stdscr, username: str, password: str, confirmation: str,
     stdscr.addstr(11, 2, "Zobrazení hesla: " + ("ZAPNUTO" if reveal else "VYPNUTO"))
     if message:
         stdscr.addstr(12, 2, message[: max(1, width - 4)])
-    stdscr.addstr(height - 1, 2, "Tab: další pole | F2: zobrazit/skrýt | Enter: uložit | Esc: zrušit")
+    stdscr.addstr(height - 1, 2, "Tab/šipky: pole | F2: zobrazit/skrýt | Enter: pokračovat/uložit | Esc: zrušit")
     stdscr.refresh()
 
 
