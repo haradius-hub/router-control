@@ -119,6 +119,19 @@ class PPPRuntimeTests(unittest.TestCase):
             )
         self.assertFalse((self.state / "instance.json").exists())
 
+    def test_connect_refuses_preflight_warning(self):
+        class Warning:
+            status = "WARN"
+            label = "Link"
+            detail = "carrier unavailable"
+        with self.assertRaisesRegex(RuntimeErrorSafe, "upozornění"):
+            connect(
+                self.plan, state_dir=self.state, proc_root=self.proc,
+                pppd_path=self.pppd, preflight=lambda _plan: [Warning()],
+                popen=self.fake_popen, require_root=False,
+            )
+        self.assertFalse((self.state / "instance.json").exists())
+
     def test_disconnect_signals_only_verified_instance_and_removes_state(self):
         self.test_connect_records_only_managed_process_identity()
         def fake_pidfd_signal(_fd, _sig, _info, _flags):
