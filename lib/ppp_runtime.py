@@ -172,20 +172,17 @@ def inspect_instance(
     require_root: bool = True,
 ) -> str:
     directory = Path(state_dir)
-    lock_fd = _locked(directory, require_root=require_root)
-    try:
-        state = _read_state(directory, require_root=require_root)
-        if state is None:
-            return "PPPoE není spuštěno prostřednictvím router-control."
-        if _matches_managed_process(state["pid"], state, Path(proc_root)):
-            return f"PPPoE instance router-control běží (PID {state['pid']})."
-        return (
-            "Evidence PPPoE instance existuje, ale proces již nelze ověřit. "
-            "Z bezpečnostních důvodů nebude automaticky ukončen ani převzat. "
-            "Před ručním zásahem zkontrolujte procesy pppd."
-        )
-    finally:
-        os.close(lock_fd)
+    # Status is strictly read-only: it does not create a state directory or lock.
+    state = _read_state(directory, require_root=require_root)
+    if state is None:
+        return "PPPoE není spuštěno prostřednictvím router-control."
+    if _matches_managed_process(state["pid"], state, Path(proc_root)):
+        return f"PPPoE instance router-control běží (PID {state['pid']})."
+    return (
+        "Evidence PPPoE instance existuje, ale proces již nelze ověřit. "
+        "Z bezpečnostních důvodů nebude automaticky ukončen ani převzat. "
+        "Před ručním zásahem zkontrolujte procesy pppd."
+    )
 
 
 def connect(
