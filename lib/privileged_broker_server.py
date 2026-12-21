@@ -7,6 +7,7 @@ SO_PEERCRED; request data can never supply or override a UID.
 from __future__ import annotations
 
 import json
+import grp
 import os
 import socket
 import stat
@@ -20,6 +21,7 @@ from lib.privileged_broker import authorize_action
 DEFAULT_SOCKET = "/run/router-control/broker.sock"
 MAX_REQUEST_BYTES = 4096
 READ_ONLY_ACTIONS = frozenset({"metrics"})
+TRANSPORT_GROUP = "router-control-broker"
 
 
 def peer_uid(client: socket.socket) -> int:
@@ -136,7 +138,14 @@ def serve_forever(socket_path: str = DEFAULT_SOCKET) -> None:
     bound_identity = None
     try:
         server.bind(str(path))
-        os.chmod(path, 0o666)
+        try:
+            transport_gid = grp.getgrnam(TRANSPORT_GROUP).gr_gid
+        except KeyError as exc:
+            raise RuntimeError(
+                f"Chybí systémová skupina {TRANSPORT_GROUP}; nejprve přiřaďte uživateli roli."
+            ) from exc
+        os.chown(path, 0, transport_gid)
+        os.chmod(path, 0o660)
         info = path.lstat()
         bound_identity = (info.st_dev, info.st_ino)
         server.listen(16)
