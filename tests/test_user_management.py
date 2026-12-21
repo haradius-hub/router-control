@@ -3,7 +3,7 @@ from unittest.mock import patch, call
 from types import SimpleNamespace
 
 from lib.user_management import (
-    ROLE_GROUPS, UserManagementError, _account, assign_role,
+    MANAGED_GROUPS, ROLE_GROUPS, UserManagementError, _account, assign_role, list_users,
 )
 
 
@@ -29,6 +29,36 @@ class UserManagementTests(unittest.TestCase):
     def test_rejects_invalid_username_before_lookup(self):
         with self.assertRaisesRegex(UserManagementError, "formát"):
             _account("../alice")
+
+    def test_assigns_role_without_touching_unrelated_groups(self):
+        original = {"router-control-admin", "audio", "video"}
+        account = SimpleNamespace(pw_uid=1001, pw_name="alice", pw_gid=1001)
+        runner = unittest.mock.Mock(return_value=SimpleNamespace(returncode=0, stderr="", stdout=""))
+        with patch("lib.user_management.os.getuid", return_value=0), patch(
+            "lib.user_management.pwd.getpwnam", return_value=account
+        ), patch("lib.user_management._ensure_groups"), patch(
+            "lib.user_management._member_groups", return_value=original
+        ):
+            result = assign_role("alice", "monitor", confirm=True, runner=runner)
+        self.assertEqual(result, {"username": "alice", "role": "monitor"})
+        commands = [c.args[0] for c in runner.call_args_list]
+        self.assertIn(["gpasswd", "-d", "alice", "router-control-admin"], commands)
+        self.assertIn(["usermod", "-a", "-G", "router-control-monitor", "alice"], commands)
+        self.assertFalse(any("audio" in command or "video" in command for command in commands))
+        self.assertEqual(len(commands), 2)
+
+    def test_assigns_none_by_removing_only_managed_role(self):
+        account = SimpleNamespace(pw_uid=1001, pw_name="alice", pw_gid=1001)
+        runner = unittest.mock.Mock(return_value=SimpleNamespace(returncode=0, stderr="", stdout=""))
+        with patch("lib.user_management.os.getuid", return_value=0), patch(
+            "lib.user_management.pwd.getpwnam", return_value=account
+        ), patch("lib.user_management._ensure_groups"), patch(
+            "lib.user_management._member_groups", return_value={"router-control-operator", "audio"}
+        ):
+            assign_role("alice", "none", confirm=True, runner=runner)
+        self.assertEqual([c.args[0] for c in runner.call_args_list], [
+            ["gpasswd", "-d", "alice", "router-control-operator"]
+        ])
 
     def test_rejects_unknown_role(self):
         with patch("lib.user_management.os.getuid", return_value=0), patch(
