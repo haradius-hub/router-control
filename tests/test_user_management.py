@@ -44,8 +44,9 @@ class UserManagementTests(unittest.TestCase):
         commands = [c.args[0] for c in runner.call_args_list]
         self.assertIn(["gpasswd", "-d", "alice", "router-control-admin"], commands)
         self.assertIn(["usermod", "-a", "-G", "router-control-monitor", "alice"], commands)
+        self.assertIn(["usermod", "-a", "-G", "router-control-broker", "alice"], commands)
         self.assertFalse(any("audio" in command or "video" in command for command in commands))
-        self.assertEqual(len(commands), 2)
+        self.assertEqual(len(commands), 3)
 
     def test_assigns_none_by_removing_only_managed_role(self):
         account = SimpleNamespace(pw_uid=1001, pw_name="alice", pw_gid=1001)
