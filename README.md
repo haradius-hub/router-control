@@ -19,7 +19,7 @@ Modul `lib/privileged_broker.py` obsahuje autorizační politiku podle UID a sys
 
 První provozní fáze dovoluje pouze akci `metrics` (read-only Prometheus metriky). `status` a `diagnostics` zatím nejsou implementovány jako broker akce; zálohování, obnova, správa sítě, uživatelů, Dockeru, VPN a notifikací jsou výslovně odmítnuty. Požadavek je omezen na 4096 bajtů a musí obsahovat pouze klíč `action`. Neplatný JSON, neznámé akce a chybějící oprávnění končí odmítnutím.
 
-**Broker zatím není napojen do `router-menu` ani do systemd a není určen k instalaci na cílový router.** Spuštění modulu vyžaduje root. Socket má po vytvoření práva 0666, ale každá akce se nezávisle autorizuje podle kernelově ověřeného UID a systémových skupin. Není zde shell, obecný command dispatch ani sudo pravidlo.
+**Transport má oddělený handler jednoho klientského spojení a testy skutečného `socketpair` round-trip spojení včetně kernelového UID a odmítnutí chybného rámování. Broker zatím není napojen do `router-menu` ani do systemd a není určen k instalaci na cílový router.** Spuštění modulu vyžaduje root. Socket má po vytvoření práva 0666, ale každá akce se nezávisle autorizuje podle kernelově ověřeného UID a systémových skupin. Není zde shell, obecný command dispatch ani sudo pravidlo.
 
 ## Požadavky
 
