@@ -39,7 +39,7 @@ def validate_zones(data: dict[str, Any]) -> list[str]:
     for i,r in enumerate(rules):
         if not isinstance(r,dict): errors.append(f"Pravidlo {i}: neplatný objekt."); continue
         src,dst=r.get("from"),r.get("to")
-        if src not in names or dst not in names or src==dst:
+        if not isinstance(src,str) or not isinstance(dst,str) or src not in names or dst not in names or src==dst:
             errors.append(f"Pravidlo {i}: zdroj a cíl musí být různé existující zóny.")
         proto=r.get("protocol")
         if proto not in ("any","tcp","udp","icmp","icmpv6"):
@@ -47,7 +47,7 @@ def validate_zones(data: dict[str, Any]) -> list[str]:
         ports=r.get("ports",[])
         if not isinstance(ports,list) or (ports and proto not in PROTOCOLS) or len(ports)>32:
             errors.append(f"Pravidlo {i}: porty lze zadat pouze pro TCP/UDP (max. 32).")
-        elif any(type(p) is not int or not 1<=p<=65535 for p in ports) or len(set(ports))!=len(ports):
+        elif any(type(p) is not int or not 1<=p<=65535 for p in ports) or (all(type(p) is int for p in ports) and len(set(ports))!=len(ports)):
             errors.append(f"Pravidlo {i}: porty musí být unikátní čísla 1–65535.")
         if r.get("action")!="allow": errors.append(f"Pravidlo {i}: podporována je pouze akce allow; ostatní provoz je implicitně blokován.")
         if not isinstance(r.get("description",""),str) or len(r.get("description",""))>120:
