@@ -164,7 +164,16 @@ def _print_report(report: dict[str, Any]) -> None:
             f'policy={chain["policy"]}'
         )
     print("Objekty změněné tímto dry-runem: žádné.")
-    print("\nSpráva routeru: NEOVĚŘENO – management rozhraní/cesta nejsou zadány.")
+    management = report["management_access"]
+    if management["configured"]:
+        details = management["policy"]
+        print(
+            "\nSpráva routeru: ZADÁNO, ALE NEOVĚŘENO – "
+            f'{details["interface"]}, {details["source_network"]}, '
+            f'{details["protocol"]}/{details["port"]}.'
+        )
+    else:
+        print("\nSpráva routeru: NEOVĚŘENO – management rozhraní/cesta nejsou zadány.")
     print("Rollback: nyní není potřeba; žádná změna ani záloha nebyla provedena.")
     print("\nUpozornění:")
     for warning in report["warnings"]:
