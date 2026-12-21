@@ -1,0 +1,98 @@
+import json
+import subprocess
+import unittest
+
+from lib.firewall_zones_preflight import (
+    FirewallZonesPreflightError,
+    inspect_zone_environment,
+)
+
+
+def policy():
+    return {
+        "schema_version": 1,
+        "zones": [
+            {"name": "lan", "interface": "enp2s0", "ipv4_network": "192.168.50.0/24"},
+            {"name": "wan", "interface": "enp1s0", "ipv4_network": "198.51.100.0/24"},
+        ],
+        "rules": [
+            {"from": "lan", "to": "wan", "action": "allow", "protocol": "tcp", "ports": [443]}
+        ],
+    }
+
+
+def fake_runner(*, links=None, ruleset=None, failures=None):
+    calls = []
+    failures = failures or {}
+
+    def run(args, **kwargs):
+        calls.append(args)
+        key = args[0]
+        if key in failures:
+            raise failures[key]
+        payload = links if key == "ip" else ruleset
+        return subprocess.CompletedProcess(args, 0, json.dumps(payload), "")
+
+    run.calls = calls
+    return run
+
+
+class FirewallZonesPreflightTests(unittest.TestCase):
+    def test_read_only_preflight_reports_existing_interfaces_and_forward_chains(self):
+        runner = fake_runner(
+            links=[{"ifname": "enp1s0"}, {"ifname": "enp2s0"}],
+            ruleset={"nftables": [
+                {"table": {"family": "inet", "name": "filter"}},
+                {"chain": {"family": "inet", "table": "filter", "name": "forward",
+                           "hook": "forward", "prio": 0, "policy": "drop"}},
+            ]},
+        )
+        result = inspect_zone_environment(policy(), runner=runner)
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["existing_forward_chains"][0]["name"], "forward")
+        self.assertFalse(result["applied"])
+        self.assertFalse(result["mutated"])
+        self.assertEqual(runner.calls, [
+            ["ip", "-j", "link", "show"], ["nft", "-j", "list", "ruleset"]
+        ])
+
+    def test_missing_interface_blocks_preflight(self):
+        runner = fake_runner(
+            links=[{"ifname": "enp1s0"}],
+            ruleset={"nftables": []},
+        )
+        result = inspect_zone_environment(policy(), runner=runner)
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["missing_interfaces"], ["enp2s0"])
+
+    def test_existing_managed_table_name_blocks_preflight(self):
+        runner = fake_runner(
+            links=[{"ifname": "enp1s0"}, {"ifname": "enp2s0"}],
+            ruleset={"nftables": [
+                {"table": {"family": "inet", "name": "router_control_zones"}}
+            ]},
+        )
+        result = inspect_zone_environment(policy(), runner=runner)
+        self.assertFalse(result["ready"])
+        self.assertTrue(result["table_collision"])
+
+    def test_command_failure_fails_closed(self):
+        runner = fake_runner(
+            links=[{"ifname": "enp1s0"}, {"ifname": "enp2s0"}],
+            ruleset={"nftables": []},
+            failures={"nft": FileNotFoundError()},
+        )
+        with self.assertRaises(FirewallZonesPreflightError):
+            inspect_zone_environment(policy(), runner=runner)
+
+    def test_invalid_policy_is_rejected_before_system_commands(self):
+        runner = fake_runner(links=[], ruleset={"nftables": []})
+        invalid = policy()
+        invalid["zones"][0]["interface"] = "bad interface"
+        with self.assertRaises(FirewallZonesPreflightError):
+            inspect_zone_environment(invalid, runner=runner)
+        self.assertEqual(runner.calls, [])
+
+
+if __name__ == "__main__":
+    unittest.main()
