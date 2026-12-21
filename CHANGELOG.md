@@ -3,6 +3,7 @@
 ## 0.4.6 – 2026-12-21
 
 - Broker rozšířen o bezpečné read-only akce `status` a `diagnostics`.
+- Opraven převod IPv4 adres z linuxové `/proc/net/route` tabulky (little-endian pole).
 - Nové sběrače čtou pouze `/proc`, `/sys` a kapacitu filesystému; nespouštějí shell ani externí příkazy.
 - Klient povoluje pouze tři explicitní read-only akce.
 - Přidány izolované testy sběračů a broker dispatch.
