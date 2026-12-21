@@ -12,7 +12,7 @@ class PrivilegedBrokerPolicyTests(unittest.TestCase):
     def _identity(self, groups, uid=1001):
         return (
             patch("lib.privileged_broker.pwd.getpwuid", return_value=self.account),
-            patch("lib.privileged_broker.os.getgrouplist", return_value=[1001, *range(2000, 2000 + len(groups))]),
+            patch("lib.privileged_broker.os.getgrouplist", return_value=list(range(2000, 2000 + len(groups)))),
             patch("lib.privileged_broker.grp.getgrgid",
                   side_effect=[SimpleNamespace(gr_name=name) for name in groups]),
         )
