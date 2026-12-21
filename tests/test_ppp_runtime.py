@@ -98,7 +98,7 @@ class PPPRuntimeTests(unittest.TestCase):
             state_dir=self.state, proc_root=self.proc, require_root=False
         )
         self.assertIn("běží", status)
-        self.assertIn("PPP linky zatím není", status)
+        self.assertIn("pppd zatím v novém logu", status)
 
     def test_connect_refuses_duplicate_managed_instance(self):
         self.test_connect_records_only_managed_process_identity()
@@ -251,6 +251,38 @@ class PPPRuntimeTests(unittest.TestCase):
                 state_dir=self.state, proc_root=self.proc,
                 require_root=False, confirm=False,
             )
+
+
+    def test_status_reports_link_only_from_fresh_managed_log(self):
+        self.test_connect_records_only_managed_process_identity()
+        with (self.state / "pppd.log").open("a", encoding="utf-8") as handle:
+            handle.write("Using interface ppp0\\nConnect: ppp0 <--> eth0\\nlocal IP address 203.0.113.10\\n")
+        iface = self.root / "sys" / "class" / "net" / "ppp0"
+        iface.mkdir(parents=True)
+        (iface / "flags").write_text("0x1003", encoding="ascii")
+        status = inspect_instance(state_dir=self.state, proc_root=self.proc,
+            sysfs_root=self.root / "sys", require_root=False)
+        self.assertIn("ppp0 je UP", status)
+        self.assertIn("potvrzuje vyjednání", status)
+
+    def test_status_does_not_claim_link_up_when_interface_is_down(self):
+        self.test_connect_records_only_managed_process_identity()
+        with (self.state / "pppd.log").open("a", encoding="utf-8") as handle:
+            handle.write("Using interface ppp0\\nlocal IP address 203.0.113.10\\n")
+        iface = self.root / "sys" / "class" / "net" / "ppp0"
+        iface.mkdir(parents=True)
+        (iface / "flags").write_text("0x1002", encoding="ascii")
+        status = inspect_instance(state_dir=self.state, proc_root=self.proc,
+            sysfs_root=self.root / "sys", require_root=False)
+        self.assertIn("není ve stavu UP", status)
+
+    def test_status_rejects_ambiguous_multiple_ppp_interfaces(self):
+        self.test_connect_records_only_managed_process_identity()
+        with (self.state / "pppd.log").open("a", encoding="utf-8") as handle:
+            handle.write("Using interface ppp0\\nUsing interface ppp1\\n")
+        status = inspect_instance(state_dir=self.state, proc_root=self.proc,
+            sysfs_root=self.root / "sys", require_root=False)
+        self.assertIn("více PPP rozhraní", status)
 
 
 if __name__ == "__main__":
