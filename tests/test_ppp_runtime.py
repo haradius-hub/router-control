@@ -94,9 +94,11 @@ class PPPRuntimeTests(unittest.TestCase):
         state_text = (self.state / "instance.json").read_text(encoding="utf-8")
         self.assertNotIn("secret", state_text)
         self.assertEqual((self.state / "instance.json").stat().st_mode & 0o777, 0o600)
-        self.assertIn("běží", inspect_instance(
+        status = inspect_instance(
             state_dir=self.state, proc_root=self.proc, require_root=False
-        ))
+        )
+        self.assertIn("běží", status)
+        self.assertIn("PPP linky zatím není", status)
 
     def test_connect_refuses_duplicate_managed_instance(self):
         self.test_connect_records_only_managed_process_identity()
