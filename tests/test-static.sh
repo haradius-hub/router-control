@@ -174,3 +174,9 @@ grep -q 'stejná oprávnění' "$ROOT_DIR/docs/DEVELOPING_MODULES.md"
 grep -q 'def validate_policy' "$ROOT_DIR/lib/firewall_policy.py"
 grep -q 'def render_nftables' "$ROOT_DIR/lib/firewall_policy.py"
 grep -q 'GENERATED FILE: NOT APPLIED' "$ROOT_DIR/lib/firewall_policy.py"
+
+[[ -f "$ROOT_DIR/lib/firewall_zones.py" ]]
+[[ -f "$ROOT_DIR/tests/test_firewall_zones.py" ]]
+grep -q 'def validate_zones' "$ROOT_DIR/lib/firewall_zones.py"
+grep -q 'def render_zones' "$ROOT_DIR/lib/firewall_zones.py"
+grep -q 'policy drop' "$ROOT_DIR/lib/firewall_zones.py"
