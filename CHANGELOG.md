@@ -1,5 +1,13 @@
 # Změny
 
+## 0.4.4 – 2026-12-21
+
+- Unix socket brokeru nyní používá vlastníka `root:router-control-broker` a režim `0660` místo `0666`.
+- Správa rolí synchronizuje členství v transportní skupině; odebrání role odebere i přístup k socketu.
+- Broker odmítne start, pokud transportní skupina neexistuje.
+- Dokumentace a statické kontroly aktualizovány.
+
+
 ## 0.4.3
 
 - Přidán první skutečný Unix-socket transport privilegovaného brokeru s identitou klienta ověřovanou přes kernelové SO_PEERCRED.
