@@ -1,4 +1,4 @@
-# router-control v0.3.16
+# router-control v0.3.19
 
 Textové administrační rozhraní pro Debian/Linux router.
 
@@ -39,7 +39,7 @@ chmod +x build-release.sh
 ./build-release.sh
 ```
 
-Vznikne `dist/router-control-v0.3.16.tar.gz` a odpovídající SHA-256 soubor.
+Vznikne `dist/router-control-v0.3.19.tar.gz` a odpovídající SHA-256 soubor.
 Jiný výstupní adresář lze zadat jako první argument. Skript ověří Bash syntaxi,
 statické testy, Python unit testy IPv4/IPv6, obsah archivu a kontrolní součet.
 Výchozí `SOURCE_DATE_EPOCH=0` zajišťuje reprodukovatelné časové značky.
@@ -50,8 +50,8 @@ Kontrola archivu a rozbalení:
 
 ```bash
 cd dist
-sha256sum -c router-control-v0.3.16.tar.gz.sha256
-tar -xzf router-control-v0.3.16.tar.gz
+sha256sum -c router-control-v0.3.19.tar.gz.sha256
+tar -xzf router-control-v0.3.19.tar.gz
 ```
 
 Na cílovém routeru umístěte rozbalený adresář například do
@@ -126,6 +126,10 @@ Samotný formulář používá kratší popisky, aby se vešel na běžný termi
 Formulář PPPoE uvádí, že se zadávají přihlašovací údaje od poskytovatele.
 Heslo je standardně skryté; F2 jej dočasně zobrazí a dalším stiskem znovu skryje.
 Přístupová nápověda je zobrazena přímo v terminálu.
+
+## Stav PPPoE
+
+Přehled PPPoE rozlišuje běžící proces pppd od skutečného stavu linky. Čte pouze novou část privátního logu vzniklou po spuštění spravované instance, z ní určí PPP rozhraní a ověří jeho příznak UP v sysfs. Za navázanou síťovou vrstvu označí stav až tehdy, když čerstvý log obsahuje vyjednání lokální IPv4 nebo IPv6 adresy. Pokud je log nejednoznačný, zkrácený nebo nelze stav ověřit, zobrazí neurčitý stav místo falešného potvrzení. Ani tento údaj nepotvrzuje dostupnost internetu.
 
 ## WAN PPPoE a VLAN – datový návrh
 
