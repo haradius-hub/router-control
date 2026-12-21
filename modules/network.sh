@@ -291,6 +291,13 @@ network_plan_check() {
 }
 
 
+# Explain every field before opening whiptail's compact form. The form itself
+# keeps short labels so it remains usable on a standard 80x24 console.
+network_config_plan_help() {
+    whiptail --title "$TITLE - Nápověda k IP plánu" --scrolltext --msgbox \
+        "WAN port: fyzický Ethernet port připojený k modemu, VDSL bridge nebo optickému ONT. VDSL/optika se zde nerozlišuje; rozhoduje protokol níže.\\n\\nWAN IPv4 režim: dhcp = automaticky od poskytovatele; static = ruční adresa a brána; pppoe = přihlášení jménem a heslem; disabled = bez IPv4.\\n\\nWAN VLAN ID: volitelné číslo 1–4094. Zadejte jen podle údajů poskytovatele. Není to číslo portu.\\n\\nWAN IPv4 adresa/prefix a brána: vyplňte pouze pro static, např. 203.0.113.10/24 a 203.0.113.1.\\n\\nWAN IPv6 režim: auto = automaticky; dhcpv6 = DHCPv6; static = ruční adresa a brána; disabled = bez IPv6. Statická pole vyplňte jen pro static.\\n\\nLAN IPv4 adresa/prefix: adresa routeru v domácí síti, např. 192.168.10.1/24. DHCP rozsah od/do: první a poslední IPv4 adresa přidělovaná klientům, např. 192.168.10.100 až 192.168.10.200.\\n\\nLAN IPv6 prefix: lokální IPv6 síť s prefixem /64, např. fd12:3456:789a:10::/64. Režim slaac = automatické adresy klientů; dhcpv6 = DHCPv6; off = IPv6 vypnuto.\\n\\nJde pouze o návrh. Uložení ani kontrola nic neaplikují a nemění aktivní síť." 23 92
+}
+
 # Build a dual-stack configuration draft. This is data-only: no service or
 # kernel configuration is written and no network command is applied.
 network_config_plan_wizard() {
@@ -355,21 +362,22 @@ network_config_plan_wizard() {
         lan_mac_csv+="$mac"
     done <<< "$lan_output"
 
+    network_config_plan_help || return
     form_output=$(whiptail --title "$TITLE - IPv4 / IPv6 konfigurace" --form \
         "Vyplňte parametry návrhu. WAN IPv4: dhcp/static/pppoe/disabled; VLAN ID je volitelné (1-4094). WAN IPv6: auto/dhcpv6/static/disabled; LAN IPv6: slaac/dhcpv6/off. Nic se neaplikuje." \
         24 96 14 --output-separator "|" \
-        "WAN IPv4 režim" 1 1 "dhcp" 1 29 18 0 \
-        "WAN VLAN ID (volitelné)" 2 1 "" 2 29 12 0 \
-        "WAN IPv4 adresa/prefix" 3 1 "" 3 29 32 0 \
-        "WAN IPv4 brána" 4 1 "" 4 29 32 0 \
-        "WAN IPv6 režim" 5 1 "auto" 5 29 18 0 \
-        "WAN IPv6 adresa/prefix" 6 1 "" 6 29 42 0 \
-        "WAN IPv6 brána" 7 1 "" 7 29 42 0 \
-        "LAN IPv4 adresa/prefix" 8 1 "" 8 29 32 0 \
-        "DHCPv4 rozsah od" 9 1 "" 9 29 32 0 \
-        "DHCPv4 rozsah do" 10 1 "" 10 29 32 0 \
-        "LAN IPv6 prefix (/64)" 11 1 "" 11 29 42 0 \
-        "LAN IPv6 režim" 12 1 "slaac" 12 29 18 0 \
+        "WAN IPv4 (dhcp/static/pppoe/off)" 1 1 "dhcp" 1 39 18 0 \
+        "VLAN ID (1-4094, volitelné)" 2 1 "" 2 39 12 0 \
+        "WAN IPv4 adresa/prefix" 3 1 "" 3 39 32 0 \
+        "WAN IPv4 brána" 4 1 "" 4 39 32 0 \
+        "WAN IPv6 (auto/dhcpv6/static/off)" 5 1 "auto" 5 39 18 0 \
+        "WAN IPv6 adresa/prefix" 6 1 "" 6 39 42 0 \
+        "WAN IPv6 brána" 7 1 "" 7 39 42 0 \
+        "LAN IPv4 routeru/prefix" 8 1 "" 8 39 32 0 \
+        "DHCPv4 první adresa" 9 1 "" 9 39 32 0 \
+        "DHCPv4 poslední adresa" 10 1 "" 10 39 32 0 \
+        "LAN IPv6 prefix (/64)" 11 1 "" 11 39 42 0 \
+        "LAN IPv6 (slaac/dhcpv6/off)" 12 1 "slaac" 12 39 18 0 \
         3>&1 1>&2 2>&3) || return
     IFS='|' read -r -a fields <<< "$form_output"
     if (( ${#fields[@]} != 12 )); then
