@@ -54,7 +54,7 @@ def inspect_zone_environment(
     runner: Runner = subprocess.run,
     timeout: int = 10,
 ) -> dict[str, Any]:
-    """Inspect interfaces and nftables names using fixed read-only commands."""
+    """Inspect interfaces, tables and base chains using fixed read-only commands."""
     errors = validate_zones(policy)
     if errors:
         raise FirewallZonesPreflightError(
@@ -81,26 +81,41 @@ def inspect_zone_environment(
         )
 
     table_collision = False
+    tables = []
+    table_keys = set()
+    base_chains = []
     forward_chains = []
+    postrouting_chains = []
     for entry in ruleset["nftables"]:
         if not isinstance(entry, dict):
             continue
         table = entry.get("table")
-        if (
-            isinstance(table, dict)
-            and table.get("family") == "inet"
-            and table.get("name") == "router_control_zones"
-        ):
-            table_collision = True
+        if isinstance(table, dict):
+            family, name = table.get("family"), table.get("name")
+            if isinstance(family, str) and isinstance(name, str):
+                key = (family, name)
+                if key not in table_keys:
+                    tables.append({"family": family, "name": name})
+                    table_keys.add(key)
+            if family == "inet" and name == "router_control_zones":
+                table_collision = True
+
         chain = entry.get("chain")
-        if isinstance(chain, dict) and chain.get("hook") == "forward":
-            forward_chains.append({
-                "family": chain.get("family"),
-                "table": chain.get("table"),
-                "name": chain.get("name"),
-                "priority": chain.get("prio"),
-                "policy": chain.get("policy"),
-            })
+        if not isinstance(chain, dict) or not isinstance(chain.get("hook"), str):
+            continue
+        item = {
+            "family": chain.get("family"),
+            "table": chain.get("table"),
+            "name": chain.get("name"),
+            "hook": chain.get("hook"),
+            "priority": chain.get("prio"),
+            "policy": chain.get("policy"),
+        }
+        base_chains.append(item)
+        if item["hook"] == "forward":
+            forward_chains.append(item)
+        elif item["hook"] == "postrouting":
+            postrouting_chains.append(item)
 
     if missing:
         errors.append("Chybí síťová rozhraní: " + ", ".join(missing))
@@ -115,7 +130,10 @@ def inspect_zone_environment(
         "required_interfaces": sorted(required),
         "missing_interfaces": missing,
         "table_collision": table_collision,
+        "existing_tables": tables,
+        "existing_base_chains": base_chains,
         "existing_forward_chains": forward_chains,
+        "existing_postrouting_chains": postrouting_chains,
         "applied": False,
         "mutated": False,
     }
@@ -144,13 +162,17 @@ def main() -> int:
         print("CHYBA: předběžná kontrola zónového firewallu neprošla.")
         for error in result["errors"]:
             print(f"- {error}")
-    if result["existing_forward_chains"]:
-        print("INFO: nalezené existující forward chainy vyžadují ruční revizi:")
-        for chain in result["existing_forward_chains"]:
-            print(
-                f"- {chain['family']} {chain['table']}/{chain['name']} "
-                f"priority={chain['priority']} policy={chain['policy']}"
-            )
+    for label, key in (
+        ("forward", "existing_forward_chains"),
+        ("postrouting", "existing_postrouting_chains"),
+    ):
+        if result[key]:
+            print(f"INFO: nalezené {label} chainy vyžadují ruční revizi:")
+            for chain in result[key]:
+                print(
+                    f"- {chain['family']} {chain['table']}/{chain['name']} "
+                    f"priority={chain['priority']} policy={chain['policy']}"
+                )
     print("Kontrola byla pouze čtecí; firewall nebyl změněn.")
     return 0 if result["ready"] else 1
 
