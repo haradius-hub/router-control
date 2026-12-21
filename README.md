@@ -67,6 +67,10 @@ Nabídka obsahuje také kontrolu uloženého návrhu: ověřuje, zda rozhraní s
 
 Průvodce zatím vytváří pouze návrh. **Nemění aktivní síť, názvy rozhraní, IP adresy, routování ani firewall.** Aplikace návrhu bude samostatná pozdější etapa s validací a možností rollbacku.
 
+## Předběžná kontrola LAN bridge
+
+Volba **Kontrola připravenosti LAN bridge (pouze čtení)** ověřuje fyzickou identitu vybraných LAN portů a jejich MAC adresy, existující nadřazené vazby, typ rozhraní a dostupnost rezervovaného jména `rc-lan0`. Existující adresy a aktivní porty jsou uvedeny jako varování, protože před budoucím připojením do bridge bude nutné bezpečně vyřešit jejich používání. Existující bridge ani rozhraní se nepřebírají. Kontrola je pouze diagnostická: bridge nevytváří, nemění IP adresy, routování, firewall ani síťové služby.
+
 ## DHCP a DNS
 
 V nabídce DHCP / DNS lze zobrazit dnsmasq pronájmy a základní duplicity IP/MAC. Kontrola sousedů vypisuje neúspěšné ARP/NDP záznamy.
