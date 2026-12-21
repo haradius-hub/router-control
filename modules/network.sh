@@ -676,6 +676,7 @@ net_backend_menu() {
         11) pppoe_profile_prepare ;;
         12) pppoe_preflight_check ;;
         13) vlan_runtime_menu ;;
-        14) pppoe_runtime_menu ;;\n        15) return ;;
+        14) pppoe_runtime_menu ;;
+        15) return ;;
     esac
 }
