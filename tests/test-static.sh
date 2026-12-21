@@ -48,6 +48,10 @@ grep -q 'ppp_runtime.py' "$ROOT_DIR/modules/network.sh"
 grep -q '_open_secure_log' "$ROOT_DIR/lib/ppp_runtime.py"
 grep -q 'test_connect_refuses_symlink_log' "$ROOT_DIR/tests/test_ppp_runtime.py"
 grep -q 'test_connect_refuses_non_regular_log' "$ROOT_DIR/tests/test_ppp_runtime.py"
+grep -q 'cleanup_stale_instance' "$ROOT_DIR/lib/ppp_runtime.py"
+grep -q 'test_cleanup_refuses_pid_reuse' "$ROOT_DIR/tests/test_ppp_runtime.py"
+grep -q 'ChatGPT (OpenAI)' "$ROOT_DIR/AUTHORS.md"
+grep -q 'Gemini (Google)' "$ROOT_DIR/AUTHORS.md"
 [[ -f "$ROOT_DIR/lib/ppp_runtime.py" ]]
 [[ -f "$ROOT_DIR/tests/test_ppp_runtime.py" ]]
 grep -q 'vlan_runtime.py' "$ROOT_DIR/modules/network.sh"
