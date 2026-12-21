@@ -502,3 +502,37 @@ operace ani přihlašovat se do menu. Před podporou neprivilegované administra
 je nutné dokončit samostatný privilegovaný broker s úzkým seznamem povolených
 akcí a ověřením oprávnění na straně brokeru; nesmí se použít obecné sudo pro
 celý skript ani spouštění libovolného shell příkazu.
+
+
+## Multi-zone firewall – read-only dry-run (0.5.2)
+
+Nástroj `lib/firewall_zones_dry_run.py` připraví přehled zónové politiky bez
+aplikace pravidel. Před sestavením reportu ověří existenci požadovaných
+rozhraní a načte existující nftables ruleset pouze čtecími příkazy
+`ip -j link show` a `nft -j list ruleset`.
+
+Spuštění:
+
+```bash
+python3 lib/firewall_zones_dry_run.py /cesta/k/zones.json
+python3 lib/firewall_zones_dry_run.py /cesta/k/zones.json --json
+```
+
+Report obsahuje vygenerovaný neaktivní chain, přehled povolených směrů a
+výchozího zákazu mezi zónami, nalezené tabulky a base chainy (zejména
+`forward` a `postrouting`), kolize názvů, varování a stav předletové kontroly.
+Neznámý stav hostitele nebo chyba při čtení rulesetu znamená, že se report
+neoznačí jako připravený k ruční revizi.
+
+**Dry-run nemění firewall:** nespouští `nft -f`, `nft -c -f`, neprovádí
+`flush ruleset`, nepřipojuje dispatcher a nevytváří zálohu. Proto nyní není
+co rollbackem obnovovat. Přesný budoucí rozsah rollbacku zůstává záměrně
+nedefinovaný, dokud nebude navržen a samostatně schválen konkrétní mechanismus
+aplikace a dispatcher.
+
+Vzdálená administrační cesta (například SSH) není zatím součástí zónové
+politiky. Report proto výslovně uvádí, že její dostupnost nelze ověřit a že
+před budoucí aplikací bude nutná explicitní ochrana management přístupu.
+Výpis existujících chainů sám o sobě nedokazuje, zda je výsledná kombinace
+pravidel bezpečná nebo zda zůstane router dostupný.
+
