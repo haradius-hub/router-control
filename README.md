@@ -1,4 +1,4 @@
-# router-control v0.4.9
+# router-control v0.4.10
 
 Textové administrační rozhraní pro Debian/Linux router.
 
@@ -333,7 +333,7 @@ V `config/router.conf` lze uvést například:
 DISABLED_MODULES=("ssh" "sysctl")
 ```
 
-Názvy odpovídají souborům v `modules/extra/` bez přípony `.sh`.
+Názvy odpovídají souborům v `modules/extra/` bez přípony `.sh`.\n\nPodrobný návod na vytvoření modulu, registraci položek menu, testování\na bezpečnostní pravidla je v [dokumentaci vývoje modulů](docs/DEVELOPING_MODULES.md).
 
 
 ## Licence
