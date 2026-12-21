@@ -1,4 +1,4 @@
-# router-control v0.3.12
+# router-control v0.3.13
 
 Textové administrační rozhraní pro Debian/Linux router.
 
@@ -39,7 +39,7 @@ chmod +x build-release.sh
 ./build-release.sh
 ```
 
-Vznikne `dist/router-control-v0.3.12.tar.gz` a odpovídající SHA-256 soubor.
+Vznikne `dist/router-control-v0.3.13.tar.gz` a odpovídající SHA-256 soubor.
 Jiný výstupní adresář lze zadat jako první argument. Skript ověří Bash syntaxi,
 statické testy, Python unit testy IPv4/IPv6, obsah archivu a kontrolní součet.
 Výchozí `SOURCE_DATE_EPOCH=0` zajišťuje reprodukovatelné časové značky.
@@ -50,8 +50,8 @@ Kontrola archivu a rozbalení:
 
 ```bash
 cd dist
-sha256sum -c router-control-v0.3.12.tar.gz.sha256
-tar -xzf router-control-v0.3.12.tar.gz
+sha256sum -c router-control-v0.3.13.tar.gz.sha256
+tar -xzf router-control-v0.3.13.tar.gz
 ```
 
 Na cílovém routeru umístěte rozbalený adresář například do
@@ -172,6 +172,25 @@ ID a fyzickému WAN portu.
 
 **Kontrola je pouze čtecí:** nespouští `pppd`, `pon`, `ip link`, nemění
 rozhraní, routování, DNS ani firewall. Neprovádí automatickou opravu.
+
+### Správa WAN VLAN
+
+V nabídce Správce sítě je nyní samostatná položka **Správa WAN VLAN**.
+Obsahuje zobrazení stavu (pouze čtení), vytvoření a odstranění WAN VLAN
+rozhraní. Název rozhraní je stabilní `rc-wan-ID`, například `rc-wan-848`.
+
+Před vytvořením se ověřuje fyzický WAN port a jeho MAC adresa podle uloženého
+IP plánu. Existující rozhraní se nepřebírá, ani když má shodné VLAN ID.
+Vytvoření vyžaduje potvrzení, ověření výsledného rodiče a VLAN ID a evidenci
+vlastnictví v `/var/lib/router-control/managed-vlans.json` (root-only, práva
+600). Při chybě po vytvoření se program pokusí VLAN odstranit, ale pouze pokud
+stále odpovídá očekávanému rodiči a VLAN ID.
+
+Odstranění je povoleno pouze pro VLAN, jejíž přesná identita odpovídá evidenci
+router-control. Cizí, ručně vytvořená nebo pozměněná rozhraní se nemažou.
+Vytvoření VLAN samo o sobě **nespouští PPPoE** a nevytváří trvalou konfiguraci
+pro další start systému. Jde o běžící kernelové rozhraní; po restartu může
+zaniknout. Před použitím na routeru je nutné ověřit správné VLAN ID u ISP.
 
 ## Aktivní firewall
 
