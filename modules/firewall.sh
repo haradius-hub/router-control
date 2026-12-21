@@ -16,7 +16,16 @@ show_nft_ruleset() {
     }
     [[ -n "$output" ]] || output="Aktivní nftables ruleset je prázdný."
     whiptail --title "$TITLE - Aktivní nftables ruleset" --scrolltext --msgbox \
-        "$output\n\nPoznámka: počítadla paketů jsou zobrazena pouze u pravidel, která obsahují příkaz counter." 24 86
+        "$output\\n\\nPoznámka: počítadla paketů jsou zobrazena pouze u pravidel, která obsahují příkaz counter." 24 86
+}
+
+validate_nft_config() {
+    local output
+    output=$(python3 "$SCRIPT_DIR/lib/firewall_preflight.py" "$nft_conf" 2>&1) || {
+        whiptail --title "$TITLE - Kontrola nftables" --scrolltext --msgbox "$output" 16 76
+        return 1
+    }
+    whiptail --title "$TITLE - Kontrola nftables" --scrolltext --msgbox "$output" 12 76
 }
 
 firewall_menu() {
@@ -26,50 +35,57 @@ firewall_menu() {
 
     while true; do
         local choice
-        choice=$(whiptail --title "$TITLE - Firewall a proxy" --menu "Vyberte akci:" 20 76 9 \
+        choice=$(whiptail --title "$TITLE - Firewall a proxy" --menu "Vyberte akci:" 22 80 10 \
             "1" "Upravit nftables ($nft_conf)" \
-            "2" "Validovat a načíst nftables (nft -c + reload)" \
-            "3" "Upravit Caddyfile ($caddy_conf)" \
-            "4" "Validovat a obnovit Caddy" \
-            "5" "Zobrazit aktivní pravidla a počítadla" \
-            "6" "Zálohovat konfigurace" \
-            "7" "Obnovit konfiguraci ze zálohy" \
-            "8" "Zpět" 3>&1 1>&2 2>&3) || break
+            "2" "Pouze ověřit konfiguraci nftables" \
+            "3" "Ověřit a načíst nftables do systému" \
+            "4" "Upravit Caddyfile ($caddy_conf)" \
+            "5" "Validovat a obnovit Caddy" \
+            "6" "Zobrazit aktivní pravidla a počítadla" \
+            "7" "Zálohovat konfigurace" \
+            "8" "Obnovit konfiguraci ze zálohy" \
+            "9" "Zpět" 3>&1 1>&2 2>&3) || break
 
         case "$choice" in
             1) open_editor "$nft_conf" ;;
-            2)
+            2) validate_nft_config ;;
+            3)
+                if ! validate_nft_config; then
+                    continue
+                fi
+                if ! whiptail --title "$TITLE - Potvrzení změny firewallu" --defaultno --yesno \
+                    "Nyní budou pravidla nftables načtena do běžícího systému.\\n\\nChybná pravidla mohou přerušit síťové spojení nebo vzdálenou správu. Před pokračováním zajistěte lokální přístup k routeru.\\n\\nPokračovat?" 15 76; then
+                    continue
+                fi
                 : >"$err_file"
-                if nft -c -f "$nft_conf" >"$err_file" 2>&1; then
-                    : >"$err_file"
-                    if systemctl reload nftables >"$err_file" 2>&1; then
-                        whiptail --msgbox "Firewall úspěšně načten." 8 44
-                    else
-                        show_cmd_error "Chyba reloadu nftables" "$err_file" \
-                            "systemctl reload nftables selhal (zkontrolujte 'journalctl -u nftables')."
-                    fi
+                if systemctl reload nftables >"$err_file" 2>&1; then
+                    whiptail --msgbox "Požadavek na reload nftables byl úspěšně předán systemd." 9 62
                 else
-                    show_cmd_error "Chyba v nftables.conf" "$err_file" "Validace nftables.conf selhala."
+                    show_cmd_error "Chyba reloadu nftables" "$err_file" \
+                        "systemctl reload nftables selhal (zkontrolujte 'journalctl -u nftables')."
                 fi
                 ;;
-            3) open_editor "$caddy_conf" ;;
-            4)
+            4) open_editor "$caddy_conf" ;;
+            5)
                 : >"$err_file"
                 if ! command -v caddy >/dev/null 2>&1; then
                     whiptail --msgbox "Caddy není nainstalován." 8 42
                 elif ! caddy validate --config "$caddy_conf" >"$err_file" 2>&1; then
                     show_cmd_error "Chyba v Caddyfile" "$err_file" "Validace Caddyfile selhala."
-                elif systemctl reload caddy >"$err_file" 2>&1 || systemctl restart caddy >"$err_file" 2>&1; then
-                    whiptail --msgbox "Caddy ověřen a obnoven." 8 44
-                else
-                    show_cmd_error "Chyba Caddy" "$err_file" \
-                        "Reload/restart Caddy selhal (zkontrolujte 'journalctl -u caddy')."
+                elif whiptail --title "$TITLE - Potvrzení Caddy" --defaultno --yesno \
+                    "Konfigurace Caddy prošla validací. Obnovit nyní službu Caddy?" 10 66; then
+                    if systemctl reload caddy >"$err_file" 2>&1 || systemctl restart caddy >"$err_file" 2>&1; then
+                        whiptail --msgbox "Caddy byl obnoven." 8 44
+                    else
+                        show_cmd_error "Chyba Caddy" "$err_file" \
+                            "Reload/restart Caddy selhal (zkontrolujte 'journalctl -u caddy')."
+                    fi
                 fi
                 ;;
-            5) show_nft_ruleset ;;
-            6) backup_configs ;;
-            7) restore_backup ;;
-            8) break ;;
+            6) show_nft_ruleset ;;
+            7) backup_configs ;;
+            8) restore_backup ;;
+            9) break ;;
         esac
     done
 }
