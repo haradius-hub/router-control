@@ -75,6 +75,30 @@ class FirewallZonesDryRunTests(unittest.TestCase):
         self.assertFalse(report["management_access"]["verified"])
         self.assertTrue(any("administrační" in item for item in report["warnings"]))
 
+    def test_configured_management_path_is_reported_but_not_verified(self):
+        p = policy()
+        p["management_access"] = {
+            "interface": "enp2s0", "source_network": "192.168.50.10/32",
+            "protocol": "tcp", "port": 22,
+        }
+        report = build_zone_dry_run(p, runner=self.runner)
+        self.assertTrue(report["management_access"]["configured"])
+        self.assertFalse(report["management_access"]["verified"])
+        self.assertEqual(report["management_access"]["policy"]["port"], 22)
+        self.assertIn("INPUT", report["management_access"]["warning"])
+        self.assertFalse(report["applied"])
+        self.assertFalse(report["mutated"])
+
+    def test_missing_management_interface_blocks_readiness(self):
+        p = policy()
+        p["management_access"] = {
+            "interface": "enp9s0", "source_network": "192.168.50.10/32",
+            "protocol": "tcp", "port": 22,
+        }
+        report = build_zone_dry_run(p, runner=self.runner)
+        self.assertFalse(report["ready_for_manual_review"])
+        self.assertIn("enp9s0", report["preflight"]["missing_interfaces"])
+
     def test_rollback_is_noop_because_dry_run_does_not_mutate(self):
         report = build_zone_dry_run(policy(), runner=self.runner)
         self.assertFalse(report["rollback"]["required_now"])
