@@ -1,5 +1,12 @@
 # Změny
 
+## 0.4.0
+
+- Přidán read-only základ řízení přístupu podle systémových skupin: admin, operator a monitor; neznámé role jsou implicitně odmítnuty.
+- Přidán Prometheus textfile exporter pro uptime, RAM, kořenový filesystém a síťové čítače; bez listeneru a bez síťových změn.
+- Rozšířeny unit a statické testy a zahrnutí nových modulů do release archivu.
+- Správa účtů, notifikace, Docker, úplná obnova systému a VPN správa zůstávají dalšími etapami.
+
 ## 0.3.21
 
 - Zpřísněna read-only kontrola připravenosti LAN bridge: ověřuje také fyzickou identitu WAN portu.
