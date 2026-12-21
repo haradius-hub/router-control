@@ -138,6 +138,8 @@ def serve_forever(socket_path: str = DEFAULT_SOCKET) -> None:
     bound_identity = None
     try:
         server.bind(str(path))
+        info = path.lstat()
+        bound_identity = (info.st_dev, info.st_ino)
         try:
             transport_gid = grp.getgrnam(TRANSPORT_GROUP).gr_gid
         except KeyError as exc:
