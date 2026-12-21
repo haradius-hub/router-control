@@ -40,6 +40,27 @@ def validate_zones(data: dict[str, Any]) -> list[str]:
                 if any(net6.overlaps(existing) for existing in networks6): errors.append(f"Zóna {name if isinstance(name,str) else i}: IPv6 prefix se překrývá s jinou zónou.")
                 networks6.append(net6)
             except (ValueError,TypeError): errors.append(f"Zóna {name if isinstance(name,str) else i}: IPv6 prefix musí být platná síť /64.")
+    management = data.get("management_access")
+    if management is not None:
+        if not isinstance(management, dict):
+            errors.append("Management access musí být objekt.")
+        else:
+            iface = management.get("interface")
+            if not isinstance(iface, str) or not IFACE_RE.fullmatch(iface):
+                errors.append("Management access: neplatné síťové rozhraní.")
+            try:
+                source = ipaddress.ip_network(management.get("source_network"), strict=True)
+                if (source.is_multicast or source.is_unspecified or source.is_loopback
+                        or source.is_link_local):
+                    raise ValueError()
+            except (ValueError, TypeError):
+                errors.append("Management access: source_network musí být platná IPv4/IPv6 síť bez host bitů.")
+            if management.get("protocol") not in ("tcp", "udp"):
+                errors.append("Management access: protocol musí být tcp nebo udp.")
+            port = management.get("port")
+            if type(port) is not int or not 1 <= port <= 65535:
+                errors.append("Management access: port musí být celé číslo 1–65535.")
+
     for i,r in enumerate(rules):
         if not isinstance(r,dict): errors.append(f"Pravidlo {i}: neplatný objekt."); continue
         src,dst=r.get("from"),r.get("to")
