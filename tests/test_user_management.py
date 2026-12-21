@@ -49,7 +49,7 @@ class UserManagementTests(unittest.TestCase):
 
     def test_assigns_none_by_removing_only_managed_role(self):
         account = SimpleNamespace(pw_uid=1001, pw_name="alice", pw_gid=1001)
-        runner = unittest.mock.Mock(return_value=SimpleNamespace(returncode=0, stderr="", stdout=""))
+        runner = Mock(return_value=SimpleNamespace(returncode=0, stderr="", stdout=""))
         with patch("lib.user_management.os.getuid", return_value=0), patch(
             "lib.user_management.pwd.getpwnam", return_value=account
         ), patch("lib.user_management._ensure_groups"), patch(
