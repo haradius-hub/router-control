@@ -79,6 +79,9 @@ def list_users() -> list[dict[str, str]]:
     for account in sorted(pwd.getpwall(), key=lambda item: item.pw_name):
         if account.pw_uid == 0 or account.pw_uid < 1000:
             continue
+        # Do not present service accounts as interactive users.
+        if account.pw_shell in ("/usr/sbin/nologin", "/sbin/nologin", "/bin/false"):
+            continue
         groups = _member_groups(account.pw_name, account.pw_gid)
         role = next((name for name, group in ROLE_GROUPS.items() if group in groups), "none")
         users.append({"username": account.pw_name, "role": role})
