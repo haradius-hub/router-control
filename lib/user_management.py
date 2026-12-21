@@ -21,6 +21,8 @@ ROLE_GROUPS = {
     "monitor": "router-control-monitor",
 }
 MANAGED_GROUPS = tuple(ROLE_GROUPS.values())
+TRANSPORT_GROUP = "router-control-broker"
+ALL_MANAGED_GROUPS = (*MANAGED_GROUPS, TRANSPORT_GROUP)
 USERNAME_RE = re.compile(r"^[a-z_][a-z0-9_-]*[$]?$")
 
 
@@ -56,7 +58,7 @@ def _account(username: str):
 
 
 def _ensure_groups(runner: Callable = subprocess.run) -> None:
-    for group_name in MANAGED_GROUPS:
+    for group_name in ALL_MANAGED_GROUPS:
         try:
             grp.getgrnam(group_name)
         except KeyError:
@@ -99,17 +101,19 @@ def assign_role(username: str, role: str, *, confirm: bool = False,
     _ensure_groups(runner)
     original = _member_groups(username, account.pw_gid)
     desired_group = ROLE_GROUPS.get(role)
+    desired_groups = {desired_group, TRANSPORT_GROUP} if desired_group else set()
     try:
-        for group_name in MANAGED_GROUPS:
-            if group_name in original and group_name != desired_group:
+        for group_name in ALL_MANAGED_GROUPS:
+            if group_name in original and group_name not in desired_groups:
                 _run(["gpasswd", "-d", username, group_name], runner)
-        if desired_group and desired_group not in original:
-            _run(["usermod", "-a", "-G", desired_group, username], runner)
+        for group_name in ALL_MANAGED_GROUPS:
+            if group_name in desired_groups and group_name not in original:
+                _run(["usermod", "-a", "-G", group_name, username], runner)
     except UserManagementError as exc:
         # Reconcile only actual differences; gpasswd -d on a non-member can fail.
         try:
             current = _member_groups(username, account.pw_gid)
-            for group_name in MANAGED_GROUPS:
+            for group_name in ALL_MANAGED_GROUPS:
                 if group_name in current and group_name not in original:
                     _run(["gpasswd", "-d", username, group_name], runner)
                 elif group_name in original and group_name not in current:
