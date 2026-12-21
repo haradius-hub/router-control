@@ -40,6 +40,12 @@ grep -q '11) pppoe_profile_prepare ;;' "$ROOT_DIR/modules/network.sh"
 grep -q 'pppoe_preflight_check()' "$ROOT_DIR/modules/network.sh"
 grep -q 'ppp_preflight.py' "$ROOT_DIR/modules/network.sh"
 grep -q '12) pppoe_preflight_check ;;' "$ROOT_DIR/modules/network.sh"
+grep -q 'vlan_runtime_menu()' "$ROOT_DIR/modules/network.sh"
+grep -q '13) vlan_runtime_menu ;;' "$ROOT_DIR/modules/network.sh"
+grep -q 'vlan_runtime.py' "$ROOT_DIR/modules/network.sh"
+[[ -f "$ROOT_DIR/lib/vlan_runtime.py" ]]
+[[ -f "$ROOT_DIR/tests/test_vlan_runtime.py" ]]
+grep -q 'povinné potvrzení' "$ROOT_DIR/lib/vlan_runtime.py"
 [[ -f "$ROOT_DIR/lib/ppp_peer.py" ]]
 [[ -f "$ROOT_DIR/lib/ppp_preflight.py" ]]
 [[ -f "$ROOT_DIR/tests/test_ppp_peer.py" ]]
