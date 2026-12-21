@@ -1,4 +1,4 @@
-# router-control v0.3.21
+# router-control v0.4.0
 
 Textové administrační rozhraní pro Debian/Linux router.
 
@@ -39,7 +39,7 @@ chmod +x build-release.sh
 ./build-release.sh
 ```
 
-Vznikne `dist/router-control-v0.3.21.tar.gz` a odpovídající SHA-256 soubor.
+Vznikne `dist/router-control-v0.4.0.tar.gz` a odpovídající SHA-256 soubor.
 Jiný výstupní adresář lze zadat jako první argument. Skript ověří Bash syntaxi,
 statické testy, Python unit testy IPv4/IPv6, obsah archivu a kontrolní součet.
 Výchozí `SOURCE_DATE_EPOCH=0` zajišťuje reprodukovatelné časové značky.
@@ -69,7 +69,7 @@ Průvodce zatím vytváří pouze návrh. **Nemění aktivní síť, názvy rozh
 
 ## Předběžná kontrola LAN bridge
 
-Volba **Kontrola připravenosti LAN bridge (pouze čtení)** ověřuje fyzickou identitu vybraných LAN portů a jejich MAC adresy, existující nadřazené vazby, typ rozhraní a dostupnost rezervovaného jména `rc-lan0`. Existující adresy a aktivní porty jsou uvedeny jako varování, protože před budoucím připojením do bridge bude nutné bezpečně vyřešit jejich používání. Existující bridge ani rozhraní se nepřebírají. Kontrola je pouze diagnostická: bridge nevytváří, nemění IP adresy, routování, firewall ani síťové služby.
+Volba **Kontrola připravenosti LAN bridge (pouze čtení)** ověřuje fyzickou identitu vybraných LAN portů a jejich MAC adresy, existující nadřazené vazby, typ rozhraní a dostupnost rezervovaného jména `rc-lan0`. LAN port s přiřazenou IP adresou, administrativním stavem UP nebo aktivní routou je blokující chyba. Před budoucím připojením do bridge bude nutné bezpečně vyřešit jejich používání. Existující bridge ani rozhraní se nepřebírají. Kontrola je pouze diagnostická: bridge nevytváří, nemění IP adresy, routování, firewall ani síťové služby.
 
 ## DHCP a DNS
 
@@ -261,3 +261,61 @@ Router-control volá externí systémové programy jako samostatné procesy. Nej
 Předběžná kontrola nyní ověřuje také fyzickou identitu WAN portu a jeho MAC adresu. U LAN portů blokuje převod, pokud mají přiřazenou IP adresu, jsou administrativně UP, patří do jiné master vazby nebo přes ně vede aktivní route. Kontrola čte stav přes `ip -j` a sysfs; síť nemění.
 
 Úspěšný výsledek znamená pouze to, že kontrolované porty jsou z pohledu této kontroly vhodnými kandidáty pro další přípravu. **Neznamená povolení k vytvoření bridge.** Aplikace bridge a přesun LAN IP zůstávají zablokované, dokud nebude hotová nezávislá časově omezená rollback pojistka a ověření, že se správce může k routeru vrátit. Vzdálená správa přes převáděný LAN port je zvlášť riziková.
+
+
+## Správa uživatelů a oprávnění – základ 0.4.0
+
+Přidán samostatný read-only modul `lib/access_control.py`, který sjednocuje
+vyhodnocení rolí podle členství v systémových skupinách:
+
+- `router-control-admin` – správce, plná sada oprávnění;
+- `router-control-operator` – provozní obsluha, diagnostika a vytváření záloh;
+- `router-control-monitor` – pouze čtení stavu, diagnostiky a metrik.
+
+Účet root má vždy roli správce. Při více skupinách platí nejvyšší role.
+Účet bez přiřazené skupiny nemá žádná oprávnění. Neznámá role nebo schopnost
+se vyhodnotí jako zakázaná.
+
+Aktuální oprávnění lze vypsat příkazem:
+
+```bash
+python3 lib/access_control.py
+python3 lib/access_control.py --check read_metrics
+```
+
+Toto je společný základ pro budoucí terminálové a webové rozhraní, nikoli
+hotová správa uživatelských účtů. Verze 0.4.0 zatím nevytváří systémové skupiny,
+nemění členství uživatelů a nepovoluje přihlášení do hlavního menu bez root.
+Před zpřístupněním funkcí neprivilegovaným účtům musí být jednotlivé akce
+napojeny na kontrolu oprávnění; pouhé skrytí položky menu nestačí.
+
+## Externí monitoring – Prometheus textfile exporter
+
+`lib/monitoring_exporter.py` poskytuje read-only výstup v Prometheus text
+formátu. Čte provozní dobu, RAM, využití kořenového filesystému a čítače
+přenesených bajtů jednotlivých síťových rozhraní. Nepoužívá síťový listener,
+neotevírá port a nemění konfiguraci routeru.
+
+Příklad:
+
+```bash
+python3 lib/monitoring_exporter.py
+```
+
+Výstup lze předat Prometheus Node Exporteru přes jeho textfile collector,
+nebo použít v Telegrafu či jiném monitorovacím systému, který umí číst
+Prometheus text exposition. Exporter záměrně nevypisuje IP adresy, PPPoE
+údaje, obsah konfigurace ani tajemství. Chybějící povinné systémové údaje
+způsobí chybu místo falešných nulových hodnot.
+
+## Další plánované provozní funkce
+
+Následující oblasti jsou stále ve vývoji a nejsou součástí 0.4.0:
+
+- doručování notifikací (nejprve lokální systémové události, následně e-mail/webhook);
+- volitelná integrace Dockeru bez povinné závislosti na Docker Engine;
+- úplná záloha systému a ověřený postup obnovy, oddělený od současných záloh konfigurací;
+- vzdálená správa přes WireGuard VPN, včetně správy peerů a omezení oprávnění;
+- plnohodnotná správa více uživatelů a rolí v UI.
+
+Žádná z těchto funkcí se nesmí stát podmínkou běžného směrování paketů.
