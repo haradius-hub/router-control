@@ -78,6 +78,43 @@ def _prepare_socket_parent(path: Path) -> None:
         raise RuntimeError("Adresář socketu musí být skutečný root-owned adresář bez zápisu pro group/other")
 
 
+def handle_client(
+    client: socket.socket,
+    *,
+    metrics_provider: Callable[[], str] = collect_metrics,
+) -> None:
+    """Handle one newline-delimited request on an already accepted socket."""
+    try:
+        uid = peer_uid(client)
+        client.settimeout(2.0)
+        chunks = bytearray()
+        while b"\\n" not in chunks and len(chunks) <= MAX_REQUEST_BYTES:
+            chunk = client.recv(min(1024, MAX_REQUEST_BYTES + 1 - len(chunks)))
+            if not chunk:
+                break
+            chunks.extend(chunk)
+        if (
+            len(chunks) > MAX_REQUEST_BYTES
+            or b"\\n" not in chunks
+            or chunks.count(b"\\n") != 1
+            or not chunks.endswith(b"\\n")
+        ):
+            response = {"ok": False, "error": "invalid_request"}
+        else:
+            response = process_request(
+                bytes(chunks[:-1]), uid, metrics_provider=metrics_provider
+            )
+    except (OSError, ValueError):
+        response = {"ok": False, "error": "peer_unavailable"}
+    encoded = (
+        json.dumps(response, ensure_ascii=False, separators=(",", ":")) + "\\n"
+    ).encode("utf-8")
+    try:
+        client.sendall(encoded)
+    except OSError:
+        pass
+
+
 def serve_forever(socket_path: str = DEFAULT_SOCKET) -> None:
     """Serve one request per connection; no shell or arbitrary command dispatch."""
     if os.geteuid() != 0:
@@ -106,26 +143,7 @@ def serve_forever(socket_path: str = DEFAULT_SOCKET) -> None:
         while True:
             client, _ = server.accept()
             with client:
-                try:
-                    uid = peer_uid(client)
-                    client.settimeout(2.0)
-                    chunks = bytearray()
-                    while b"\n" not in chunks and len(chunks) <= MAX_REQUEST_BYTES:
-                        chunk = client.recv(min(1024, MAX_REQUEST_BYTES + 1 - len(chunks)))
-                        if not chunk:
-                            break
-                        chunks.extend(chunk)
-                    if len(chunks) > MAX_REQUEST_BYTES or b"\n" not in chunks or chunks.count(b"\n") != 1 or not chunks.endswith(b"\n"):
-                        response = {"ok": False, "error": "invalid_request"}
-                    else:
-                        response = process_request(bytes(chunks[:-1]), uid)
-                except (OSError, ValueError):
-                    response = {"ok": False, "error": "peer_unavailable"}
-                encoded = (json.dumps(response, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
-                try:
-                    client.sendall(encoded)
-                except OSError:
-                    pass
+                handle_client(client)
     finally:
         server.close()
         if bound_identity is not None:
