@@ -1,4 +1,4 @@
-# router-control v0.4.8
+# router-control v0.4.9
 
 Textové administrační rozhraní pro Debian/Linux router.
 
@@ -85,6 +85,24 @@ bash /opt/router-control/scripts/hardware-smoke-test.sh
 
 Tento smoke test pouze kontroluje stav služby a volá tři read-only broker akce (`metrics`, `status`, `diagnostics`). Nezapíná ani nerestartuje službu a nic nemění. Musí se spustit pod účtem, který má členství ve skupině `router-control-broker` a platné RBAC oprávnění.
 
+## Kontrola nftables před aplikací (0.4.9)
+
+Firewall menu nyní odděluje pouhou syntaktickou kontrolu od načtení pravidel.
+Volba **Pouze ověřit konfiguraci nftables** spouští:
+
+```bash
+python3 /opt/router-control/lib/firewall_preflight.py /etc/nftables.conf
+```
+
+Nástroj používá pouze `nft -c -f`, odmítá chybějící, prázdný nebo symbolický
+konfigurační soubor a má časový limit. Pravidla nenačítá a aktivní firewall
+nemění. Samostatná volba pro načtení nejprve provede tuto kontrolu a následně
+vyžaduje potvrzení s upozorněním na možné přerušení vzdáleného spojení.
+
+**Důležité:** potvrzení ani syntaktická validace nejsou transakční rollback.
+Před načtením pravidel je stále nutný lokální nebo alternativní přístup
+k routeru. Automatická časově omezená obnova firewallu zatím implementována není.
+
 ## Požadavky
 
 Debian 12 nebo kompatibilní Linux, Bash 4+, whiptail, tar, gzip, sha256sum,
@@ -112,7 +130,7 @@ chmod +x build-release.sh
 ./build-release.sh
 ```
 
-Vznikne `dist/router-control-v0.4.8.tar.gz` a odpovídající SHA-256 soubor.
+Vznikne `dist/router-control-v0.4.9.tar.gz` a odpovídající SHA-256 soubor.
 Jiný výstupní adresář lze zadat jako první argument. Skript ověří Bash syntaxi,
 statické testy, Python unit testy IPv4/IPv6, obsah archivu a kontrolní součet.
 Výchozí `SOURCE_DATE_EPOCH=0` zajišťuje reprodukovatelné časové značky.
@@ -123,8 +141,8 @@ Kontrola archivu a rozbalení:
 
 ```bash
 cd dist
-sha256sum -c router-control-v0.4.8.tar.gz.sha256
-tar -xzf router-control-v0.4.8.tar.gz
+sha256sum -c router-control-v0.4.9.tar.gz.sha256
+tar -xzf router-control-v0.4.9.tar.gz
 ```
 
 Na cílovém routeru umístěte rozbalený adresář například do
