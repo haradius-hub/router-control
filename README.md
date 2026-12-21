@@ -1,4 +1,4 @@
-# router-control v0.4.2
+# router-control v0.4.3
 
 Textové administrační rozhraní pro Debian/Linux router.
 
@@ -12,20 +12,14 @@ Projekt odděluje dvě vrstvy modulů:
 Konfigurace `DISABLED_MODULES` v `config/router.conf` vypíná pouze doplňky.
 Základní moduly tímto seznamem vypnout nelze.
 
-## Řízení přístupu a broker (základ 0.4.2)
+## Řízení přístupu a broker (0.4.2–0.4.3)
 
 Role admin, operator a monitor jsou odvozovány z vyhrazených systémových skupin.
-Nový modul `lib/privileged_broker.py` obsahuje pouze autorizační politiku:
-mapuje pevně pojmenované akce na capabilities a rozhoduje podle UID a skupin
-účtu. Neznámé akce, nedostupná identita ani chybějící oprávnění jsou odmítnuty.
+Modul `lib/privileged_broker.py` obsahuje autorizační politiku podle UID a systémových skupin. Modul `lib/privileged_broker_server.py` přidává Unix-socket transport: UID klienta získává z kernelového `SO_PEERCRED`, nikoli z JSON požadavku.
 
-**Toto ještě není aktivní privilegovaný broker ani cesta pro neprivilegované
-spouštění příkazů.** Modul nic nespouští, neposlouchá na socketu a nemění systém.
-Budoucí broker musí získat UID volajícího důvěryhodným způsobem (například
-`SO_PEERCRED` na root-owned Unix socketu), nikoli z argumentu nebo klientem
-ovladatelné proměnné prostředí. Každá operace bude mít vlastní validaci vstupů,
-pevně danou implementaci a testy; žádný obecný shell ani libovolný příkaz nebude
-povolen. Sudo pravidla a napojení menu zatím nejsou instalována.
+První provozní fáze dovoluje pouze akci `metrics` (read-only Prometheus metriky). `status` a `diagnostics` zatím nejsou implementovány jako broker akce; zálohování, obnova, správa sítě, uživatelů, Dockeru, VPN a notifikací jsou výslovně odmítnuty. Požadavek je omezen na 4096 bajtů a musí obsahovat pouze klíč `action`. Neplatný JSON, neznámé akce a chybějící oprávnění končí odmítnutím.
+
+**Broker zatím není napojen do `router-menu` ani do systemd a není určen k instalaci na cílový router.** Spuštění modulu vyžaduje root. Socket má po vytvoření práva 0666, ale každá akce se nezávisle autorizuje podle kernelově ověřeného UID a systémových skupin. Není zde shell, obecný command dispatch ani sudo pravidlo.
 
 ## Požadavky
 
@@ -54,7 +48,7 @@ chmod +x build-release.sh
 ./build-release.sh
 ```
 
-Vznikne `dist/router-control-v0.4.2.tar.gz` a odpovídající SHA-256 soubor.
+Vznikne `dist/router-control-v0.4.3.tar.gz` a odpovídající SHA-256 soubor.
 Jiný výstupní adresář lze zadat jako první argument. Skript ověří Bash syntaxi,
 statické testy, Python unit testy IPv4/IPv6, obsah archivu a kontrolní součet.
 Výchozí `SOURCE_DATE_EPOCH=0` zajišťuje reprodukovatelné časové značky.
@@ -65,8 +59,8 @@ Kontrola archivu a rozbalení:
 
 ```bash
 cd dist
-sha256sum -c router-control-v0.4.2.tar.gz.sha256
-tar -xzf router-control-v0.4.1.tar.gz
+sha256sum -c router-control-v0.4.3.tar.gz.sha256
+tar -xzf router-control-v0.4.3.tar.gz
 ```
 
 Na cílovém routeru umístěte rozbalený adresář například do
