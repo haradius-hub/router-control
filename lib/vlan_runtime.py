@@ -133,8 +133,9 @@ def _validate_plan(plan_path: str | Path, sysfs_root: str | Path) -> tuple[str, 
 
 
 def inspect_vlan(
-    plan_path: str | Path, *, sysfs_root: str | Path = "/sys/class/net",
-    runner: Runner = subprocess.run,
+    plan_path: str | Path, *, state_path: str | Path = "/var/lib/router-control/managed-vlans.json",
+    sysfs_root: str | Path = "/sys/class/net", runner: Runner = subprocess.run,
+    require_root: bool = True,
 ) -> dict[str, Any]:
     iface, mac, vlan_id, name = _validate_plan(plan_path, sysfs_root)
     info = _link_info(name, runner=runner)
@@ -151,10 +152,11 @@ def inspect_vlan(
 def create_vlan(
     plan_path: str | Path, *, state_path: str | Path = "/var/lib/router-control/managed-vlans.json",
     sysfs_root: str | Path = "/sys/class/net", runner: Runner = subprocess.run,
+    require_root: bool = True,
 ) -> str:
     iface, mac, vlan_id, name = _validate_plan(plan_path, sysfs_root)
     state_file = Path(state_path)
-    state = _load_state(state_file)
+    state = _load_state(state_file, require_root=require_root)
     existing = _link_info(name, runner=runner)
     if existing is not None:
         parent, actual_id = _vlan_identity(existing)
@@ -197,7 +199,7 @@ def remove_vlan(
 ) -> str:
     iface, mac, vlan_id, name = _validate_plan(plan_path, sysfs_root)
     state_file = Path(state_path)
-    state = _load_state(state_file)
+    state = _load_state(state_file, require_root=require_root)
     if not state or state.get("interface") != name or state.get("parent") != iface \
             or state.get("parent_mac") != mac or state.get("vlan_id") != vlan_id:
         raise VLANError("VLAN není v evidenci router-control. Odstranění bylo odmítnuto.")
