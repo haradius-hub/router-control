@@ -196,6 +196,7 @@ def create_vlan(
 def remove_vlan(
     plan_path: str | Path, *, state_path: str | Path = "/var/lib/router-control/managed-vlans.json",
     sysfs_root: str | Path = "/sys/class/net", runner: Runner = subprocess.run,
+    require_root: bool = True,
 ) -> str:
     iface, mac, vlan_id, name = _validate_plan(plan_path, sysfs_root)
     state_file = Path(state_path)
