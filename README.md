@@ -50,8 +50,8 @@ Kontrola archivu a rozbalení:
 
 ```bash
 cd dist
-sha256sum -c router-control-v0.3.20.tar.gz.sha256
-tar -xzf router-control-v0.3.20.tar.gz
+sha256sum -c router-control-v0.4.0.tar.gz.sha256
+tar -xzf router-control-v0.4.0.tar.gz
 ```
 
 Na cílovém routeru umístěte rozbalený adresář například do
