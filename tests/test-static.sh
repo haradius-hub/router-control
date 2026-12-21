@@ -153,3 +153,9 @@ grep -q 'předletová kontrola' "$ROOT_DIR/lib/preflight.py"
 [[ -f "$ROOT_DIR/scripts/hardware-smoke-test.sh" ]]
 bash -n "$ROOT_DIR/scripts/hardware-smoke-test.sh"
 grep -q 'Kontrola nic neměnila' "$ROOT_DIR/scripts/hardware-smoke-test.sh"
+
+[[ -f "$ROOT_DIR/lib/firewall_preflight.py" ]]
+[[ -f "$ROOT_DIR/tests/test_firewall_preflight.py" ]]
+grep -q 'nft", "-c", "-f"' "$ROOT_DIR/lib/firewall_preflight.py"
+grep -q 'Pouze ověřit konfiguraci nftables' "$ROOT_DIR/modules/firewall.sh"
+grep -q 'Potvrzení změny firewallu' "$ROOT_DIR/modules/firewall.sh"
