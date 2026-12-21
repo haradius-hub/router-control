@@ -59,6 +59,42 @@ run_autoload_menu() {
 }
 
 
+extra_modules_menu() {
+    local file name status selected_output output enabled=()
+    local files=() checklist=()
+    [[ -d "$EXTRA_MODULES_DIR" ]] || {
+        whiptail --title "$TITLE - Volitelné moduly" --msgbox "Adresář modules/extra/ neexistuje." 8 64
+        return
+    }
+    mapfile -d '' -t files < <(find "$EXTRA_MODULES_DIR" -maxdepth 1 -type f -name '*.sh' ! -type l -print0 | sort -z)
+    if [[ ${#files[@]} -eq 0 ]]; then
+        whiptail --title "$TITLE - Volitelné moduly" --msgbox "Nebyly nalezeny žádné doplňky." 8 64
+        return
+    fi
+    for file in "${files[@]}"; do
+        name=$(basename "$file" .sh)
+        if is_module_disabled "$name"; then status="OFF"; else status="ON"; fi
+        checklist+=("$name" "Volitelný modul" "$status")
+    done
+    selected_output=$(whiptail --title "$TITLE - Volitelné moduly" --checklist \
+        "Vyberte moduly, které mají být aktivní. Změna se projeví po příštím spuštění router-menu." \
+        20 76 12 --separate-output "${checklist[@]}" 3>&1 1>&2 2>&3) || return
+    while IFS= read -r name; do
+        [[ -n "$name" ]] && enabled+=("$name")
+    done <<< "$selected_output"
+    if ! whiptail --title "$TITLE - Potvrzení" --defaultno --yesno \
+        "Uložit nové nastavení volitelných modulů?\n\nAktivních: ${#enabled[@]} z ${#files[@]}.\n\nZměna se projeví až po ukončení a novém spuštění router-menu." 12 72; then
+        return
+    fi
+    output=$(python3 "$SCRIPT_DIR/lib/extra_module_config.py" \
+        --config "$SCRIPT_DIR/config/router.conf" --extra-dir "$EXTRA_MODULES_DIR" \
+        --enabled "${enabled[@]}" 2>&1) || {
+        whiptail --title "$TITLE - Chyba" --scrolltext --msgbox "$output" 12 76
+        return
+    }
+    whiptail --title "$TITLE - Hotovo" --msgbox "$output" 10 72
+}
+
 user_management_menu() {
     local choice username role confirm_output
     while true; do
