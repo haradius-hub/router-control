@@ -1,5 +1,13 @@
 # Změny
 
+## 0.4.6 – 2026-12-21
+
+- Broker rozšířen o bezpečné read-only akce `status` a `diagnostics`.
+- Nové sběrače čtou pouze `/proc`, `/sys` a kapacitu filesystému; nespouštějí shell ani externí příkazy.
+- Klient povoluje pouze tři explicitní read-only akce.
+- Přidány izolované testy sběračů a broker dispatch.
+
+
 ## 0.4.5 – 2026-12-21
 
 - Přidán omezený Python klient brokeru s kontrolou vlastníka, skupiny, typu a práv socketu.
