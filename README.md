@@ -209,7 +209,7 @@ Odpojení nejprve ověří PID, čas startu, spustitelný soubor a argumenty pro
 Používá Linux `pidfd` a posílá pouze `SIGTERM` ověřené instanci. Pokud
 identita nesouhlasí, systém nepodporuje pidfd nebo proces nereaguje, odpojení
 se zablokuje; cizí procesy se nikdy neukončují a automatický `SIGKILL` se
-nepoužívá. Neověřitelný stav se automaticky nepřebírá ani nemaže.
+nepoužívá. Neověřitelný stav se automaticky nepřebírá ani nemaže. Pokud evidovaný PID již v `/proc` vůbec neexistuje, lze použít samostatnou volbu **Vyčistit starou evidenci PPPoE**. Vyžaduje výslovné potvrzení a odstraní pouze soubor evidence; žádný proces neukončuje. Pokud PID existuje, ale identita nesouhlasí nebo ji nelze ověřit, cleanup je odmítnut.
 
 **Důležité dopady na síť:** peer profil obsahuje `defaultroute` a
 `usepeerdns`. Připojení proto může změnit výchozí trasu a DNS. Odpojení
