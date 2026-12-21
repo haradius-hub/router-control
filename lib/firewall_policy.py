@@ -66,12 +66,9 @@ def render_nftables(policy: dict[str, Any]) -> str:
     lan6_value, options = policy["lan"].get("ipv6_prefix", ""), policy["policy"]
     lines = ["# router-control firewall draft",
       "# GENERATED FILE: NOT APPLIED. Review interfaces and policy before deployment.",
-      "# This fragment owns only router_control_filter and router_control_nat tables.",
+      "# This fragment owns only forwarding and IPv4 NAT in router_control_* tables.",
       "table inet router_control_filter {",
-      "    chain input {", "        type filter hook input priority filter; policy drop;",
-      '        iifname "lo" accept', "        ct state established,related accept",
-      "        ct state invalid drop", "        meta l4proto { icmp, ipv6-icmp } accept",
-      "    }", "    chain forward {", "        type filter hook forward priority filter; policy drop;",
+      "    chain forward {", "        type filter hook forward priority filter; policy drop;",
       "        ct state established,related accept", "        ct state invalid drop"]
     if options["allow_lan_to_wan"]:
         lines.append(f'        iifname "{lan}" oifname "{wan}" ip saddr {lan4} accept')
