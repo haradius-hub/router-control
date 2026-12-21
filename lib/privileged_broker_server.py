@@ -16,11 +16,12 @@ from pathlib import Path
 from typing import Callable
 
 from lib.monitoring_exporter import collect_metrics
+from lib.broker_readonly import collect_status, collect_diagnostics
 from lib.privileged_broker import authorize_action
 
 DEFAULT_SOCKET = "/run/router-control/broker.sock"
 MAX_REQUEST_BYTES = 4096
-READ_ONLY_ACTIONS = frozenset({"metrics"})
+READ_ONLY_ACTIONS = frozenset({"metrics", "status", "diagnostics"})
 TRANSPORT_GROUP = "router-control-broker"
 
 
@@ -42,6 +43,8 @@ def process_request(
     uid: int,
     *,
     metrics_provider: Callable[[], str] = collect_metrics,
+    status_provider: Callable[[], str] = collect_status,
+    diagnostics_provider: Callable[[], str] = collect_diagnostics,
 ) -> dict[str, object]:
     """Validate and process one bounded JSON request for a trusted peer UID."""
     if not isinstance(payload, bytes) or not payload or len(payload) > MAX_REQUEST_BYTES:
@@ -61,7 +64,8 @@ def process_request(
     if not decision.get("authorized"):
         return {"ok": False, "error": "permission_denied"}
     try:
-        result = metrics_provider()
+        providers = {"metrics": metrics_provider, "status": status_provider, "diagnostics": diagnostics_provider}
+        result = providers[action]()
     except Exception:
         return {"ok": False, "error": "operation_failed"}
     if not isinstance(result, str):
@@ -84,6 +88,8 @@ def handle_client(
     client: socket.socket,
     *,
     metrics_provider: Callable[[], str] = collect_metrics,
+    status_provider: Callable[[], str] = collect_status,
+    diagnostics_provider: Callable[[], str] = collect_diagnostics,
 ) -> None:
     """Handle one newline-delimited request on an already accepted socket."""
     try:
@@ -104,7 +110,8 @@ def handle_client(
             response = {"ok": False, "error": "invalid_request"}
         else:
             response = process_request(
-                bytes(chunks[:-1]), uid, metrics_provider=metrics_provider
+                bytes(chunks[:-1]), uid, metrics_provider=metrics_provider,
+                status_provider=status_provider, diagnostics_provider=diagnostics_provider,
             )
     except (OSError, ValueError):
         response = {"ok": False, "error": "peer_unavailable"}
