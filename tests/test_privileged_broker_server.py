@@ -1,6 +1,7 @@
 import json
+import struct
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from lib.privileged_broker_server import (
     MAX_REQUEST_BYTES, READ_ONLY_ACTIONS, peer_uid, process_request,
@@ -51,8 +52,8 @@ class BrokerTransportPolicyTests(unittest.TestCase):
         self.assertEqual(result, {"ok": False, "error": "operation_failed"})
 
     def test_peer_uid_comes_from_kernel_socket_option(self):
-        fake = unittest.mock.Mock()
-        fake.getsockopt.return_value = __import__("struct").pack("3i", 123, 1001, 100)
+        fake = Mock()
+        fake.getsockopt.return_value = struct.pack("3i", 123, 1001, 100)
         self.assertEqual(peer_uid(fake), 1001)
         fake.getsockopt.assert_called_once()
 
