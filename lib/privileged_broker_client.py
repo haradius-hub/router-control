@@ -10,7 +10,7 @@ from pathlib import Path
 
 DEFAULT_SOCKET = "/run/router-control/broker.sock"
 MAX_RESPONSE_BYTES = 65536
-ALLOWED_ACTIONS = frozenset({"metrics"})
+ALLOWED_ACTIONS = frozenset({"metrics", "status", "diagnostics"})
 
 
 class BrokerClientError(RuntimeError):
