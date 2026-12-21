@@ -39,6 +39,12 @@ def authorize_action(action: str, *, uid: int) -> dict[str, object]:
 
     try:
         account = pwd.getpwuid(uid)
+        if uid == 0:
+            return {
+                "authorized": True, "action": action,
+                "capability": capability, "username": account.pw_name,
+                "role": "admin", "reason": "allowed",
+            }
         gids = os.getgrouplist(account.pw_name, account.pw_gid)
         groups = {grp.getgrgid(gid).gr_name for gid in gids}
     except (KeyError, OSError):
