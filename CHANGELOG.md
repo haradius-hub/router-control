@@ -1,5 +1,13 @@
 # Změny
 
+## 0.3.20
+
+- Přidána pouze čtecí předběžná kontrola připravenosti budoucího LAN bridge.
+- Kontroluje fyzickou identitu vybraných LAN portů, MAC adresy, existující master vazby, typ rozhraní a rezervované jméno rc-lan0.
+- Existující IP adresy a aktivní porty jsou výslovně hlášeny jako varování; cizí bridge ani nadřazené vazby se nepřebírají.
+- Kontrola nevytváří bridge, nemění linky, adresy, routování ani služby; přidány testy a CI zahrnutí.
+
+
 ## 0.3.19
 
 - PPPoE stav kontroluje pouze záznamy vzniklé po spuštění spravovaného procesu, rozpozná jeho PPP rozhraní a ověří příznak UP v sysfs.
