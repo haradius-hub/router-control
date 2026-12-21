@@ -159,3 +159,12 @@ grep -q 'Kontrola nic neměnila' "$ROOT_DIR/scripts/hardware-smoke-test.sh"
 grep -q 'nft", "-c", "-f"' "$ROOT_DIR/lib/firewall_preflight.py"
 grep -q 'Pouze ověřit konfiguraci nftables' "$ROOT_DIR/modules/firewall.sh"
 grep -q 'Potvrzení změny firewallu' "$ROOT_DIR/modules/firewall.sh"
+
+[[ -f "$ROOT_DIR/lib/extra_module_config.py" ]]
+[[ -f "$ROOT_DIR/tests/test_extra_module_config.py" ]]
+[[ -f "$ROOT_DIR/docs/DEVELOPING_MODULES.md" ]]
+grep -q 'extra_modules_menu()' "$ROOT_DIR/router-menu"
+grep -q '17) extra_modules_menu ;;' "$ROOT_DIR/router-menu"
+grep -q 'extra_module_config.py' "$ROOT_DIR/router-menu"
+grep -q 'source' "$ROOT_DIR/docs/DEVELOPING_MODULES.md"
+grep -q 'same oprávnění' "$ROOT_DIR/docs/DEVELOPING_MODULES.md"
