@@ -138,11 +138,11 @@ while true; do
         "9" "Zálohovat konfigurace" "10" "Správa a obnova záloh" \
         "11" "Aktualizace Debianu" "12" "Restart / Vypnutí routeru" \
         "13" "Rozšířené moduly (modules/extra)" "14" "Ukončit" \\
-        "15" "Licence a autoři" "16" "Správa uživatelů a rolí" 3>&1 1>&2 2>&3) || exit 0
+        "15" "Licence a autoři" "16" "Správa uživatelů a rolí" "17" "Správa volitelných modulů" 3>&1 1>&2 2>&3) || exit 0
     case "$CHOICE" in
         1) show_status ;; 2) net_backend_menu ;; 3) show_vlans ;; 4) show_vpn ;;
         5) dhcp_menu ;; 6) firewall_menu ;; 7) diag_menu ;; 8) crowdsec_menu ;;
         9) backup_configs ;; 10) restore_backup ;; 11) update_packages ;;
-        12) power_menu ;; 13) run_autoload_menu ;; 14) exit 0 ;; 15) legal_info_menu ;; 16) user_management_menu ;;
+        12) power_menu ;; 13) run_autoload_menu ;; 14) exit 0 ;; 15) legal_info_menu ;; 16) user_management_menu ;; 17) extra_modules_menu ;;
     esac
 done
