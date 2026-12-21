@@ -139,3 +139,9 @@ grep -q "TRANSPORT_GROUP" "$ROOT_DIR/lib/privileged_broker_server.py"
 grep -q 'CapabilityBoundingSet=CAP_CHOWN' "$ROOT_DIR/systemd/router-control-broker.service"
 grep -q 'RestrictAddressFamilies=AF_UNIX' "$ROOT_DIR/systemd/router-control-broker.service"
 grep -q 'def request' "$ROOT_DIR/lib/privileged_broker_client.py"
+
+[[ -f "$ROOT_DIR/lib/broker_readonly.py" ]]
+[[ -f "$ROOT_DIR/tests/test_broker_readonly.py" ]]
+grep -q 'collect_status' "$ROOT_DIR/lib/privileged_broker_server.py"
+grep -q 'collect_diagnostics' "$ROOT_DIR/lib/privileged_broker_server.py"
+grep -q 'diagnostics' "$ROOT_DIR/lib/privileged_broker_client.py"
