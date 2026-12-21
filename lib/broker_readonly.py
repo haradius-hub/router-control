@@ -53,9 +53,9 @@ def collect_diagnostics(*, proc_root: str | Path = "/proc") -> str:
             continue
         iface, destination, gateway, flags, _, _, metric, mask = fields[:8]
         try:
-            dest = str(ipaddress.IPv4Address(int(destination, 16)))
-            gw = str(ipaddress.IPv4Address(int(gateway, 16)))
-            netmask = str(ipaddress.IPv4Address(int(mask, 16)))
+            dest = str(ipaddress.IPv4Address(int.from_bytes(bytes.fromhex(destination), "little")))
+            gw = str(ipaddress.IPv4Address(int.from_bytes(bytes.fromhex(gateway), "little")))
+            netmask = str(ipaddress.IPv4Address(int.from_bytes(bytes.fromhex(mask), "little")))
         except ipaddress.AddressValueError:
             continue
         lines.append(f"{iface}: cíl={dest}, brána={gw}, maska={netmask}, flags={flags}, metric={metric}")
