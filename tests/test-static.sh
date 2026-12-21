@@ -35,8 +35,13 @@ grep -q '10) pppoe_credentials_wizard ;;' "$ROOT_DIR/modules/network.sh"
 grep -q 'pppoe_profile_prepare()' "$ROOT_DIR/modules/network.sh"
 grep -q 'ppp_peer.py" prepare' "$ROOT_DIR/modules/network.sh"
 grep -q '11) pppoe_profile_prepare ;;' "$ROOT_DIR/modules/network.sh"
+grep -q 'pppoe_preflight_check()' "$ROOT_DIR/modules/network.sh"
+grep -q 'ppp_preflight.py' "$ROOT_DIR/modules/network.sh"
+grep -q '12) pppoe_preflight_check ;;' "$ROOT_DIR/modules/network.sh"
 [[ -f "$ROOT_DIR/lib/ppp_peer.py" ]]
+[[ -f "$ROOT_DIR/lib/ppp_preflight.py" ]]
 [[ -f "$ROOT_DIR/tests/test_ppp_peer.py" ]]
+[[ -f "$ROOT_DIR/tests/test_ppp_preflight.py" ]]
 [[ -f "$ROOT_DIR/lib/ppp_secrets.py" ]]
 [[ -f "$ROOT_DIR/tests/test_ppp_secrets.py" ]]
 grep -q 'without sourcing' "$ROOT_DIR/modules/network.sh"
