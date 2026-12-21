@@ -45,6 +45,9 @@ grep -q '13) vlan_runtime_menu ;;' "$ROOT_DIR/modules/network.sh"
 grep -q 'pppoe_runtime_menu()' "$ROOT_DIR/modules/network.sh"
 grep -q '14) pppoe_runtime_menu ;;' "$ROOT_DIR/modules/network.sh"
 grep -q 'ppp_runtime.py' "$ROOT_DIR/modules/network.sh"
+grep -q '_open_secure_log' "$ROOT_DIR/lib/ppp_runtime.py"
+grep -q 'test_connect_refuses_symlink_log' "$ROOT_DIR/tests/test_ppp_runtime.py"
+grep -q 'test_connect_refuses_non_regular_log' "$ROOT_DIR/tests/test_ppp_runtime.py"
 [[ -f "$ROOT_DIR/lib/ppp_runtime.py" ]]
 [[ -f "$ROOT_DIR/tests/test_ppp_runtime.py" ]]
 grep -q 'vlan_runtime.py' "$ROOT_DIR/modules/network.sh"
