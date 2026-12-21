@@ -66,9 +66,8 @@ def render_zones(data: dict[str, Any]) -> str:
     by_name={z["name"]:z for z in data["zones"]}
     lines=["# router-control multi-zone firewall draft",
       "# GENERATED FILE: NOT APPLIED. Default deny; review before deployment.",
-      "# Owns only this dedicated forward table; never flushes the global ruleset.",
-      "table inet router_control_zones {","    chain forward {",
-      "        type filter hook forward priority filter; policy drop;",
+      "# Inert regular chain: no hook until a separately reviewed dispatcher calls it.",
+      "table inet router_control_zones {","    chain zone_forward {",
       "        ct state established,related accept","        ct state invalid drop"]
     for r in data["rules"]:
         src,dst=by_name[r["from"]],by_name[r["to"]]
@@ -80,7 +79,7 @@ def render_zones(data: dict[str, Any]) -> str:
         elif proto=="icmp": base+=" meta l4proto icmp"
         elif proto=="icmpv6": base+=" meta l4proto ipv6-icmp"
         lines.append("        "+base+" accept"+(f' comment "{r["description"].replace(chr(34), "")}"' if r.get("description") else ""))
-    lines += ["    }","}"]
+    lines += ["        drop  # default deny when called by a managed dispatcher","    }","}"]
     return "\n".join(lines)+"\n"
 
 def main() -> int:
