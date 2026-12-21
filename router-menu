@@ -58,6 +58,53 @@ run_autoload_menu() {
     "$func"
 }
 
+
+user_management_menu() {
+    local choice username role confirm_output
+    while true; do
+        choice=$(whiptail --title "$TITLE - Uživatelé a role" --menu \
+            "Správa systémových účtů a jejich router-control rolí:" 16 76 5 \
+            "1" "Zobrazit uživatele a přiřazené role" \
+            "2" "Přiřadit nebo změnit roli uživatele" \
+            "3" "Odebrat roli uživateli" \
+            "4" "Zpět" 3>&1 1>&2 2>&3) || return
+        case "$choice" in
+            1)
+                confirm_output=$(python3 "$SCRIPT_DIR/lib/user_management.py" list 2>&1) || {
+                    whiptail --title "$TITLE - Chyba" --msgbox "$confirm_output" 10 76
+                    continue
+                }
+                whiptail --title "$TITLE - Uživatelé a role" --scrolltext --msgbox \
+                    "Výpis systémových účtů (UID >= 1000):\n\n$confirm_output\n\nZměna skupin se projeví po novém přihlášení uživatele." 20 78
+                ;;
+            2|3)
+                username=$(whiptail --title "$TITLE - Uživatel" --inputbox \
+                    "Zadejte existující systémové uživatelské jméno (ne root):" 10 72 3>&1 1>&2 2>&3) || continue
+                [[ -n "$username" ]] || continue
+                if [[ "$choice" == "2" ]]; then
+                    role=$(whiptail --title "$TITLE - Role" --menu "Vyberte roli:" 15 72 4 \
+                        "admin" "Správce router-control" \
+                        "operator" "Provozní obsluha" \
+                        "monitor" "Pouze čtení a monitoring" 3>&1 1>&2 2>&3) || continue
+                else
+                    role="none"
+                fi
+                if ! whiptail --title "$TITLE - Potvrzení" --defaultno --yesno \
+                    "Opravdu změnit roli účtu '$username' na '$role'?\n\nZmění se pouze spravované skupiny router-control. Ostatní skupiny účtu zůstanou zachovány. Změna se projeví po novém přihlášení." 13 76; then
+                    continue
+                fi
+                confirm_output=$(python3 "$SCRIPT_DIR/lib/user_management.py" assign "$username" "$role" --confirm 2>&1) || {
+                    whiptail --title "$TITLE - Chyba" --msgbox "$confirm_output" 12 76
+                    continue
+                }
+                whiptail --title "$TITLE - Hotovo" --msgbox \
+                    "Role byla změněna. Uživatel se musí znovu přihlásit, aby se změna skupin projevila.\n\n$confirm_output" 12 76
+                ;;
+            4) return ;;
+        esac
+    done
+}
+
 legal_info_menu() {
     local choice
     while true; do
@@ -91,11 +138,11 @@ while true; do
         "9" "Zálohovat konfigurace" "10" "Správa a obnova záloh" \
         "11" "Aktualizace Debianu" "12" "Restart / Vypnutí routeru" \
         "13" "Rozšířené moduly (modules/extra)" "14" "Ukončit" \\
-        "15" "Licence a autoři" 3>&1 1>&2 2>&3) || exit 0
+        "15" "Licence a autoři" "16" "Správa uživatelů a rolí" 3>&1 1>&2 2>&3) || exit 0
     case "$CHOICE" in
         1) show_status ;; 2) net_backend_menu ;; 3) show_vlans ;; 4) show_vpn ;;
         5) dhcp_menu ;; 6) firewall_menu ;; 7) diag_menu ;; 8) crowdsec_menu ;;
         9) backup_configs ;; 10) restore_backup ;; 11) update_packages ;;
-        12) power_menu ;; 13) run_autoload_menu ;; 14) exit 0 ;; 15) legal_info_menu ;;
+        12) power_menu ;; 13) run_autoload_menu ;; 14) exit 0 ;; 15) legal_info_menu ;; 16) user_management_menu ;;
     esac
 done
