@@ -60,16 +60,16 @@ class PPPPreflightTests(unittest.TestCase):
         self.temp.cleanup()
 
     def check(self, **kwargs):
-        return run_preflight(
-            self.plan_path,
-            ppp_dir=self.ppp_dir,
-            sysfs_root=self.sysfs,
-            proc_vlan_root=self.proc_vlan,
-            pppd_path=self.pppd,
-            plugin_paths=[self.plugin],
-            require_root=False,
-            **kwargs,
-        )
+        options = {
+            "ppp_dir": self.ppp_dir,
+            "sysfs_root": self.sysfs,
+            "proc_vlan_root": self.proc_vlan,
+            "pppd_path": self.pppd,
+            "plugin_paths": [self.plugin],
+            "require_root": False,
+        }
+        options.update(kwargs)
+        return run_preflight(self.plan_path, **options)
 
     def test_complete_non_vlan_setup_passes(self):
         checks = self.check()
