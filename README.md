@@ -1,4 +1,4 @@
-# router-control v0.3.11
+# router-control v0.3.12
 
 Textové administrační rozhraní pro Debian/Linux router.
 
@@ -39,7 +39,7 @@ chmod +x build-release.sh
 ./build-release.sh
 ```
 
-Vznikne `dist/router-control-v0.3.11.tar.gz` a odpovídající SHA-256 soubor.
+Vznikne `dist/router-control-v0.3.12.tar.gz` a odpovídající SHA-256 soubor.
 Jiný výstupní adresář lze zadat jako první argument. Skript ověří Bash syntaxi,
 statické testy, Python unit testy IPv4/IPv6, obsah archivu a kontrolní součet.
 Výchozí `SOURCE_DATE_EPOCH=0` zajišťuje reprodukovatelné časové značky.
@@ -50,8 +50,8 @@ Kontrola archivu a rozbalení:
 
 ```bash
 cd dist
-sha256sum -c router-control-v0.3.11.tar.gz.sha256
-tar -xzf router-control-v0.3.11.tar.gz
+sha256sum -c router-control-v0.3.12.tar.gz.sha256
+tar -xzf router-control-v0.3.12.tar.gz
 ```
 
 Na cílovém routeru umístěte rozbalený adresář například do
@@ -156,6 +156,22 @@ VLAN rozhraní zatím nevytváří. Soubor je root-only a nepřepisuje cizí pee
 Příprava profilu pouze vytvoří soubor. **Nespouští pppd ani pon**, nemění
 routování, DNS, síťové rozhraní nebo firewall. PPPoE připojení a VLAN
 konfigurace zůstávají samostatnou další etapou.
+
+### Kontrola připravenosti PPPoE
+
+Nová volba **Zkontrolovat připravenost PPPoE (pouze čtení)** provede před budoucím
+připojením kontrolu uloženého IP plánu, fyzického WAN portu a jeho MAC adresy,
+stavu kabelového linku, případného VLAN ID a rodičovského portu, programu
+`pppd`, pluginu `rp-pppoe.so`, PPPoE přihlašovacích údajů a peer profilu.
+Kontrola nevypisuje uživatelské jméno ani heslo.
+
+Výsledek rozlišuje úspěšné kontroly, upozornění a chyby. Nepřipojený kabel je
+upozornění, nikoli důvod k odmítnutí ostatních kontrol. Pokud je zadána VLAN,
+musí být již existující rozhraní `rc-wan-ID` ověřitelné proti očekávanému VLAN
+ID a fyzickému WAN portu.
+
+**Kontrola je pouze čtecí:** nespouští `pppd`, `pon`, `ip link`, nemění
+rozhraní, routování, DNS ani firewall. Neprovádí automatickou opravu.
 
 ## Aktivní firewall
 
