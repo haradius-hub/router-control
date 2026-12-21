@@ -168,3 +168,10 @@ grep -q '17) extra_modules_menu ;;' "$ROOT_DIR/router-menu"
 grep -q 'extra_module_config.py' "$ROOT_DIR/router-menu"
 grep -q 'source' "$ROOT_DIR/docs/DEVELOPING_MODULES.md"
 grep -q 'stejná oprávnění' "$ROOT_DIR/docs/DEVELOPING_MODULES.md"
+
+[[ -f "$ROOT_DIR/lib/firewall_policy.py" ]]
+[[ -f "$ROOT_DIR/tests/test_firewall_policy.py" ]]
+grep -q 'def validate_policy' "$ROOT_DIR/lib/firewall_policy.py"
+grep -q 'def render_nftables' "$ROOT_DIR/lib/firewall_policy.py"
+grep -q 'flush ruleset' "$ROOT_DIR/tests/test_firewall_policy.py" && exit 1 || true
+grep -q 'GENERATED FILE: NOT APPLIED' "$ROOT_DIR/lib/firewall_policy.py"
