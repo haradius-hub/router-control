@@ -1,4 +1,4 @@
-# router-control v0.4.6
+# router-control v0.4.7
 
 Textové administrační rozhraní pro Debian/Linux router.
 
@@ -67,6 +67,16 @@ Než se tato služba nasadí na router, je nutné ověřit její sandbox na konk
 verzi Debianu a chování při restartu. CI ověřuje syntaxi, testy a sestavení
 archivu, nikoli běh systemd na FUTRO.
 
+## Předletová kontrola hardwaru (0.4.7)
+
+Před instalací nebo testováním na FUTRO lze bez root oprávnění spustit:
+
+```bash
+python3 /opt/router-control/lib/preflight.py
+```
+
+Kontrola pouze čte informace o systému, `/proc`, `/sys`, systemd, skupině brokeru, socketu a dostupných příkazech. Nic neinstaluje, nemění konfiguraci, nespouští služby a neupravuje síť. Výstup rozlišuje blokující nálezy (`FAIL`), upozornění (`WARN`) a informativní stav (`INFO`). Je určena jako první rychlá kontrola kompatibility před delším testovacím postupem.
+
 ## Požadavky
 
 Debian 12 nebo kompatibilní Linux, Bash 4+, whiptail, tar, gzip, sha256sum,
@@ -94,7 +104,7 @@ chmod +x build-release.sh
 ./build-release.sh
 ```
 
-Vznikne `dist/router-control-v0.4.6.tar.gz` a odpovídající SHA-256 soubor.
+Vznikne `dist/router-control-v0.4.7.tar.gz` a odpovídající SHA-256 soubor.
 Jiný výstupní adresář lze zadat jako první argument. Skript ověří Bash syntaxi,
 statické testy, Python unit testy IPv4/IPv6, obsah archivu a kontrolní součet.
 Výchozí `SOURCE_DATE_EPOCH=0` zajišťuje reprodukovatelné časové značky.
@@ -105,8 +115,8 @@ Kontrola archivu a rozbalení:
 
 ```bash
 cd dist
-sha256sum -c router-control-v0.4.6.tar.gz.sha256
-tar -xzf router-control-v0.4.6.tar.gz
+sha256sum -c router-control-v0.4.7.tar.gz.sha256
+tar -xzf router-control-v0.4.7.tar.gz
 ```
 
 Na cílovém routeru umístěte rozbalený adresář například do
