@@ -1,4 +1,4 @@
-# router-control v0.3.13
+# router-control v0.3.14
 
 Textové administrační rozhraní pro Debian/Linux router.
 
@@ -39,7 +39,7 @@ chmod +x build-release.sh
 ./build-release.sh
 ```
 
-Vznikne `dist/router-control-v0.3.13.tar.gz` a odpovídající SHA-256 soubor.
+Vznikne `dist/router-control-v0.3.14.tar.gz` a odpovídající SHA-256 soubor.
 Jiný výstupní adresář lze zadat jako první argument. Skript ověří Bash syntaxi,
 statické testy, Python unit testy IPv4/IPv6, obsah archivu a kontrolní součet.
 Výchozí `SOURCE_DATE_EPOCH=0` zajišťuje reprodukovatelné časové značky.
@@ -50,8 +50,8 @@ Kontrola archivu a rozbalení:
 
 ```bash
 cd dist
-sha256sum -c router-control-v0.3.13.tar.gz.sha256
-tar -xzf router-control-v0.3.13.tar.gz
+sha256sum -c router-control-v0.3.14.tar.gz.sha256
+tar -xzf router-control-v0.3.14.tar.gz
 ```
 
 Na cílovém routeru umístěte rozbalený adresář například do
@@ -154,8 +154,8 @@ Při zadaném VLAN ID odkazuje na připravené jméno rozhraní rc-wan-ID; samot
 VLAN rozhraní zatím nevytváří. Soubor je root-only a nepřepisuje cizí peer profil.
 
 Příprava profilu pouze vytvoří soubor. **Nespouští pppd ani pon**, nemění
-routování, DNS, síťové rozhraní nebo firewall. PPPoE připojení a VLAN
-konfigurace zůstávají samostatnou další etapou.
+routování, DNS, síťové rozhraní nebo firewall. Samotné připojení je popsáno
+v následující části.
 
 ### Kontrola připravenosti PPPoE
 
@@ -191,6 +191,36 @@ router-control. Cizí, ručně vytvořená nebo pozměněná rozhraní se nemaž
 Vytvoření VLAN samo o sobě **nespouští PPPoE** a nevytváří trvalou konfiguraci
 pro další start systému. Jde o běžící kernelové rozhraní; po restartu může
 zaniknout. Před použitím na routeru je nutné ověřit správné VLAN ID u ISP.
+
+
+### Řízení PPPoE spojení
+
+Volba **Správa PPPoE spojení** poskytuje stav, připojení a odpojení PPPoE.
+Připojení před spuštěním znovu provede kompletní read-only preflight. Spuštění
+vyžaduje potvrzení v menu i přepínač `--confirm` při přímém volání CLI.
+
+Router-control spouští `pppd nodetach call router-control` jako samostatný
+proces. Jeho identitu eviduje v `/var/lib/router-control/pppoe/instance.json`
+(PID, čas startu procesu z `/proc`, cesta k binárce a název peer profilu).
+Adresář je root-only; stavový soubor má práva 600. Záznam neobsahuje PPPoE
+uživatelské jméno ani heslo. Výpis stavu je pouze čtecí a nevytváří soubory.
+
+Odpojení nejprve ověří PID, čas startu, spustitelný soubor a argumenty procesu.
+Používá Linux `pidfd` a posílá pouze `SIGTERM` ověřené instanci. Pokud
+identita nesouhlasí, systém nepodporuje pidfd nebo proces nereaguje, odpojení
+se zablokuje; cizí procesy se nikdy neukončují a automatický `SIGKILL` se
+nepoužívá. Neověřitelný stav se automaticky nepřebírá ani nemaže.
+
+**Důležité dopady na síť:** peer profil obsahuje `defaultroute` a
+`usepeerdns`. Připojení proto může změnit výchozí trasu a DNS. Odpojení
+nemusí obnovit předchozí trasu nebo DNS; automatický rollback těchto hodnot
+zatím není implementován. Pokud IP plán používá VLAN, musí být její rozhraní
+před připojením vytvořeno a ověřeno samostatnou správou WAN VLAN.
+
+Není implementován systemd autostart. Po restartu se PPPoE automaticky
+neobnoví. Provozní test připojení musí proběhnout na cílovém zařízení s lokálním
+přístupem; samotné CI testy neověřují kompatibilitu konkrétního modemu, ONT
+ani poskytovatele.
 
 ## Aktivní firewall
 
