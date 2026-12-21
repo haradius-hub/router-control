@@ -366,11 +366,11 @@ network_config_plan_wizard() {
     form_output=$(whiptail --title "$TITLE - IPv4 / IPv6 konfigurace" --form \
         "Vyplňte parametry návrhu. WAN IPv4: dhcp/static/pppoe/disabled; VLAN ID je volitelné (1-4094). WAN IPv6: auto/dhcpv6/static/disabled; LAN IPv6: slaac/dhcpv6/off. Nic se neaplikuje." \
         24 96 14 --output-separator "|" \
-        "WAN IPv4 (dhcp/static/pppoe/off)" 1 1 "dhcp" 1 39 18 0 \
+        "WAN IPv4 (dhcp/static/pppoe/disabled)" 1 1 "dhcp" 1 39 18 0 \
         "VLAN ID (1-4094, volitelné)" 2 1 "" 2 39 12 0 \
         "WAN IPv4 adresa/prefix" 3 1 "" 3 39 32 0 \
         "WAN IPv4 brána" 4 1 "" 4 39 32 0 \
-        "WAN IPv6 (auto/dhcpv6/static/off)" 5 1 "auto" 5 39 18 0 \
+        "WAN IPv6 (auto/dhcpv6/static/disabled)" 5 1 "auto" 5 39 18 0 \
         "WAN IPv6 adresa/prefix" 6 1 "" 6 39 42 0 \
         "WAN IPv6 brána" 7 1 "" 7 39 42 0 \
         "LAN IPv4 routeru/prefix" 8 1 "" 8 39 32 0 \
