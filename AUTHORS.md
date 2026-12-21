@@ -1,7 +1,33 @@
-# Autoři a role projektu
+# Autoři a přispěvatelé
 
-- **Jan Hošek** — iniciátor projektu, zadavatel, autor koncepce a požadavků, produktové směřování a akceptační testování.
-- **Přispěvatelé implementace** — konkrétní změny kódu jsou dohledatelné v historii Git repozitáře a v autorství jednotlivých příspěvků.
-- **AI nástroje** — mohou být používány jako pomocné nástroje pro návrh, implementaci a revizi pod vedením zadavatele; nejsou zde uváděny jako právní nositelé autorských práv.
+Tento soubor rozlišuje projektové vedení, lidské přispěvatele a AI nástroje
+použité při vývoji. Uvedení AI nástroje popisuje jeho praktickou roli v procesu;
+nepřisuzuje mu právní osobnost ani automatické autorství ve smyslu autorského práva.
 
-Tento přehled popisuje role v projektu. Sám o sobě nepřevádí ani neurčuje vlastnictví autorských práv ke konkrétním příspěvkům. Autorská práva k příspěvkům náleží jejich příslušným nositelům podle okolností jejich vzniku a platného práva.
+## Projektové vedení a zadání
+
+- **Jan Hošek** — iniciátor projektu, zadavatel, autor koncepce a požadavků,
+  produktové směřování, rozhodování o rozsahu a akceptační testování.
+
+## AI nástroje zapojené do vývoje
+
+- **ChatGPT (OpenAI)** — technický návrh, implementace a úpravy zdrojového kódu,
+  refaktoring, návrhy bezpečnostních opatření, tvorba a revize testů a dokumentace.
+- **Gemini (Google)** — významný zdroj původní implementace označované jako
+  verze 3.0 a následná technická spolupráce, analýza a návrhy úprav.
+
+Konkrétní rozsah příspěvků se může mezi verzemi lišit. Historii změn a jejich
+schválení zachycuje Git historie repozitáře.
+
+## Další přispěvatelé
+
+Lidští přispěvatelé budou doplněni podle jejich konkrétních příspěvků a
+preferovaného způsobu uvedení.
+
+## Právní upozornění
+
+Tento přehled je informativní atribucí rolí v procesu vývoje. Sám o sobě
+neurčuje ani nepřevádí vlastnictví autorských práv ke konkrétním částem
+zdrojového kódu. Právní status výstupů vytvořených s pomocí AI a práva
+k jednotlivým příspěvkům se posuzují podle okolností jejich vzniku a
+příslušného platného práva.
