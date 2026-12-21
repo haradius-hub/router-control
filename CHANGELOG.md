@@ -1,5 +1,11 @@
 # Změny
 
+## 0.3.16
+
+- Zabezpečeno otevření PPPoE logu: odmítnutí symlinků a speciálních souborů, kontrola vlastníka root při produkčním běhu a vynucení práv 600.
+- Přidány testy existujícího příliš otevřeného logu, symlinku a FIFO; ověřují, že cíl symlinku není změněn a proces se při nebezpečném logu nespustí.
+
+
 ## 0.3.15
 
 - Projekt dostal licenci GNU GPL v3 nebo pozdější (`GPL-3.0-or-later`) v úplném znění.
