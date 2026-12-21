@@ -132,3 +132,10 @@ grep -q 'action_not_available' "$ROOT_DIR/tests/test_privileged_broker_server.py
 grep -q "router-control-broker" "$ROOT_DIR/lib/user_management.py"
 grep -q "os.chmod(path, 0o660)" "$ROOT_DIR/lib/privileged_broker_server.py"
 grep -q "TRANSPORT_GROUP" "$ROOT_DIR/lib/privileged_broker_server.py"
+
+[[ -f "$ROOT_DIR/lib/privileged_broker_client.py" ]]
+[[ -f "$ROOT_DIR/tests/test_privileged_broker_client.py" ]]
+[[ -f "$ROOT_DIR/systemd/router-control-broker.service" ]]
+grep -q 'CapabilityBoundingSet=CAP_CHOWN' "$ROOT_DIR/systemd/router-control-broker.service"
+grep -q 'RestrictAddressFamilies=AF_UNIX' "$ROOT_DIR/systemd/router-control-broker.service"
+grep -q 'def request' "$ROOT_DIR/lib/privileged_broker_client.py"
