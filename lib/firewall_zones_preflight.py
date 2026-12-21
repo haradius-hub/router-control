@@ -70,6 +70,9 @@ def inspect_zone_environment(
         if isinstance(item, dict) and isinstance(item.get("ifname"), str)
     }
     required = {zone["interface"] for zone in policy["zones"]}
+    management = policy.get("management_access")
+    if isinstance(management, dict) and isinstance(management.get("interface"), str):
+        required.add(management["interface"])
     missing = sorted(required - available)
 
     ruleset = _run_json(
