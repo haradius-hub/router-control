@@ -1,5 +1,13 @@
 # Změny
 
+## 0.4.9 – 2026-12-21
+
+- Přidán read-only nástroj pro syntaktickou kontrolu nftables pomocí `nft -c`; pravidla nenačítá.
+- Kontrola odmítá chybějící, prázdný a symbolický konfigurační soubor a má časový limit.
+- Firewall menu odděluje kontrolu od aplikace; načtení vyžaduje samostatné potvrzení a upozorňuje na riziko ztráty vzdáleného spojení.
+- Přidány unit testy a zahrnutí nástroje do release archivu.
+- Automatický rollback aktivního firewallu zatím není implementován.
+
 ## 0.4.8 – 2026-12-21
 
 - Přidán read-only hardware smoke test pro ověření systemd služby a tří broker akcí jedním příkazem.
