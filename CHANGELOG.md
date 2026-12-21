@@ -1,5 +1,12 @@
 # Změny
 
+## 0.4.8 – 2026-12-21
+
+- Přidán read-only hardware smoke test pro ověření systemd služby a tří broker akcí jedním příkazem.
+- Skript nic neinstaluje, nerestartuje služby ani nemění síťovou konfiguraci.
+- Smoke test je součástí release archivu a prochází kontrolou Bash syntaxe.
+
+
 ## 0.4.7 – 2026-12-21
 
 - Přidán read-only předletový test hardwaru a systému pro rychlou kontrolu před nasazením.
