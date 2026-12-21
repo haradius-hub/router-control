@@ -74,8 +74,7 @@ def render_nftables(policy: dict[str, Any]) -> str:
         lines.append(f'        iifname "{lan}" oifname "{wan}" ip saddr {lan4} accept')
         if lan6_value:
             lines.append(f'        iifname "{lan}" oifname "{wan}" ip6 saddr {ipaddress.IPv6Network(lan6_value, strict=True)} accept')
-    lines += ["    }", "    chain output {", "        type filter hook output priority filter; policy accept;",
-              "    }", "}"]
+    lines += ["    }", "}"]
     if options["masquerade_ipv4"]:
         lines += ["", "table ip router_control_nat {", "    chain postrouting {",
           "        type nat hook postrouting priority srcnat; policy accept;",
