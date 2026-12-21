@@ -1,5 +1,10 @@
 # Změny
 
+## 0.3.18
+
+- Stav PPPoE nyní výslovně rozlišuje běžící a ověřený proces `pppd` od skutečně navázané PPP linky; status již nevydává samotný běh procesu za potvrzení linky.
+
+
 ## 0.3.17
 
 - AUTHORS.md nyní výslovně popisuje role Jana Hoška, ChatGPT (OpenAI) a Gemini (Google), včetně rozlišení praktické AI asistence a právního autorství.
