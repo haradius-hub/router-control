@@ -13,7 +13,9 @@ class FirewallZonesTests(unittest.TestCase):
     def test_valid_policy(self): self.assertEqual(validate_zones(sample()),[])
     def test_default_deny_and_allow_rules(self):
         out=render_zones(sample())
-        self.assertIn("policy drop",out); self.assertIn('iifname "enp2s0" oifname "enp1s0" tcp dport { 80, 443 } accept',out)
+        self.assertIn("chain zone_forward",out); self.assertIn("        drop  # default deny",out)
+        self.assertNotIn("hook forward",out); self.assertNotIn("policy drop",out)
+        self.assertIn('iifname "enp2s0" oifname "enp1s0" tcp dport { 80, 443 } accept',out)
         self.assertIn('iifname "enp3s0" oifname "enp1s0" accept',out)
         self.assertNotIn("flush ruleset",out)
     def test_reject_duplicate_interface(self):
