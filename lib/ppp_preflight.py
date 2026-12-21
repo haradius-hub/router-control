@@ -175,7 +175,6 @@ def run_preflight(
         add("FAIL", "PPPoE přihlašovací údaje", str(exc))
 
     if username:
-        peer_path = Path(ppp_dir) / PEER_DIR_NAME / PEER_FILE_NAME
         try:
             peer_content = _read_peer_file(Path(ppp_dir), require_root=require_root)
             expected_peer = render_peer_config(plan, username)
