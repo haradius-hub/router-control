@@ -1,5 +1,13 @@
 # Změny
 
+## 0.4.10 – 2026-12-21
+
+- Přidána správa volitelných modulů přímo do hlavního terminálového menu.
+- Výběr aktivních doplňků bezpečně a atomicky aktualizuje pouze řádek DISABLED_MODULES; změna platí od dalšího spuštění menu.
+- Přidána validace názvů proti skutečným souborům v modules/extra a odmítnutí symlinků či nejednoznačné konfigurace.
+- Přidány unit testy správce konfigurace a dokumentace pro tvorbu vlastních modulů v docs/DEVELOPING_MODULES.md.
+- Základní moduly zůstávají povinné a nelze je vypnout.
+
 ## 0.4.9 – 2026-12-21
 
 - Přidán read-only nástroj pro syntaktickou kontrolu nftables pomocí `nft -c`; pravidla nenačítá.
