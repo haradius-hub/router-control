@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from lib.privileged_broker_client import (
-    BrokerClientError, MAX_RESPONSE_BYTES, request,
+    BrokerClientError, request,
 )
 
 
