@@ -177,7 +177,10 @@ def inspect_instance(
     if state is None:
         return "PPPoE není spuštěno prostřednictvím router-control."
     if _matches_managed_process(state["pid"], state, Path(proc_root)):
-        return f"PPPoE instance router-control běží (PID {state['pid']})."
+        return (
+            f"Proces pppd spravovaný router-control běží (PID {state['pid']}). "
+            "Skutečný stav navázané PPP linky zatím není tímto ověřen."
+        )
     return (
         "Evidence PPPoE instance existuje, ale proces již nelze ověřit. "
         "Z bezpečnostních důvodů nebude automaticky ukončen ani převzat. "
