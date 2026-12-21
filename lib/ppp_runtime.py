@@ -210,6 +210,44 @@ def _open_secure_log(path: Path, *, require_root: bool) -> int:
         raise
 
 
+def cleanup_stale_instance(
+    *,
+    state_dir: str | Path = DEFAULT_STATE_DIR,
+    proc_root: str | Path = "/proc",
+    require_root: bool = True,
+    confirm: bool = False,
+) -> str:
+    """Remove only stale evidence when its PID no longer exists."""
+    if not confirm:
+        raise RuntimeErrorSafe("Vyčištění staré evidence vyžaduje výslovné potvrzení.")
+    if require_root and os.geteuid() != 0:
+        raise RuntimeErrorSafe("Vyčištění evidence PPPoE vyžaduje oprávnění root.")
+    directory = Path(state_dir)
+    lock_fd = _locked(directory, require_root=require_root)
+    try:
+        state = _read_state(directory, require_root=require_root)
+        if state is None:
+            return "Evidence PPPoE instance neexistuje; není co čistit."
+        process_dir = Path(proc_root) / str(state["pid"])
+        # A present PID directory may represent the original process, PID reuse,
+        # or an unreadable process. Never infer staleness from identity mismatch.
+        if os.path.lexists(process_dir):
+            if _matches_managed_process(state["pid"], state, Path(proc_root)):
+                raise RuntimeErrorSafe("Evidovaný PPPoE proces stále běží; evidence nebyla odstraněna.")
+            raise RuntimeErrorSafe(
+                "PID je obsazen jiným nebo neověřitelným procesem. "
+                "Z bezpečnostních důvodů evidence nebyla odstraněna."
+            )
+        state_path = directory / STATE_NAME
+        try:
+            state_path.unlink()
+        except OSError as exc:
+            raise RuntimeErrorSafe("Starou evidenci PPPoE se nepodařilo bezpečně odstranit.") from exc
+        return f"Stará evidence PPPoE instance (PID {state['pid']}) byla odstraněna; žádný proces nebyl ukončen."
+    finally:
+        os.close(lock_fd)
+
+
 def connect(
     plan_path: str | Path,
     *,
@@ -347,13 +385,13 @@ def disconnect(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("status", "connect", "disconnect"))
+    parser.add_argument("command", choices=("status", "connect", "disconnect", "cleanup-stale"))
     parser.add_argument("plan", nargs="?", help="cesta k uloženému IP plánu (povinná pro connect)")
     parser.add_argument("--confirm", action="store_true", help="výslovné potvrzení změny běžící sítě")
     args = parser.parse_args()
     if args.command == "connect" and not args.plan:
         parser.error("connect vyžaduje cestu k IP plánu")
-    if args.command in {"connect", "disconnect"} and not args.confirm:
+    if args.command in {"connect", "disconnect", "cleanup-stale"} and not args.confirm:
         print("Změna běžící sítě vyžaduje výslovné potvrzení --confirm.", file=sys.stderr)
         return 2
     try:
@@ -362,9 +400,11 @@ def main() -> int:
         elif args.command == "connect":
             print(connect(args.plan))
             print("Pozor: PPPoE profil může změnit výchozí trasu a DNS (defaultroute/usepeerdns).")
-        else:
+        elif args.command == "disconnect":
             print(disconnect())
             print("Odpojení nemusí obnovit předchozí výchozí trasu ani DNS.")
+        else:
+            print(cleanup_stale_instance(confirm=args.confirm))
         return 0
     except (RuntimeErrorSafe, CredentialsError, OSError, ValueError) as exc:
         print(f"PPPoE runtime: {exc}", file=sys.stderr)
