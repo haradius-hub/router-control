@@ -1,4 +1,4 @@
-# router-control v0.4.10
+# router-control v0.5.0
 
 Textové administrační rozhraní pro Debian/Linux router.
 
@@ -320,6 +320,29 @@ Není implementován systemd autostart. Po restartu se PPPoE automaticky
 neobnoví. Provozní test připojení musí proběhnout na cílovém zařízení s lokálním
 přístupem; samotné CI testy neověřují kompatibilitu konkrétního modemu, ONT
 ani poskytovatele.
+
+## Firewall zóny a směrování – základ 0.5.0
+
+Přidán datový model firewall politiky WAN/LAN a generátor nftables návrhu.
+Nástroj `lib/firewall_policy.py` ověřuje názvy rozhraní, LAN IPv4 síť,
+volitelný IPv6 prefix /64 a konzistenci povolení LAN → WAN a IPv4 masquerading.
+Politiku ukládá atomicky s právy 600.
+
+Příklad vytvoření návrhu:
+
+```bash
+python3 lib/firewall_policy.py create /var/lib/router-control/firewall-policy.json \
+  --wan-interface enp1s0 --lan-interface enp2s0 \
+  --lan-ipv4-network 192.168.50.0/24 \
+  --lan-ipv6-prefix fd42:1234:5678:50::/64
+python3 lib/firewall_policy.py render /var/lib/router-control/firewall-policy.json
+```
+
+Generátor vytváří pouze oddělené nftables tabulky pro forward a IPv4 NAT.
+Nesahá na INPUT/OUTPUT, neprovádí `flush ruleset`, nespouští `nft` a
+neaplikuje žádná pravidla. Výstup je návrh k revizi, nikoli konfigurace
+připravená k automatickému nasazení. Správa zón, pravidel mezi více LAN,
+IPv6 NAT, transakční aplikace a rollback zůstávají dalšími kroky.
 
 ## Aktivní firewall
 
