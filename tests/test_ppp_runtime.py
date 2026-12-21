@@ -8,6 +8,7 @@ from lib.ppp_runtime import (
     RuntimeErrorSafe,
     connect,
     disconnect,
+    cleanup_stale_instance,
     inspect_instance,
 )
 
@@ -220,6 +221,34 @@ class PPPRuntimeTests(unittest.TestCase):
         finally:
             os.close(reader_fd)
         self.assertFalse((self.state / "instance.json").exists())
+
+    def test_cleanup_stale_evidence_only_when_pid_is_absent(self):
+        self.test_connect_records_only_managed_process_identity()
+        import shutil
+        shutil.rmtree(self.proc / "4321")
+        message = cleanup_stale_instance(
+            state_dir=self.state, proc_root=self.proc,
+            require_root=False, confirm=True,
+        )
+        self.assertIn("byla odstraněna", message)
+        self.assertFalse((self.state / "instance.json").exists())
+
+    def test_cleanup_refuses_pid_reuse(self):
+        self.test_connect_records_only_managed_process_identity()
+        (self.proc / "4321" / "cmdline").write_bytes(b"/usr/sbin/other\\0")
+        with self.assertRaisesRegex(RuntimeErrorSafe, "PID je obsazen"):
+            cleanup_stale_instance(
+                state_dir=self.state, proc_root=self.proc,
+                require_root=False, confirm=True,
+            )
+        self.assertTrue((self.state / "instance.json").exists())
+
+    def test_cleanup_requires_confirmation(self):
+        with self.assertRaisesRegex(RuntimeErrorSafe, "potvrzení"):
+            cleanup_stale_instance(
+                state_dir=self.state, proc_root=self.proc,
+                require_root=False, confirm=False,
+            )
 
 
 if __name__ == "__main__":
