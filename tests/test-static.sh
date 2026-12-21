@@ -68,4 +68,11 @@ grep -q 'Pouze ověřit konfiguraci dnsmasq' "$ROOT_DIR/modules/dhcp.sh"
 [[ -f "$ROOT_DIR/lib/network_config.py" ]]
 [[ -f "$ROOT_DIR/tests/test_network_config.py" ]]
 [[ -f "$ROOT_DIR/tests/test_ip_validation.py" ]]
+[[ -s "$ROOT_DIR/LICENSE" ]]
+grep -q 'GNU GENERAL PUBLIC LICENSE' "$ROOT_DIR/LICENSE"
+grep -q 'GPL-3.0-or-later' "$ROOT_DIR/README.md"
+grep -q 'Jan Hošek' "$ROOT_DIR/AUTHORS.md"
+grep -q 'THIRD_PARTY_NOTICES.md' "$ROOT_DIR/README.md"
+grep -q 'legal_info_menu()' "$ROOT_DIR/router-menu"
+grep -q '15) legal_info_menu ;;' "$ROOT_DIR/router-menu"
 echo "Statické testy router-control: OK"
