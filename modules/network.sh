@@ -514,7 +514,7 @@ net_backend_menu() {
         "9" "Zkontrolovat uložený IPv4/IPv6 návrh" \
         "10" "Nastavit PPPoE přihlašovací údaje" \
         "11" "Připravit PPPoE profil (bez připojení)" \
-        "12" "Zkontrolovat připravenost PPPoE (pouze čtení)" \\
+        "12" "Zkontrolovat připravenost PPPoE (pouze čtení)" \
         "13" "Zpět" 3>&1 1>&2 2>&3) || return
 
     case "$CHOICE" in
@@ -599,6 +599,7 @@ net_backend_menu() {
         9) network_config_plan_check ;;
         10) pppoe_credentials_wizard ;;
         11) pppoe_profile_prepare ;;
-        12) pppoe_preflight_check ;;\n        13) return ;;
+        12) pppoe_preflight_check ;;
+        13) return ;;
     esac
 }
