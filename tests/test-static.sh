@@ -94,3 +94,14 @@ grep -q 'THIRD_PARTY_NOTICES.md' "$ROOT_DIR/README.md"
 grep -q 'legal_info_menu()' "$ROOT_DIR/router-menu"
 grep -q '15) legal_info_menu ;;' "$ROOT_DIR/router-menu"
 echo "Statické testy router-control: OK"
+
+[[ -f "$ROOT_DIR/lib/access_control.py" ]]
+[[ -f "$ROOT_DIR/lib/monitoring_exporter.py" ]]
+[[ -f "$ROOT_DIR/tests/test_access_control.py" ]]
+[[ -f "$ROOT_DIR/tests/test_monitoring_exporter.py" ]]
+grep -q 'router-control-admin' "$ROOT_DIR/lib/access_control.py"
+grep -q 'router-control-operator' "$ROOT_DIR/lib/access_control.py"
+grep -q 'router-control-monitor' "$ROOT_DIR/lib/access_control.py"
+grep -q 'read_metrics' "$ROOT_DIR/lib/access_control.py"
+grep -q 'router_control_network_receive_bytes_total' "$ROOT_DIR/lib/monitoring_exporter.py"
+grep -q 'router_control_filesystem_bytes' "$ROOT_DIR/lib/monitoring_exporter.py"
