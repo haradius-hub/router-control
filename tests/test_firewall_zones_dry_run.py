@@ -53,9 +53,11 @@ class FirewallZonesDryRunTests(unittest.TestCase):
         report = build_zone_dry_run(policy(), runner=self.runner)
         self.assertTrue(report["ready_for_manual_review"])
         self.assertIn("chain zone_forward", report["proposed_nftables"])
-        self.assertEqual(report["traffic_policy"][0]["decision"], "allow_by_explicit_rules")
-        self.assertEqual(report["traffic_policy"][1]["decision"], "default_deny")
-        self.assertEqual(report["traffic_policy"][0]["rules"][0]["ports"], [80, 443])
+        lan_to_wan = next(item for item in report["traffic_policy"] if item["from"] == "lan" and item["to"] == "wan")
+        lan_to_guest = next(item for item in report["traffic_policy"] if item["from"] == "lan" and item["to"] == "guest")
+        self.assertEqual(lan_to_wan["decision"], "allow_by_explicit_rules")
+        self.assertEqual(lan_to_guest["decision"], "default_deny")
+        self.assertEqual(lan_to_wan["rules"][0]["ports"], [80, 443])
 
     def test_existing_tables_and_hook_chains_are_reported(self):
         report = build_zone_dry_run(policy(), runner=self.runner)
