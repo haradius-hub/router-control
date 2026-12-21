@@ -149,3 +149,7 @@ grep -q 'diagnostics' "$ROOT_DIR/lib/privileged_broker_client.py"
 [[ -f "$ROOT_DIR/lib/preflight.py" ]]
 [[ -f "$ROOT_DIR/tests/test_preflight.py" ]]
 grep -q 'předletová kontrola' "$ROOT_DIR/lib/preflight.py"
+
+[[ -f "$ROOT_DIR/scripts/hardware-smoke-test.sh" ]]
+bash -n "$ROOT_DIR/scripts/hardware-smoke-test.sh"
+grep -q 'Kontrola nic neměnila' "$ROOT_DIR/scripts/hardware-smoke-test.sh"
