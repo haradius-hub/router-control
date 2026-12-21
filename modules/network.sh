@@ -493,6 +493,42 @@ vlan_runtime_menu() {
     esac
 }
 
+pppoe_runtime_menu() {
+    local plan_file="\${NETWORK_PLAN_DIR:-/var/lib/router-control}/ip-plan.json"
+    local action output
+    if [[ ! -f "$plan_file" || -L "$plan_file" ]]; then
+        whiptail --title "$TITLE - PPPoE spojení" --msgbox \
+            "Nejprve vytvořte bezpečný IP plán v režimu PPPoE.\nSoubor nebyl nalezen nebo není běžným souborem:\n$plan_file" 10 76
+        return
+    fi
+    action=$(whiptail --title "$TITLE - PPPoE spojení" --menu \
+        "Připojení může změnit výchozí trasu a DNS. Odpojení nemusí obnovit původní hodnoty." \
+        16 78 4 \
+        "1" "Zobrazit stav spravovaného PPPoE spojení" \
+        "2" "Připojit přes PPPoE" \
+        "3" "Odpojit spravované PPPoE spojení" \
+        "4" "Zpět" 3>&1 1>&2 2>&3) || return
+    case "$action" in
+        1)
+            output=$(python3 "$SCRIPT_DIR/lib/ppp_runtime.py" status 2>&1)
+            whiptail --title "$TITLE - Stav PPPoE" --scrolltext --msgbox "$output" 12 76
+            ;;
+        2)
+            whiptail --defaultno --yesno \
+                "Spustit PPPoE podle připraveného profilu?\n\nPřed spuštěním proběhne kontrola připravenosti. PPPoE může změnit výchozí trasu a DNS (defaultroute/usepeerdns). Pokud používáte VLAN, musí být již vytvořena a ověřena.\n\nPokračovat?" 16 76 || return
+            output=$(python3 "$SCRIPT_DIR/lib/ppp_runtime.py" connect "$plan_file" --confirm 2>&1)
+            whiptail --title "$TITLE - PPPoE připojení" --scrolltext --msgbox "$output" 16 78
+            ;;
+        3)
+            whiptail --defaultno --yesno \
+                "Odpojit pouze PPPoE proces evidovaný jako spuštěný router-control?\n\nCizí procesy pppd nebudou ukončeny. Odpojení nemusí obnovit předchozí výchozí trasu ani DNS." 13 76 || return
+            output=$(python3 "$SCRIPT_DIR/lib/ppp_runtime.py" disconnect --confirm 2>&1)
+            whiptail --title "$TITLE - PPPoE odpojení" --scrolltext --msgbox "$output" 14 78
+            ;;
+        4) return ;;
+    esac
+}
+
 pppoe_preflight_check() {
     local plan_file="${NETWORK_PLAN_DIR:-/var/lib/router-control}/ip-plan.json"
     local report_file="$TMP_DIR/pppoe-preflight.txt"
@@ -553,7 +589,8 @@ net_backend_menu() {
         "11" "Připravit PPPoE profil (bez připojení)" \
         "12" "Zkontrolovat připravenost PPPoE (pouze čtení)" \
         "13" "Správa WAN VLAN" \
-        "14" "Zpět" 3>&1 1>&2 2>&3) || return
+        "14" "Správa PPPoE spojení" \
+        "15" "Zpět" 3>&1 1>&2 2>&3) || return
 
     case "$CHOICE" in
         1)
@@ -639,6 +676,6 @@ net_backend_menu() {
         11) pppoe_profile_prepare ;;
         12) pppoe_preflight_check ;;
         13) vlan_runtime_menu ;;
-        14) return ;;
+        14) pppoe_runtime_menu ;;\n        15) return ;;
     esac
 }
