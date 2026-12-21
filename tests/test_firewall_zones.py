@@ -11,6 +11,12 @@ def sample():
 
 class FirewallZonesTests(unittest.TestCase):
     def test_valid_policy(self): self.assertEqual(validate_zones(sample()),[])
+    def test_valid_management_access(self):
+        p=sample(); p["management_access"]={"interface":"enp2s0","source_network":"192.168.50.10/32","protocol":"tcp","port":22}
+        self.assertEqual(validate_zones(p),[])
+    def test_reject_invalid_management_access(self):
+        p=sample(); p["management_access"]={"interface":"bad interface","source_network":"192.168.50.10/24","protocol":"icmp","port":70000}
+        self.assertTrue(validate_zones(p))
     def test_default_deny_and_allow_rules(self):
         out=render_zones(sample())
         self.assertIn("chain zone_forward",out); self.assertIn("        # default deny",out)
