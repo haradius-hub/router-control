@@ -88,16 +88,16 @@ def handle_client(
         uid = peer_uid(client)
         client.settimeout(2.0)
         chunks = bytearray()
-        while b"\\n" not in chunks and len(chunks) <= MAX_REQUEST_BYTES:
+        while b"\n" not in chunks and len(chunks) <= MAX_REQUEST_BYTES:
             chunk = client.recv(min(1024, MAX_REQUEST_BYTES + 1 - len(chunks)))
             if not chunk:
                 break
             chunks.extend(chunk)
         if (
             len(chunks) > MAX_REQUEST_BYTES
-            or b"\\n" not in chunks
-            or chunks.count(b"\\n") != 1
-            or not chunks.endswith(b"\\n")
+            or b"\n" not in chunks
+            or chunks.count(b"\n") != 1
+            or not chunks.endswith(b"\n")
         ):
             response = {"ok": False, "error": "invalid_request"}
         else:
@@ -107,7 +107,7 @@ def handle_client(
     except (OSError, ValueError):
         response = {"ok": False, "error": "peer_unavailable"}
     encoded = (
-        json.dumps(response, ensure_ascii=False, separators=(",", ":")) + "\\n"
+        json.dumps(response, ensure_ascii=False, separators=(",", ":")) + "\n"
     ).encode("utf-8")
     try:
         client.sendall(encoded)
