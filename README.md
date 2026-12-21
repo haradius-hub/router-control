@@ -1,4 +1,4 @@
-# router-control v0.3.14
+# router-control v0.3.15
 
 Textové administrační rozhraní pro Debian/Linux router.
 
@@ -39,7 +39,7 @@ chmod +x build-release.sh
 ./build-release.sh
 ```
 
-Vznikne `dist/router-control-v0.3.14.tar.gz` a odpovídající SHA-256 soubor.
+Vznikne `dist/router-control-v0.3.15.tar.gz` a odpovídající SHA-256 soubor.
 Jiný výstupní adresář lze zadat jako první argument. Skript ověří Bash syntaxi,
 statické testy, Python unit testy IPv4/IPv6, obsah archivu a kontrolní součet.
 Výchozí `SOURCE_DATE_EPOCH=0` zajišťuje reprodukovatelné časové značky.
@@ -50,8 +50,8 @@ Kontrola archivu a rozbalení:
 
 ```bash
 cd dist
-sha256sum -c router-control-v0.3.14.tar.gz.sha256
-tar -xzf router-control-v0.3.14.tar.gz
+sha256sum -c router-control-v0.3.15.tar.gz.sha256
+tar -xzf router-control-v0.3.15.tar.gz
 ```
 
 Na cílovém routeru umístěte rozbalený adresář například do
@@ -235,3 +235,14 @@ DISABLED_MODULES=("ssh" "sysctl")
 ```
 
 Názvy odpovídají souborům v `modules/extra/` bez přípony `.sh`.
+
+
+## Licence
+
+Zdrojový kód projektu router-control je poskytován pod licencí **GNU General Public License, verze 3 nebo (podle volby příjemce) jakákoli pozdější verze** — SPDX: `GPL-3.0-or-later`.
+
+Úplné znění licence je v souboru `LICENSE`. Přehled rolí autorů a přispěvatelů je v `AUTHORS.md`. Přehled externích systémových nástrojů a licenčního oddělení je v `THIRD_PARTY_NOTICES.md`.
+
+Projektové vedení, koncepce, požadavky a akceptační testování: **Jan Hošek**. Toto označení role není tvrzením, že zadavatel napsal každý řádek zdrojového kódu; konkrétní implementační příspěvky jsou dohledatelné v historii Git.
+
+Router-control volá externí systémové programy jako samostatné procesy. Nejsou součástí projektu ani jeho release archivu. Jejich vlastní licence zůstávají nedotčeny; podrobnosti viz `THIRD_PARTY_NOTICES.md`.
