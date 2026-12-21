@@ -16,9 +16,9 @@ class BrokerTransportPolicyTests(unittest.TestCase):
         with patch("lib.privileged_broker_server.authorize_action",
                    return_value={"authorized": True}):
             result = process_request(b'{"action":"metrics"}', 1001,
-                                     metrics_provider=lambda: "router_control_up 1\\n")
+                                     metrics_provider=lambda: "router_control_up 1\n")
         self.assertTrue(result["ok"])
-        self.assertEqual(result["result"], "router_control_up 1\\n")
+        self.assertEqual(result["result"], "router_control_up 1\n")
 
     def test_denied_peer_cannot_read_metrics(self):
         with patch("lib.privileged_broker_server.authorize_action",
