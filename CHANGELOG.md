@@ -1,5 +1,13 @@
 # Změny
 
+## 0.4.5 – 2026-12-21
+
+- Přidán omezený Python klient brokeru s kontrolou vlastníka, skupiny, typu a práv socketu.
+- Přidána systemd jednotka brokeru s omezením schopností a síťových rodin adres.
+- Přidány testy klientského protokolu a statické kontroly jednotky.
+- README a release archive manifest aktualizovány.
+
+
 ## 0.4.4 – 2026-12-21
 
 - Unix socket brokeru nyní používá vlastníka `root:router-control-broker` a režim `0660` místo `0666`.
