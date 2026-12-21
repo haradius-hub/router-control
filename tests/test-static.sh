@@ -145,3 +145,7 @@ grep -q 'def request' "$ROOT_DIR/lib/privileged_broker_client.py"
 grep -q 'collect_status' "$ROOT_DIR/lib/privileged_broker_server.py"
 grep -q 'collect_diagnostics' "$ROOT_DIR/lib/privileged_broker_server.py"
 grep -q 'diagnostics' "$ROOT_DIR/lib/privileged_broker_client.py"
+
+[[ -f "$ROOT_DIR/lib/preflight.py" ]]
+[[ -f "$ROOT_DIR/tests/test_preflight.py" ]]
+grep -q 'předletová kontrola' "$ROOT_DIR/lib/preflight.py"
