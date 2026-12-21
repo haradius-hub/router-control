@@ -1,5 +1,13 @@
 # Změny
 
+## 0.3.17
+
+- AUTHORS.md nyní výslovně popisuje role Jana Hoška, ChatGPT (OpenAI) a Gemini (Google), včetně rozlišení praktické AI asistence a právního autorství.
+- Přidána explicitní obnova zastaralé PPPoE evidence: cleanup je možný pouze pokud PID v procfs vůbec neexistuje.
+- PID reuse, cizí nebo neověřitelný proces cleanup blokuje; žádný proces se při cleanup neukončuje.
+- Cleanup vyžaduje výslovné potvrzení a má samostatné testy.
+
+
 ## 0.3.16
 
 - Zabezpečeno otevření PPPoE logu: odmítnutí symlinků a speciálních souborů, kontrola vlastníka root při produkčním běhu a vynucení práv 600.
