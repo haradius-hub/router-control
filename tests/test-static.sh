@@ -105,3 +105,12 @@ grep -q 'router-control-monitor' "$ROOT_DIR/lib/access_control.py"
 grep -q 'read_metrics' "$ROOT_DIR/lib/access_control.py"
 grep -q 'router_control_network_receive_bytes_total' "$ROOT_DIR/lib/monitoring_exporter.py"
 grep -q 'router_control_filesystem_bytes' "$ROOT_DIR/lib/monitoring_exporter.py"
+
+[[ -f "$ROOT_DIR/lib/user_management.py" ]]
+[[ -f "$ROOT_DIR/tests/test_user_management.py" ]]
+grep -q 'user_management_menu()' "$ROOT_DIR/router-menu"
+grep -q 'user_management.py" assign' "$ROOT_DIR/router-menu"
+grep -q '16) user_management_menu' "$ROOT_DIR/router-menu"
+grep -q 'gpasswd' "$ROOT_DIR/lib/user_management.py"
+grep -q 'usermod' "$ROOT_DIR/lib/user_management.py"
+grep -q 'Změní se pouze spravované skupiny' "$ROOT_DIR/router-menu"
