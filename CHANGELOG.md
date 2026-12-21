@@ -1,12 +1,11 @@
 # Změny
 
-## 0.4.2
+## 0.4.3
 
-- Přidán základ autorizační politiky budoucího privilegovaného brokeru: pevná mapa akcí na capabilities, kontrola role podle UID a systémových skupin a fail-closed odmítnutí neznámých akcí či nedostupné identity.
-- Přidány testy rolí monitor/operator/admin, odmítnutí neznámé akce a chybějící identity.
-- Modul zatím nic nespouští, neposlouchá na socketu a není napojen na sudo ani menu; důvěryhodné získání UID přes SO_PEERCRED a bezpečný dispatcher jsou další krok.
-- Rozšířeno release balení a statické kontroly.
-
+- Přidán první skutečný Unix-socket transport privilegovaného brokeru s identitou klienta ověřovanou přes kernelové SO_PEERCRED.
+- První provozní fáze zpřístupňuje pouze read-only metriky; mutační i zatím neimplementované akce jsou odmítnuty.
+- Přidána omezená JSON komunikace, kontrola velikosti a tvaru požadavku, fail-closed autorizace a bezpečné zacházení se socket cestou.
+- Broker zatím není napojen do router-menu ani systemd a není určen k instalaci na router; přidány transportní testy a CI kontrola.
 
 ## 0.4.1
 
