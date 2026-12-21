@@ -64,13 +64,13 @@ def _vlan_identity(info: dict[str, Any] | None) -> tuple[str | None, int | None]
             vlan_id if isinstance(vlan_id, int) and not isinstance(vlan_id, bool) else None)
 
 
-def _load_state(path: Path) -> dict[str, Any] | None:
+def _load_state(path: Path, *, require_root: bool = True) -> dict[str, Any] | None:
     if not path.exists() and not path.is_symlink():
         return None
     if path.is_symlink() or not path.is_file():
         raise VLANError("Evidence spravované VLAN není bezpečný běžný soubor.")
     info = path.stat()
-    if stat.S_IMODE(info.st_mode) != 0o600 or info.st_uid != 0:
+    if stat.S_IMODE(info.st_mode) != 0o600 or (require_root and info.st_uid != 0):
         raise VLANError("Evidence spravované VLAN musí vlastnit root a mít práva 600.")
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
@@ -141,7 +141,7 @@ def inspect_vlan(
     if info is None:
         return {"exists": False, "name": name, "parent": iface, "vlan_id": vlan_id, "managed": False}
     parent, actual_id = _vlan_identity(info)
-    state = _load_state(Path("/var/lib/router-control/managed-vlans.json"))
+    state = _load_state(Path(state_path), require_root=require_root)
     managed = bool(state and state.get("interface") == name and state.get("parent") == iface
                    and state.get("parent_mac") == mac and state.get("vlan_id") == vlan_id)
     return {"exists": True, "name": name, "parent": parent, "vlan_id": actual_id,
