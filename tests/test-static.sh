@@ -121,3 +121,10 @@ grep -q 'def authorize_action' "$ROOT_DIR/lib/privileged_broker.py"
 grep -q 'ACTION_CAPABILITIES' "$ROOT_DIR/lib/privileged_broker.py"
 grep -q 'unknown_action' "$ROOT_DIR/lib/privileged_broker.py"
 grep -q 'SO_PEERCRED' "$ROOT_DIR/lib/privileged_broker.py"
+
+[[ -f "$ROOT_DIR/lib/privileged_broker_server.py" ]]
+[[ -f "$ROOT_DIR/tests/test_privileged_broker_server.py" ]]
+grep -q 'SO_PEERCRED' "$ROOT_DIR/lib/privileged_broker_server.py"
+grep -q 'READ_ONLY_ACTIONS' "$ROOT_DIR/lib/privileged_broker_server.py"
+grep -q 'MAX_REQUEST_BYTES' "$ROOT_DIR/lib/privileged_broker_server.py"
+grep -q 'action_not_available' "$ROOT_DIR/tests/test_privileged_broker_server.py"
