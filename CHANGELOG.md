@@ -1,5 +1,12 @@
 # Změny
 
+## 0.3.19
+
+- PPPoE stav kontroluje pouze záznamy vzniklé po spuštění spravovaného procesu, rozpozná jeho PPP rozhraní a ověří příznak UP v sysfs.
+- Stav rozlišuje běžící proces, vytvořené rozhraní, rozhraní UP a dokončené vyjednání IP/IPv6 adresy; při nejednoznačném logu zůstává konzervativní.
+- Přidány testy aktivního, vypnutého a nejednoznačného PPP rozhraní.
+
+
 ## 0.3.18
 
 - Stav PPPoE nyní výslovně rozlišuje běžící a ověřený proces `pppd` od skutečně navázané PPP linky; status již nevydává samotný běh procesu za potvrzení linky.
