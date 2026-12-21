@@ -1,5 +1,14 @@
 # Změny
 
+## 0.3.15
+
+- Projekt dostal licenci GNU GPL v3 nebo pozdější (`GPL-3.0-or-later`) v úplném znění.
+- Přidán přehled projektových rolí a autorů; zadavatel je uveden jako iniciátor, autor koncepce a požadavků a akceptační tester.
+- Přidán přehled externích systémových nástrojů a vysvětlení licenčního oddělení samostatně volaných programů.
+- Licence a autoři jsou dostupní přímo z hlavního terminálového menu.
+- Release kontroluje přítomnost licenčních a autorizačních dokumentů.
+
+
 ## 0.3.11
 
 - Průvodce IP plánem před formulářem vysvětluje jednotlivá pole, očekávané hodnoty a příklady.
