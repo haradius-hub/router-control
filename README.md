@@ -1,4 +1,4 @@
-# router-control v0.3.10
+# router-control v0.3.11
 
 Textové administrační rozhraní pro Debian/Linux router.
 
@@ -39,7 +39,7 @@ chmod +x build-release.sh
 ./build-release.sh
 ```
 
-Vznikne `dist/router-control-v0.3.10.tar.gz` a odpovídající SHA-256 soubor.
+Vznikne `dist/router-control-v0.3.11.tar.gz` a odpovídající SHA-256 soubor.
 Jiný výstupní adresář lze zadat jako první argument. Skript ověří Bash syntaxi,
 statické testy, Python unit testy IPv4/IPv6, obsah archivu a kontrolní součet.
 Výchozí `SOURCE_DATE_EPOCH=0` zajišťuje reprodukovatelné časové značky.
@@ -50,8 +50,8 @@ Kontrola archivu a rozbalení:
 
 ```bash
 cd dist
-sha256sum -c router-control-v0.3.10.tar.gz.sha256
-tar -xzf router-control-v0.3.10.tar.gz
+sha256sum -c router-control-v0.3.11.tar.gz.sha256
+tar -xzf router-control-v0.3.11.tar.gz
 ```
 
 Na cílovém routeru umístěte rozbalený adresář například do
@@ -114,6 +114,18 @@ Stejnou kontrolu lze spustit příkazem:
 ```bash
 python3 lib/network_config.py validate /var/lib/router-control/ip-plan.json
 ```
+
+## Nápověda při zadávání
+
+Průvodce IP plánem před formulářem zobrazuje vysvětlení všech položek: WAN režim,
+volitelná VLAN, statické adresy a brány, DHCP rozsah i IPv6 prefix. Popisuje také
+rozdíl mezi fyzickým připojením (VDSL modem v bridge režimu nebo optický ONT
+předávající Ethernet) a protokolem WAN (DHCP, statická IP nebo PPPoE).
+Samotný formulář používá kratší popisky, aby se vešel na běžný terminál.
+
+Formulář PPPoE uvádí, že se zadávají přihlašovací údaje od poskytovatele.
+Heslo je standardně skryté; F2 jej dočasně zobrazí a dalším stiskem znovu skryje.
+Přístupová nápověda je zobrazena přímo v terminálu.
 
 ## WAN PPPoE a VLAN – datový návrh
 
