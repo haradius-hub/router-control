@@ -109,6 +109,19 @@ python3 lib/firewall_zones.py validate zones.json
 python3 lib/firewall_zones.py render zones.json
 ```
 
+Předběžnou kontrolu existujícího routeru lze spustit příkazem:
+
+```bash
+python3 lib/firewall_zones_preflight.py zones.json
+```
+
+Kontrola pouze čte seznam rozhraní přes `ip -j link show` a existující
+nftables ruleset přes `nft -j list ruleset`. Ověří, že všechna zónová
+rozhraní existují a že cílová tabulka již není obsazená. Vypíše také existující
+forward base chainy k ruční revizi; sama neurčuje, zda jsou jejich pravidla
+bezpečná nebo slučitelná. Při chybě příkazu či neplatném JSON skončí fail-closed.
+Nic nezapisuje, neaplikuje ani nerestartuje.
+
 **Tato etapa pouze validuje a vykresluje návrh.** Neinstaluje pravidla,
 nemění aktivní firewall a zatím není napojená do menu. Před nasazením bude
 nutné doplnit kontrolu kolizí s existujícím rulesetem, bezpečné napojení
