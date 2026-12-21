@@ -177,5 +177,45 @@ class PPPRuntimeTests(unittest.TestCase):
         self.assertEqual(exe, str(self.pppd.resolve()))
 
 
+    def test_connect_restricts_permissions_of_existing_regular_log(self):
+        self.state.mkdir(mode=0o700)
+        log_path = self.state / "pppd.log"
+        log_path.write_text("previous log\\n", encoding="ascii")
+        log_path.chmod(0o644)
+        with patch("lib.ppp_runtime.time.sleep", return_value=None):
+            connect(
+                self.plan, state_dir=self.state, proc_root=self.proc,
+                pppd_path=self.pppd, preflight=self.passing_preflight,
+                popen=self.fake_popen, require_root=False,
+            )
+        self.assertEqual(log_path.stat().st_mode & 0o777, 0o600)
+        self.assertTrue(log_path.read_text(encoding="ascii").startswith("previous log"))
+
+    def test_connect_refuses_symlink_log(self):
+        self.state.mkdir(mode=0o700)
+        target = self.root / "outside.log"
+        target.write_text("do not touch\\n", encoding="ascii")
+        (self.state / "pppd.log").symlink_to(target)
+        with self.assertRaisesRegex(RuntimeErrorSafe, "symlink"):
+            connect(
+                self.plan, state_dir=self.state, proc_root=self.proc,
+                pppd_path=self.pppd, preflight=self.passing_preflight,
+                popen=self.fake_popen, require_root=False,
+            )
+        self.assertEqual(target.read_text(encoding="ascii"), "do not touch\\n")
+        self.assertFalse((self.state / "instance.json").exists())
+
+    def test_connect_refuses_non_regular_log(self):
+        self.state.mkdir(mode=0o700)
+        os.mkfifo(self.state / "pppd.log")
+        with self.assertRaisesRegex(RuntimeErrorSafe, "běžný soubor"):
+            connect(
+                self.plan, state_dir=self.state, proc_root=self.proc,
+                pppd_path=self.pppd, preflight=self.passing_preflight,
+                popen=self.fake_popen, require_root=False,
+            )
+        self.assertFalse((self.state / "instance.json").exists())
+
+
 if __name__ == "__main__":
     unittest.main()
