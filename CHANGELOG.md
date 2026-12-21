@@ -1,3 +1,11 @@
+## 0.5.1
+
+- Přidán samostatný validační model firewall zón (WAN/LAN/guest/VLAN) a pravidel mezi zónami.
+- Zóny mají unikátní názvy a rozhraní, IPv4 síť a volitelný IPv6 prefix /64.
+- Pravidla podporují explicitní povolení směru, protokol a volitelné TCP/UDP porty; výchozí politika je drop.
+- Generátor vytváří oddělenou nftables tabulku, nepoužívá `flush ruleset` a nic neaplikuje.
+- Přidány testy validace a vykreslování; automatické nasazení ani integrace do menu zatím nejsou součástí.
+
 # Změny
 
 ## 0.5.0 – 2026-12-21
