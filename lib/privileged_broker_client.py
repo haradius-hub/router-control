@@ -33,7 +33,7 @@ def _validate_socket(path: Path) -> None:
 
 def request(action: str, *, socket_path: str = DEFAULT_SOCKET) -> dict[str, object]:
     """Send one bounded request and validate the broker's complete response."""
-    if action not in ALLOWED_ACTIONS:
+    if not isinstance(action, str) or action not in ALLOWED_ACTIONS:
         raise BrokerClientError("Požadovaná akce není klientem podporována.")
     path = Path(socket_path)
     _validate_socket(path)
