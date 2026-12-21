@@ -59,9 +59,19 @@ def build_zone_dry_run(
 
     environment = inspect_zone_environment(policy, runner=runner, timeout=timeout)
     ready = bool(environment["ready"])
+    management = policy.get("management_access")
+    if management:
+        management_warning = (
+            "Management cesta je popsána v politice, ale její skutečná dosažitelnost "
+            "není ověřena; pravidlo pro INPUT ani ochranný dispatcher se negeneruje."
+        )
+    else:
+        management_warning = (
+            "Vzdálená administrační cesta není v politice definována; nelze ověřit, "
+            "zda budoucí změna neodřízne SSH nebo jiné administrační spojení."
+        )
     warnings = [
-        "Vzdálená administrační cesta není v politice definována; nelze ověřit, "
-        "zda budoucí změna neodřízne SSH nebo jiné administrační spojení.",
+        management_warning,
         "Existující forward/postrouting chainy mohou ovlivnit výsledné chování. "
         "Pouhý výpis rulesetu neumožňuje bezpečně vyhodnotit všechny kombinace pravidel.",
         "Zónový chain je nyní neaktivní. Tento plán nepřipojuje dispatcher a nemění "
@@ -93,8 +103,10 @@ def build_zone_dry_run(
             "objects_modified_by_this_dry_run": [],
         },
         "management_access": {
-            "configured": False,
+            "configured": bool(management),
             "verified": False,
+            "scope": "router_input_only_documentation",
+            "policy": dict(management) if management else None,
             "warning": warnings[0],
         },
         "rollback": {
