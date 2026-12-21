@@ -1,5 +1,13 @@
 # Změny
 
+## 0.4.7 – 2026-12-21
+
+- Přidán read-only předletový test hardwaru a systému pro rychlou kontrolu před nasazením.
+- Kontrola ověřuje systém, Python, systemd, `/proc`, `/sys`, síťová rozhraní, broker skupinu, socket a potřebné příkazy.
+- Výstup rozlišuje blokující chyby, upozornění a informativní nálezy; nic nemění.
+- Přidány testy a zahrnutí nástroje do release archivu.
+
+
 ## 0.4.6 – 2026-12-21
 
 - Broker rozšířen o bezpečné read-only akce `status` a `diagnostics`.
