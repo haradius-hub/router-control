@@ -21,6 +21,7 @@ class NetworkPreflightError(RuntimeError):
 
 Runner = Callable[..., subprocess.CompletedProcess[str]]
 BRIDGE_NAME = "rc-lan0"
+IFACE_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,15}$")
 
 
 def _json_command(command: list[str], runner: Runner) -> Any:
@@ -37,13 +38,29 @@ def _json_command(command: list[str], runner: Runner) -> Any:
         raise NetworkPreflightError("Příkaz ip vrátil neplatná JSON data.") from exc
 
 
+def _physical_mac(iface: str, root: Path) -> str | None:
+    physical = root / iface
+    if not physical.is_dir() or not (physical / "device").exists():
+        return None
+    try:
+        mac = (physical / "address").read_text(encoding="ascii").strip().lower()
+    except OSError:
+        return None
+    return mac if re.fullmatch(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}", mac) else None
+
+
 def inspect_lan_bridge_readiness(
     plan_path: str | Path,
     *,
     sysfs_root: str | Path = "/sys/class/net",
     runner: Runner = subprocess.run,
 ) -> dict[str, Any]:
-    """Inspect selected LAN ports and a reserved bridge name without mutation."""
+    """Inspect WAN/LAN identities, port state and routes without mutation.
+
+    A port with an address, administrative UP state, an existing master, or a
+    route is deliberately blocked. The next implementation stage must not
+    attempt to migrate live network state until a tested rollback guard exists.
+    """
     try:
         plan = load_plan(plan_path)
     except (OSError, ValueError, json.JSONDecodeError) as exc:
@@ -62,27 +79,32 @@ def inspect_lan_bridge_readiness(
         errors.append(f"Název budoucího bridge {BRIDGE_NAME} již používá existující rozhraní; router-control jej nepřevezme.")
 
     wan = plan["wan"]
+    wan_iface = wan["interface"]
+    wan_info = by_name.get(wan_iface)
+    wan_mac = _physical_mac(wan_iface, root)
+    if wan_info is None or wan_mac is None:
+        errors.append(f"WAN port {wan_iface} neexistuje nebo již není ověřitelnou fyzickou kartou.")
+    elif wan_mac != str(wan["mac"]).lower():
+        errors.append(f"MAC adresa WAN portu {wan_iface} neodpovídá uloženému IP plánu.")
+    else:
+        report.append(f"WAN {wan_iface} ({wan_mac}): identita fyzického portu OK.")
+
     ifaces = plan["lan"]["interfaces"]
     macs = plan["lan"]["macs"]
     if not isinstance(ifaces, list) or not isinstance(macs, list) or len(ifaces) != len(macs):
         raise NetworkPreflightError("Seznam LAN rozhraní a MAC adres v IP plánu není konzistentní.")
 
     for iface, expected_mac in zip(ifaces, macs):
-        if not isinstance(iface, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,15}", iface):
+        if not isinstance(iface, str) or not IFACE_RE.fullmatch(iface):
             errors.append("IP plán obsahuje neplatný název LAN rozhraní.")
             continue
-        if iface == wan["interface"]:
+        if iface == wan_iface:
             errors.append(f"Rozhraní {iface} je současně WAN a LAN.")
             continue
         info = by_name.get(iface)
-        physical = root / iface
-        if info is None or not physical.is_dir() or not (physical / "device").exists():
-            errors.append(f"LAN port {iface} neexistuje nebo již není fyzickou kartou.")
-            continue
-        try:
-            current_mac = (physical / "address").read_text(encoding="ascii").strip().lower()
-        except OSError:
-            errors.append(f"MAC adresu LAN portu {iface} nelze přečíst.")
+        current_mac = _physical_mac(iface, root)
+        if info is None or current_mac is None:
+            errors.append(f"LAN port {iface} neexistuje nebo již není ověřitelnou fyzickou kartou.")
             continue
         if current_mac != str(expected_mac).lower():
             errors.append(f"MAC adresa LAN portu {iface} neodpovídá uloženému IP plánu.")
@@ -106,11 +128,23 @@ def inspect_lan_bridge_readiness(
             for item in addr_info if isinstance(item, dict) and item.get("local")
         ]
         if assigned:
-            warnings.append(f"LAN port {iface} má nyní přiřazené adresy ({', '.join(assigned)}); před budoucím bridge bude nutné bezpečně vyřešit jejich přesun.")
+            errors.append(f"LAN port {iface} má přiřazené adresy ({', '.join(assigned)}); před bridge je nutný samostatný návrh jejich bezpečného přesunu.")
         flags = info.get("flags", [])
         if isinstance(flags, list) and "UP" in flags:
-            warnings.append(f"LAN port {iface} je již UP; před aplikací bude nutné ověřit, zda jej nepoužívá aktivní síť.")
+            errors.append(f"LAN port {iface} je administrativně UP; jeho převod je blokován, dokud nebude připraven časově omezený rollback.")
         report.append(f"LAN {iface} ({current_mac}): identita fyzického portu OK.")
+
+    routes = _json_command(["ip", "-j", "route", "show", "table", "all"], runner)
+    if not isinstance(routes, list) or any(not isinstance(item, dict) for item in routes):
+        raise NetworkPreflightError("Příkaz ip vrátil neočekávaný seznam rout.")
+    selected_lans = set(ifaces)
+    for route in routes:
+        dev = route.get("dev")
+        if dev in selected_lans:
+            destination = route.get("dst", "default")
+            errors.append(f"LAN port {dev} je použit v routě {destination}; převod do bridge je blokován.")
+    if not routes:
+        warnings.append("Systém nevrátil žádné routy; ověřte, že jde o očekávaný stav.")
 
     return {
         "ready": not errors,
@@ -139,7 +173,8 @@ def main() -> int:
     for line in result["errors"]:
         print(f"BLOKACE: {line}")
     if result["ready"]:
-        print("Předběžná kontrola LAN portů prošla. Bridge nebyl vytvořen a síť nebyla změněna.")
+        print("Předběžná kontrola prošla. Bridge nebyl vytvořen a síť nebyla změněna.")
+        print("Tento výsledek nepotvrzuje bezpečnost převodu aktivní sítě; aplikační transakce zatím není implementována.")
         return 0
     print("Předběžná kontrola neprošla. Bridge nebyl vytvořen a síť nebyla změněna.")
     return 2

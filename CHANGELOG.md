@@ -1,5 +1,14 @@
 # Změny
 
+## 0.3.21
+
+- Zpřísněna read-only kontrola připravenosti LAN bridge: ověřuje také fyzickou identitu WAN portu.
+- LAN port s přiřazenou IP adresou, administrativním stavem UP nebo aktivní routou je nyní blokující stav, nikoli pouze upozornění.
+- Kontrola odmítá porty, které jsou již součástí jiné master vazby, a zachovává fail-closed chování při chybějících či neplatných datech.
+- Přidány testy WAN/LAN MAC, adres, stavu UP, rout a absence síťových mutací.
+- Skutečné vytvoření bridge a přesun IP záměrně zůstávají vypnuté do dokončení transakční rollback pojistky.
+
+
 ## 0.3.20
 
 - Přidána pouze čtecí předběžná kontrola připravenosti budoucího LAN bridge.

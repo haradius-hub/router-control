@@ -1,4 +1,4 @@
-# router-control v0.3.20
+# router-control v0.3.21
 
 Textové administrační rozhraní pro Debian/Linux router.
 
@@ -39,7 +39,7 @@ chmod +x build-release.sh
 ./build-release.sh
 ```
 
-Vznikne `dist/router-control-v0.3.20.tar.gz` a odpovídající SHA-256 soubor.
+Vznikne `dist/router-control-v0.3.21.tar.gz` a odpovídající SHA-256 soubor.
 Jiný výstupní adresář lze zadat jako první argument. Skript ověří Bash syntaxi,
 statické testy, Python unit testy IPv4/IPv6, obsah archivu a kontrolní součet.
 Výchozí `SOURCE_DATE_EPOCH=0` zajišťuje reprodukovatelné časové značky.
@@ -254,3 +254,10 @@ Zdrojový kód projektu router-control je poskytován pod licencí **GNU General
 Projektové vedení, koncepce, požadavky a akceptační testování: **Jan Hošek**. Toto označení role není tvrzením, že zadavatel napsal každý řádek zdrojového kódu; konkrétní implementační příspěvky jsou dohledatelné v historii Git.
 
 Router-control volá externí systémové programy jako samostatné procesy. Nejsou součástí projektu ani jeho release archivu. Jejich vlastní licence zůstávají nedotčeny; podrobnosti viz `THIRD_PARTY_NOTICES.md`.
+
+
+### Zpřísněná kontrola připravenosti LAN bridge (0.3.21)
+
+Předběžná kontrola nyní ověřuje také fyzickou identitu WAN portu a jeho MAC adresu. U LAN portů blokuje převod, pokud mají přiřazenou IP adresu, jsou administrativně UP, patří do jiné master vazby nebo přes ně vede aktivní route. Kontrola čte stav přes `ip -j` a sysfs; síť nemění.
+
+Úspěšný výsledek znamená pouze to, že kontrolované porty jsou z pohledu této kontroly vhodnými kandidáty pro další přípravu. **Neznamená povolení k vytvoření bridge.** Aplikace bridge a přesun LAN IP zůstávají zablokované, dokud nebude hotová nezávislá časově omezená rollback pojistka a ověření, že se správce může k routeru vrátit. Vzdálená správa přes převáděný LAN port je zvlášť riziková.
