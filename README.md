@@ -561,3 +561,17 @@ zůstávají oddělené. Bez zadaného objektu zůstává administrační cesta
 neznámá. Ani vyplněný objekt není důkazem, že se správce skutečně připojí;
 před budoucí aplikací bude nutná samostatná ochrana a ověřovací mechanismus.
 Tato verze stále nic neaplikuje, nemění nftables a neprovádí rollback.
+
+
+## Bezpečnostní model transakční aplikace firewallu (specifikace 0.5.4)
+
+Před implementací skutečné aplikace a rollbacku je definován samostatný
+bezpečnostní kontrakt v [modelu transakce firewallu](docs/FIREWALL_TRANSACTION_MODEL.md).
+Popisuje přesné vlastnictví spravované tabulky, opakovaný preflight,
+root-only snapshot, nezávislý watchdog, potvrzení nové administrační relace,
+omezený rollback a povinné negativní testy.
+
+Jde zatím pouze o specifikaci. **Aplikace pravidel, watchdog ani rollback
+nejsou implementovány.** Zvlášť důležité je, že samotný název tabulky
+neprokazuje vlastnictví a že neznámé cizí forward chainy mají vést k odmítnutí
+změny, nikoli k automatickému slučování pravidel.
