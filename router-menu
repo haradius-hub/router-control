@@ -57,6 +57,30 @@ run_autoload_menu() {
     IFS='|' read -r _ _ func <<<"$entry"
     "$func"
 }
+
+legal_info_menu() {
+    local choice
+    while true; do
+        choice=$(whiptail --title "$TITLE - Licence a autoři" --menu \
+            "Právní informace projektu router-control:" 18 76 8 \
+            "1" "Autorské a licenční upozornění" \
+            "2" "Zobrazit úplné znění licence GPL" \
+            "3" "Autoři a projektové role" \
+            "4" "Externí nástroje a jejich licence" \
+            "5" "Zpět" 3>&1 1>&2 2>&3) || return
+        case "$choice" in
+            1)
+                whiptail --title "$TITLE - Právní upozornění" --msgbox \
+                    "router-control je svobodný software pod GNU GPL verze 3 nebo pozdější (GPL-3.0-or-later).\n\nProjektové vedení, koncepce a požadavky: Jan Hošek. Autorská práva ke konkrétním příspěvkům náleží jejich příslušným nositelům; přehled rolí je v AUTHORS.md.\n\nSoftware je poskytován BEZ ZÁRUKY v rozsahu povoleném právem. Úplné podmínky zobrazíte volbou Zobrazit úplné znění licence GPL." 17 76
+                ;;
+            2) whiptail --title "$TITLE - GNU GPL v3+" --textbox "$SCRIPT_DIR/LICENSE" 24 78 ;;
+            3) whiptail --title "$TITLE - Autoři" --textbox "$SCRIPT_DIR/AUTHORS.md" 20 78 ;;
+            4) whiptail --title "$TITLE - Externí nástroje" --textbox "$SCRIPT_DIR/THIRD_PARTY_NOTICES.md" 24 78 ;;
+            5) return ;;
+        esac
+    done
+}
+
 while true; do
     BACKEND=$(detect_net_backend 2>/dev/null || echo "neznámý")
     CHOICE=$(whiptail --title "$TITLE" --menu "Aktivní správce sítě: $BACKEND" 24 78 14 \
@@ -66,11 +90,12 @@ while true; do
         "7" "Diagnostika (routes, DNS, logy, SMART)" "8" "CrowdSec (blokované IP, alerty, bouncery)" \
         "9" "Zálohovat konfigurace" "10" "Správa a obnova záloh" \
         "11" "Aktualizace Debianu" "12" "Restart / Vypnutí routeru" \
-        "13" "Rozšířené moduly (modules/extra)" "14" "Ukončit" 3>&1 1>&2 2>&3) || exit 0
+        "13" "Rozšířené moduly (modules/extra)" "14" "Ukončit" \\
+        "15" "Licence a autoři" 3>&1 1>&2 2>&3) || exit 0
     case "$CHOICE" in
         1) show_status ;; 2) net_backend_menu ;; 3) show_vlans ;; 4) show_vpn ;;
         5) dhcp_menu ;; 6) firewall_menu ;; 7) diag_menu ;; 8) crowdsec_menu ;;
         9) backup_configs ;; 10) restore_backup ;; 11) update_packages ;;
-        12) power_menu ;; 13) run_autoload_menu ;; 14) exit 0 ;;
+        12) power_menu ;; 13) run_autoload_menu ;; 14) exit 0 ;; 15) legal_info_menu ;;
     esac
 done
