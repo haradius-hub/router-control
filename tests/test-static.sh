@@ -187,3 +187,11 @@ grep -q 'default deny' "$ROOT_DIR/lib/firewall_zones.py"
 grep -q 'def inspect_zone_environment' "$ROOT_DIR/lib/firewall_zones_preflight.py"
 grep -q 'nft", "-j", "list", "ruleset' "$ROOT_DIR/lib/firewall_zones_preflight.py"
 grep -q '"mutated": False' "$ROOT_DIR/lib/firewall_zones_preflight.py"
+
+
+[[ -f "$ROOT_DIR/lib/firewall_zones_dry_run.py" ]]
+[[ -f "$ROOT_DIR/tests/test_firewall_zones_dry_run.py" ]]
+grep -q 'def build_zone_dry_run' "$ROOT_DIR/lib/firewall_zones_dry_run.py"
+grep -q 'objects_modified_by_this_dry_run' "$ROOT_DIR/lib/firewall_zones_dry_run.py"
+grep -q 'nft", "-j", "list", "ruleset' "$ROOT_DIR/lib/firewall_zones_dry_run.py" || grep -q 'inspect_zone_environment' "$ROOT_DIR/lib/firewall_zones_dry_run.py"
+grep -q 'test_rollback_is_noop_because_dry_run_does_not_mutate' "$ROOT_DIR/tests/test_firewall_zones_dry_run.py"
