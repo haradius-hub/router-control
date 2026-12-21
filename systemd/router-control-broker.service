@@ -1,0 +1,36 @@
+[Unit]
+Description=router-control privileged broker (read-only metrics phase)
+Documentation=https://github.com/haradius-hub/router-control
+After=local-fs.target
+ConditionPathIsDirectory=/opt/router-control
+
+[Service]
+Type=simple
+User=root
+Group=root
+RuntimeDirectory=router-control
+RuntimeDirectoryMode=0755
+UMask=0027
+ExecStart=/usr/bin/python3 /opt/router-control/lib/privileged_broker_server.py
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=5s
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=CAP_CHOWN
+
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
