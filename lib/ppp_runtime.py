@@ -185,6 +185,31 @@ def inspect_instance(
     )
 
 
+
+def _open_secure_log(path: Path, *, require_root: bool) -> int:
+    """Open the PPP log without following links and enforce private ownership/mode."""
+    flags = (
+        os.O_WRONLY | os.O_APPEND | os.O_CREAT
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+    )
+    try:
+        fd = os.open(path, flags, 0o600)
+    except OSError as exc:
+        raise RuntimeErrorSafe("Log PPPoE nelze bezpečně otevřít; symlink nebo nepřístupný soubor je odmítnut.") from exc
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise RuntimeErrorSafe("Log PPPoE musí být běžný soubor; speciální soubor byl odmítnut.")
+        if require_root and info.st_uid != 0:
+            raise RuntimeErrorSafe("Existující log PPPoE musí vlastnit root; vlastník nebyl automaticky změněn.")
+        os.fchmod(fd, 0o600)
+        return fd
+    except Exception:
+        os.close(fd)
+        raise
+
+
 def connect(
     plan_path: str | Path,
     *,
@@ -225,8 +250,7 @@ def connect(
             raise RuntimeErrorSafe("Spustitelný program pppd nebyl nalezen.")
         executable = str(Path(executable).resolve())
         log_path = directory / "pppd.log"
-        log_fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0), 0o600)
-        os.fchmod(log_fd, 0o600)
+        log_fd = _open_secure_log(log_path, require_root=require_root)
         process = popen(
             [executable, "nodetach", "call", PEER_NAME],
             stdin=subprocess.DEVNULL,
