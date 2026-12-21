@@ -49,8 +49,10 @@ class BrokerClientTests(unittest.TestCase):
             self.assertEqual(result, {"ok": False, "error": "permission_denied"})
 
     def test_rejects_unsupported_action_before_connecting(self):
-        with self.assertRaises(BrokerClientError):
-            request("manage_network", socket_path="/does/not/exist")
+        for action in ("manage_network", [], None):
+            with self.subTest(action=action):
+                with self.assertRaises(BrokerClientError):
+                    request(action, socket_path="/does/not/exist")
 
     def test_rejects_multiple_response_frames(self):
         with tempfile.TemporaryDirectory() as directory:
