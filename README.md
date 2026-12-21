@@ -536,3 +536,28 @@ před budoucí aplikací bude nutná explicitní ochrana management přístupu.
 Výpis existujících chainů sám o sobě nedokazuje, zda je výsledná kombinace
 pravidel bezpečná nebo zda zůstane router dostupný.
 
+
+
+### Výslovné popsání administrační cesty (0.5.3)
+
+Zónová politika může volitelně obsahovat objekt `management_access`:
+
+```json
+"management_access": {
+  "interface": "enp2s0",
+  "source_network": "192.168.50.10/32",
+  "protocol": "tcp",
+  "port": 22
+}
+```
+
+Jde o popis přístupu ke správě routeru, nikoli o povolení firewallu. Validace
+kontroluje rozhraní, zdrojovou IPv4/IPv6 síť, protokol a port. Read-only
+předletová kontrola ověřuje také existenci administračního rozhraní.
+
+Dry-run zobrazí zadané hodnoty, ale dosažitelnost spojení neoznačí jako
+ověřenou a negeneruje pravidla pro INPUT. Správa routeru a forward provoz
+zůstávají oddělené. Bez zadaného objektu zůstává administrační cesta
+neznámá. Ani vyplněný objekt není důkazem, že se správce skutečně připojí;
+před budoucí aplikací bude nutná samostatná ochrana a ověřovací mechanismus.
+Tato verze stále nic neaplikuje, nemění nftables a neprovádí rollback.
