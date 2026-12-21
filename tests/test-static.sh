@@ -181,3 +181,9 @@ grep -q 'def validate_zones' "$ROOT_DIR/lib/firewall_zones.py"
 grep -q 'def render_zones' "$ROOT_DIR/lib/firewall_zones.py"
 grep -q 'chain zone_forward' "$ROOT_DIR/lib/firewall_zones.py"
 grep -q 'default deny' "$ROOT_DIR/lib/firewall_zones.py"
+
+[[ -f "$ROOT_DIR/lib/firewall_zones_preflight.py" ]]
+[[ -f "$ROOT_DIR/tests/test_firewall_zones_preflight.py" ]]
+grep -q 'def inspect_zone_environment' "$ROOT_DIR/lib/firewall_zones_preflight.py"
+grep -q 'nft", "-j", "list", "ruleset' "$ROOT_DIR/lib/firewall_zones_preflight.py"
+grep -q '"mutated": False' "$ROOT_DIR/lib/firewall_zones_preflight.py"
