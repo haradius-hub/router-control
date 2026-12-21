@@ -92,11 +92,15 @@ Nový modul `lib/firewall_zones.py` připravuje nezávislý datový model zón
 rozhraní a IPv4 síť; volitelně také IPv6 prefix /64. Pravidlo určuje zdrojovou
 a cílovou zónu, protokol, volitelné TCP/UDP porty a popis.
 
-Politika používá výchozí zákaz (`policy drop`); povoluje pouze výslovně
-uvedené směry a služby. Nezadané směry zůstávají blokované. Validace odmítá
-duplicitní názvy/rozhraní, neplatné sítě, neznámé zóny, porty mimo rozsah
-a nepodporované akce. Generátor vytváří oddělenou tabulku
-`inet router_control_zones` a nikdy neprovádí `flush ruleset`.
+Generátor vytváří oddělenou tabulku `inet router_control_zones` s běžným
+řetězcem `zone_forward`, který nemá vlastní hook ani základní chain policy.
+Na konci řetězce je explicitní `drop`, takže při pozdějším bezpečném napojení
+přes spravovaný dispatcher bude výchozí zákaz platit pouze pro provoz, který
+do něj dispatcher skutečně předá. Samotná tabulka je nyní neaktivní a nemůže
+ovlivnit běžící firewall. Nikdy se neprovádí `flush ruleset`.
+
+Validace odmítá duplicitní názvy/rozhraní, překrývající se sítě, neplatné
+prefixy, neznámé zóny, neplatné porty a nebezpečné znaky v popisech pravidel.
 
 Příklad kontroly a zobrazení návrhu:
 
@@ -107,9 +111,10 @@ python3 lib/firewall_zones.py render zones.json
 
 **Tato etapa pouze validuje a vykresluje návrh.** Neinstaluje pravidla,
 nemění aktivní firewall a zatím není napojená do menu. Před nasazením bude
-nutné doplnit kontrolu kolizí s existujícím rulesetem, bezpečnou aplikaci,
-ověření dostupnosti správy routeru a automatický rollback. Samotné
-`nft -c` ověřuje syntaxi, nikoli bezpečnost ani dopad pravidel.
+nutné doplnit kontrolu kolizí s existujícím rulesetem, bezpečné napojení
+neaktivního řetězce do spravovaného forward dispatcheru, ověření dostupnosti
+správy routeru a automatický rollback. Samotné `nft -c` ověřuje syntaxi,
+nikoli bezpečnost ani dopad pravidel.
 
 ## Kontrola nftables před aplikací (0.4.9)
 
