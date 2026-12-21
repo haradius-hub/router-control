@@ -80,7 +80,7 @@ class NetworkPreflightTests(unittest.TestCase):
         (self.sysfs / "enp1s0" / "address").write_text("02:00:00:00:00:99", encoding="ascii")
         result = self.inspect()
         self.assertFalse(result["ready"])
-        self.assertTrue(any("WAN port enp1s0" in item for item in result["errors"]))
+        self.assertTrue(any("WAN" in item and "enp1s0" in item and "MAC" in item for item in result["errors"]))
 
     def test_lan_mac_mismatch_blocks_readiness(self):
         (self.sysfs / "enp2s0" / "address").write_text("02:00:00:00:00:99", encoding="ascii")
