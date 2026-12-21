@@ -478,6 +478,11 @@ vlan_runtime_menu() {
             whiptail --title "$TITLE - Stav WAN VLAN" --scrolltext --msgbox "$output" 14 76
             ;;
         2)
+            if [[ ! -f "$plan_file" || -L "$plan_file" ]]; then
+                whiptail --title "$TITLE - PPPoE spojení" --msgbox \
+                    "Nejprve vytvořte bezpečný IP plán v režimu PPPoE.\\nSoubor nebyl nalezen nebo není běžným souborem:\\n$plan_file" 10 76
+                return
+            fi
             whiptail --defaultno --yesno \
                 "Opravdu vytvořit a zapnout WAN VLAN rozhraní podle uloženého IP plánu?\n\nTato akce mění běžící síť. Cizí existující rozhraní nebude převzato.\nPřed pokračováním ověřte fyzické WAN zapojení." 13 74 || return
             output=$(python3 "$SCRIPT_DIR/lib/vlan_runtime.py" create "$plan_file" --confirm 2>&1)
@@ -496,18 +501,14 @@ vlan_runtime_menu() {
 pppoe_runtime_menu() {
     local plan_file="${NETWORK_PLAN_DIR:-/var/lib/router-control}/ip-plan.json"
     local action output
-    if [[ ! -f "$plan_file" || -L "$plan_file" ]]; then
-        whiptail --title "$TITLE - PPPoE spojení" --msgbox \
-            "Nejprve vytvořte bezpečný IP plán v režimu PPPoE.\nSoubor nebyl nalezen nebo není běžným souborem:\n$plan_file" 10 76
-        return
-    fi
     action=$(whiptail --title "$TITLE - PPPoE spojení" --menu \
         "Připojení může změnit výchozí trasu a DNS. Odpojení nemusí obnovit původní hodnoty." \
-        16 78 4 \
+        18 80 5 \
         "1" "Zobrazit stav spravovaného PPPoE spojení" \
         "2" "Připojit přes PPPoE" \
         "3" "Odpojit spravované PPPoE spojení" \
-        "4" "Zpět" 3>&1 1>&2 2>&3) || return
+        "4" "Vyčistit starou evidenci PPPoE" \
+        "5" "Zpět" 3>&1 1>&2 2>&3) || return
     case "$action" in
         1)
             output=$(python3 "$SCRIPT_DIR/lib/ppp_runtime.py" status 2>&1)
@@ -525,7 +526,13 @@ pppoe_runtime_menu() {
             output=$(python3 "$SCRIPT_DIR/lib/ppp_runtime.py" disconnect --confirm 2>&1)
             whiptail --title "$TITLE - PPPoE odpojení" --scrolltext --msgbox "$output" 14 78
             ;;
-        4) return ;;
+        4)
+            whiptail --defaultno --yesno \
+                "Odstranit pouze zastaralý soubor evidence PPPoE, pokud evidovaný PID již v /proc vůbec neexistuje?\\n\\nPokud PID existuje, ale patří jinému procesu nebo jej nelze ověřit, cleanup se zablokuje. Žádný proces nebude ukončen.\\n\\nPokračovat?" 14 78 || return
+            output=$(python3 "$SCRIPT_DIR/lib/ppp_runtime.py" cleanup-stale --confirm 2>&1)
+            whiptail --title "$TITLE - Vyčištění evidence PPPoE" --scrolltext --msgbox "$output" 14 78
+            ;;
+        5) return ;;
     esac
 }
 
