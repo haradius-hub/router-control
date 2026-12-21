@@ -213,11 +213,11 @@ def connect(
             )
 
         checks = (preflight or run_preflight)(plan_path)
-        failures = [item for item in checks if item.status == "FAIL"]
-        if failures:
+        blockers = [item for item in checks if item.status != "PASS"]
+        if blockers:
             raise RuntimeErrorSafe(
-                "Kontrola PPPoE nebyla úspěšná: "
-                + "; ".join(f"{item.label}: {item.detail}" for item in failures)
+                "Kontrola PPPoE obsahuje chyby nebo upozornění; připojení je zablokováno: "
+                + "; ".join(f"{item.status} {item.label}: {item.detail}" for item in blockers)
             )
 
         executable = str(pppd_path) if pppd_path is not None else shutil.which("pppd")
