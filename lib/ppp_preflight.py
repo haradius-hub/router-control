@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import glob
 import os
+import re
 import shutil
 import stat
 import sys
@@ -37,38 +38,52 @@ def _plugin_candidates() -> list[Path]:
     return [Path(item) for pattern in patterns for item in glob.glob(pattern)]
 
 
-def _read_peer_file(path: Path, *, require_root: bool) -> str:
+def _read_peer_file(ppp_dir: Path, *, require_root: bool) -> str:
+    directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
     try:
-        info = path.lstat()
+        ppp_fd = os.open(ppp_dir, directory_flags)
     except OSError as exc:
-        raise CredentialsError("PPP peer profil nebyl nalezen.") from exc
-    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
-        raise CredentialsError("PPP peer profil není bezpečný běžný soubor.")
-    if stat.S_IMODE(info.st_mode) != 0o600:
-        raise CredentialsError("PPP peer profil nemá očekávaná práva 600.")
-    if require_root and info.st_uid != 0:
-        raise CredentialsError("PPP peer profil nevlastní root.")
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+        raise CredentialsError("Adresář PPP konfigurace nelze bezpečně otevřít.") from exc
+    peers_fd = -1
     try:
-        fd = os.open(path, flags)
-    except OSError as exc:
-        raise CredentialsError("PPP peer profil nelze bezpečně otevřít.") from exc
-    try:
-        opened = os.fstat(fd)
-        if not stat.S_ISREG(opened.st_mode):
-            raise CredentialsError("PPP peer profil není běžný soubor.")
-        chunks: list[bytes] = []
-        while True:
-            chunk = os.read(fd, 65536)
-            if not chunk:
-                break
-            chunks.append(chunk)
+        ppp_info = os.fstat(ppp_fd)
+        if not stat.S_ISDIR(ppp_info.st_mode) or (require_root and ppp_info.st_uid != 0):
+            raise CredentialsError("Adresář PPP konfigurace není bezpečný.")
         try:
-            return b"".join(chunks).decode("utf-8")
-        except UnicodeDecodeError as exc:
-            raise CredentialsError("PPP peer profil není platný UTF-8 text.") from exc
+            peers_fd = os.open(PEER_DIR_NAME, directory_flags, dir_fd=ppp_fd)
+        except OSError as exc:
+            raise CredentialsError("Adresář /etc/ppp/peers chybí nebo není bezpečný.") from exc
+        peers_info = os.fstat(peers_fd)
+        if not stat.S_ISDIR(peers_info.st_mode) or peers_info.st_mode & 0o022:
+            raise CredentialsError("Adresář PPP peer profilů má nebezpečná oprávnění.")
+        if require_root and peers_info.st_uid != 0:
+            raise CredentialsError("Adresář PPP peer profilů musí vlastnit root.")
+        try:
+            fd = os.open(PEER_FILE_NAME, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=peers_fd)
+        except OSError as exc:
+            raise CredentialsError("PPP peer profil chybí nebo jej nelze bezpečně otevřít.") from exc
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600:
+                raise CredentialsError("PPP peer profil musí být běžný soubor s právy 600.")
+            if require_root and info.st_uid != 0:
+                raise CredentialsError("PPP peer profil musí vlastnit root.")
+            chunks: list[bytes] = []
+            while True:
+                chunk = os.read(fd, 65536)
+                if not chunk:
+                    break
+                chunks.append(chunk)
+            try:
+                return b"".join(chunks).decode("utf-8")
+            except UnicodeDecodeError as exc:
+                raise CredentialsError("PPP peer profil není platný UTF-8 text.") from exc
+        finally:
+            os.close(fd)
     finally:
-        os.close(fd)
+        if peers_fd >= 0:
+            os.close(peers_fd)
+        os.close(ppp_fd)
 
 
 def run_preflight(
@@ -130,10 +145,10 @@ def run_preflight(
         except OSError:
             add("FAIL", "WAN VLAN", f"Rozhraní {vlan_iface} není aktivní nebo jeho VLAN údaje nelze ověřit.")
         else:
-            vid_ok = any(line.strip().startswith("VID:") and line.split(":", 1)[1].strip() == str(vlan_id)
-                         for line in vlan_text.splitlines())
-            parent_ok = any(line.strip().startswith("Device:") and line.split(":", 1)[1].strip() == iface
-                            for line in vlan_text.splitlines())
+            vid_match = re.search(r"\bVID:\s*(\d+)", vlan_text)
+            parent_match = re.search(r"(?m)^\s*Device:\s*(\S+)", vlan_text)
+            vid_ok = bool(vid_match and vid_match.group(1) == str(vlan_id))
+            parent_ok = bool(parent_match and parent_match.group(1) == iface)
             if vid_ok and parent_ok:
                 add("PASS", "WAN VLAN", f"{vlan_iface} má VLAN ID {vlan_id} a rodičovský port {iface}.")
             else:
@@ -162,7 +177,7 @@ def run_preflight(
     if username:
         peer_path = Path(ppp_dir) / PEER_DIR_NAME / PEER_FILE_NAME
         try:
-            peer_content = _read_peer_file(peer_path, require_root=require_root)
+            peer_content = _read_peer_file(Path(ppp_dir), require_root=require_root)
             expected_peer = render_peer_config(plan, username)
             if peer_content != expected_peer:
                 add("FAIL", "PPP peer profil", "Profil chybí, neodpovídá uloženému IP plánu nebo byl ručně změněn. Připravte jej znovu.")
