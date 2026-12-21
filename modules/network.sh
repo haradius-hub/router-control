@@ -552,7 +552,7 @@ net_backend_menu() {
         "10" "Nastavit PPPoE přihlašovací údaje" \
         "11" "Připravit PPPoE profil (bez připojení)" \
         "12" "Zkontrolovat připravenost PPPoE (pouze čtení)" \
-        "13" "Správa WAN VLAN" \\
+        "13" "Správa WAN VLAN" \
         "14" "Zpět" 3>&1 1>&2 2>&3) || return
 
     case "$CHOICE" in
