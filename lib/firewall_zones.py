@@ -79,7 +79,7 @@ def render_zones(data: dict[str, Any]) -> str:
         elif proto=="icmp": base+=" meta l4proto icmp"
         elif proto=="icmpv6": base+=" meta l4proto ipv6-icmp"
         lines.append("        "+base+" accept"+(f' comment "{r["description"].replace(chr(34), "")}"' if r.get("description") else ""))
-    lines += ["        drop  # default deny when called by a managed dispatcher","    }","}"]
+    lines += ["        # default deny when called by a managed dispatcher","        drop","    }","}"]
     return "\n".join(lines)+"\n"
 
 def main() -> int:
