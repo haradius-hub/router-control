@@ -1,4 +1,4 @@
-# router-control v0.3.15
+# router-control v0.3.16
 
 Textové administrační rozhraní pro Debian/Linux router.
 
@@ -39,7 +39,7 @@ chmod +x build-release.sh
 ./build-release.sh
 ```
 
-Vznikne `dist/router-control-v0.3.15.tar.gz` a odpovídající SHA-256 soubor.
+Vznikne `dist/router-control-v0.3.16.tar.gz` a odpovídající SHA-256 soubor.
 Jiný výstupní adresář lze zadat jako první argument. Skript ověří Bash syntaxi,
 statické testy, Python unit testy IPv4/IPv6, obsah archivu a kontrolní součet.
 Výchozí `SOURCE_DATE_EPOCH=0` zajišťuje reprodukovatelné časové značky.
@@ -50,8 +50,8 @@ Kontrola archivu a rozbalení:
 
 ```bash
 cd dist
-sha256sum -c router-control-v0.3.15.tar.gz.sha256
-tar -xzf router-control-v0.3.15.tar.gz
+sha256sum -c router-control-v0.3.16.tar.gz.sha256
+tar -xzf router-control-v0.3.16.tar.gz
 ```
 
 Na cílovém routeru umístěte rozbalený adresář například do
