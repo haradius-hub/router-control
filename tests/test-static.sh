@@ -114,3 +114,10 @@ grep -q '16) user_management_menu' "$ROOT_DIR/router-menu"
 grep -q 'gpasswd' "$ROOT_DIR/lib/user_management.py"
 grep -q 'usermod' "$ROOT_DIR/lib/user_management.py"
 grep -q 'Změní se pouze spravované skupiny' "$ROOT_DIR/router-menu"
+
+[[ -f "$ROOT_DIR/lib/privileged_broker.py" ]]
+[[ -f "$ROOT_DIR/tests/test_privileged_broker.py" ]]
+grep -q 'def authorize_action' "$ROOT_DIR/lib/privileged_broker.py"
+grep -q 'ACTION_CAPABILITIES' "$ROOT_DIR/lib/privileged_broker.py"
+grep -q 'unknown_action' "$ROOT_DIR/lib/privileged_broker.py"
+grep -q 'SO_PEERCRED' "$ROOT_DIR/lib/privileged_broker.py"
