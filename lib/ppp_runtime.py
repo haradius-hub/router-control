@@ -6,6 +6,7 @@ import argparse
 import fcntl
 import json
 import os
+import re
 import shutil
 import signal
 import stat
@@ -166,9 +167,60 @@ def _locked(state_dir: Path, *, require_root: bool):
     return fd
 
 
+
+def _inspect_ppp_link(state_dir: Path, state: dict, *, sysfs_root: Path = Path("/sys")) -> str:
+    """Inspect only fresh pppd log output belonging to this managed process."""
+    offset = state.get("log_offset")
+    if type(offset) is not int or offset < 0:
+        return "Stav PPP linky nelze určit: evidence neobsahuje počáteční pozici logu."
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    try:
+        fd = os.open(state_dir / "pppd.log", flags)
+    except OSError:
+        return "Stav PPP linky nelze určit: aktuální log není bezpečně dostupný."
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600:
+            return "Stav PPP linky nelze určit: log nemá očekávaný bezpečný formát."
+        if info.st_size < offset or info.st_size - offset > 1024 * 1024:
+            return "Stav PPP linky nelze určit: log byl zkrácen nebo je neobvykle velký."
+        os.lseek(fd, offset, os.SEEK_SET)
+        data = bytearray()
+        while len(data) <= 1024 * 1024:
+            part = os.read(fd, min(65536, 1024 * 1024 + 1 - len(data)))
+            if not part:
+                break
+            data.extend(part)
+        fresh = data.decode("utf-8", "replace")
+    finally:
+        os.close(fd)
+    interfaces = set(re.findall(r"Using interface (ppp[0-9]+)", fresh))
+    interfaces.update(re.findall(r"Connect: (ppp[0-9]+) <--> ", fresh))
+    if len(interfaces) != 1:
+        if not interfaces:
+            return "pppd zatím v novém logu nepotvrdil vytvoření PPP rozhraní."
+        return "Stav PPP linky je nejednoznačný: log obsahuje více PPP rozhraní."
+    iface = next(iter(interfaces))
+    if re.search(r"(?:Connection terminated|Terminating on signal|Exit)", fresh):
+        return f"pppd zaznamenal ukončení PPP spojení; rozhraní {iface} se nepovažuje za aktivní."
+    iface_path = sysfs_root / "class" / "net" / iface
+    try:
+        if not iface_path.is_dir():
+            return f"pppd vytvořil rozhraní {iface}, ale rozhraní nyní v systému není."
+        flags_value = int((iface_path / "flags").read_text(encoding="ascii").strip(), 0)
+    except (OSError, ValueError):
+        return f"Rozhraní {iface} existuje, ale jeho stav nelze bezpečně ověřit."
+    if not flags_value & 0x1:
+        return f"PPP rozhraní {iface} existuje, ale není ve stavu UP."
+    negotiated = bool(re.search(r"local\s+(?:IP|LL) address\s+[^\s]+", fresh))
+    if negotiated:
+        return f"PPP rozhraní {iface} je UP a čerstvý log potvrzuje vyjednání IP/IPv6 adresy."
+    return f"PPP rozhraní {iface} je UP, ale čerstvý log zatím nepotvrzuje dokončené vyjednání IP/IPv6 adresy."
+
 def inspect_instance(
     *, state_dir: str | Path = DEFAULT_STATE_DIR,
     proc_root: str | Path = "/proc",
+    sysfs_root: str | Path = "/sys",
     require_root: bool = True,
 ) -> str:
     directory = Path(state_dir)
@@ -177,10 +229,8 @@ def inspect_instance(
     if state is None:
         return "PPPoE není spuštěno prostřednictvím router-control."
     if _matches_managed_process(state["pid"], state, Path(proc_root)):
-        return (
-            f"Proces pppd spravovaný router-control běží (PID {state['pid']}). "
-            "Skutečný stav navázané PPP linky zatím není tímto ověřen."
-        )
+        link_status = _inspect_ppp_link(directory, state, sysfs_root=Path(sysfs_root))
+        return f"Proces pppd spravovaný router-control běží (PID {state['pid']}). {link_status}"
     return (
         "Evidence PPPoE instance existuje, ale proces již nelze ověřit. "
         "Z bezpečnostních důvodů nebude automaticky ukončen ani převzat. "
@@ -292,6 +342,7 @@ def connect(
         executable = str(Path(executable).resolve())
         log_path = directory / "pppd.log"
         log_fd = _open_secure_log(log_path, require_root=require_root)
+        log_offset = os.fstat(log_fd).st_size
         process = popen(
             [executable, "nodetach", "call", PEER_NAME],
             stdin=subprocess.DEVNULL,
@@ -315,6 +366,7 @@ def connect(
             "start_ticks": ticks,
             "executable": actual_exe,
             "peer": PEER_NAME,
+            "log_offset": log_offset,
         }
         _write_state(directory, state, require_root=require_root)
         return f"Byla spuštěna PPPoE instance router-control (PID {process.pid})."
