@@ -15,7 +15,7 @@ def validate_zones(data: dict[str, Any]) -> list[str]:
         return ["Politika musí obsahovat 2 až 32 zón."]
     if not isinstance(rules,list) or len(rules)>256:
         return ["Pravidla musí být seznam nejvýše 256 položek."]
-    names=set(); interfaces=set()
+    names=set(); interfaces=set(); networks4=[]; networks6=[]
     for i,z in enumerate(zones):
         if not isinstance(z,dict): errors.append(f"Zóna {i}: neplatný objekt."); continue
         name,iface=z.get("name"),z.get("interface")
@@ -28,6 +28,8 @@ def validate_zones(data: dict[str, Any]) -> list[str]:
         try:
             net=ipaddress.ip_network(z.get("ipv4_network"),strict=True)
             if net.version != 4 or net.is_loopback or net.is_link_local or net.is_multicast or net.is_unspecified: raise ValueError()
+            if any(net.overlaps(existing) for existing in networks4): errors.append(f"Zóna {name if isinstance(name,str) else i}: IPv4 síť se překrývá s jinou zónou.")
+            networks4.append(net)
         except (ValueError,TypeError):
             errors.append(f"Zóna {name if isinstance(name,str) else i}: neplatná IPv4 síť.")
         p6=z.get("ipv6_prefix","")
@@ -35,6 +37,8 @@ def validate_zones(data: dict[str, Any]) -> list[str]:
             try:
                 net6=ipaddress.IPv6Network(p6,strict=True)
                 if net6.prefixlen != 64 or net6.is_multicast or net6.is_link_local or net6.is_unspecified or net6.is_loopback: raise ValueError()
+                if any(net6.overlaps(existing) for existing in networks6): errors.append(f"Zóna {name if isinstance(name,str) else i}: IPv6 prefix se překrývá s jinou zónou.")
+                networks6.append(net6)
             except (ValueError,TypeError): errors.append(f"Zóna {name if isinstance(name,str) else i}: IPv6 prefix musí být platná síť /64.")
     for i,r in enumerate(rules):
         if not isinstance(r,dict): errors.append(f"Pravidlo {i}: neplatný objekt."); continue
@@ -50,8 +54,10 @@ def validate_zones(data: dict[str, Any]) -> list[str]:
         elif any(type(p) is not int or not 1<=p<=65535 for p in ports) or (all(type(p) is int for p in ports) and len(set(ports))!=len(ports)):
             errors.append(f"Pravidlo {i}: porty musí být unikátní čísla 1–65535.")
         if r.get("action")!="allow": errors.append(f"Pravidlo {i}: podporována je pouze akce allow; ostatní provoz je implicitně blokován.")
-        if not isinstance(r.get("description",""),str) or len(r.get("description",""))>120:
-            errors.append(f"Pravidlo {i}: popis smí mít nejvýše 120 znaků.")
+        description=r.get("description","")
+        if (not isinstance(description,str) or len(description)>120
+                or any(ord(ch)<32 or ord(ch)==127 or ch in ('"', chr(92)) for ch in description)):
+            errors.append(f"Pravidlo {i}: popis smí mít nejvýše 120 znaků a nesmí obsahovat řídicí znaky, uvozovky ani zpětná lomítka.")
     return errors
 
 def render_zones(data: dict[str, Any]) -> str:
