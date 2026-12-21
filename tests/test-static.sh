@@ -128,3 +128,7 @@ grep -q 'SO_PEERCRED' "$ROOT_DIR/lib/privileged_broker_server.py"
 grep -q 'READ_ONLY_ACTIONS' "$ROOT_DIR/lib/privileged_broker_server.py"
 grep -q 'MAX_REQUEST_BYTES' "$ROOT_DIR/lib/privileged_broker_server.py"
 grep -q 'action_not_available' "$ROOT_DIR/tests/test_privileged_broker_server.py"
+
+grep -q "router-control-broker" "$ROOT_DIR/lib/user_management.py"
+grep -q "os.chmod(path, 0o660)" "$ROOT_DIR/lib/privileged_broker_server.py"
+grep -q "TRANSPORT_GROUP" "$ROOT_DIR/lib/privileged_broker_server.py"
