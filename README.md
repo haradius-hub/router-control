@@ -1,4 +1,4 @@
-# router-control v0.4.0
+# router-control v0.4.1
 
 Textové administrační rozhraní pro Debian/Linux router.
 
@@ -39,7 +39,7 @@ chmod +x build-release.sh
 ./build-release.sh
 ```
 
-Vznikne `dist/router-control-v0.4.0.tar.gz` a odpovídající SHA-256 soubor.
+Vznikne `dist/router-control-v0.4.1.tar.gz` a odpovídající SHA-256 soubor.
 Jiný výstupní adresář lze zadat jako první argument. Skript ověří Bash syntaxi,
 statické testy, Python unit testy IPv4/IPv6, obsah archivu a kontrolní součet.
 Výchozí `SOURCE_DATE_EPOCH=0` zajišťuje reprodukovatelné časové značky.
@@ -50,8 +50,8 @@ Kontrola archivu a rozbalení:
 
 ```bash
 cd dist
-sha256sum -c router-control-v0.4.0.tar.gz.sha256
-tar -xzf router-control-v0.4.0.tar.gz
+sha256sum -c router-control-v0.4.1.tar.gz.sha256
+tar -xzf router-control-v0.4.1.tar.gz
 ```
 
 Na cílovém routeru umístěte rozbalený adresář například do
@@ -319,3 +319,28 @@ Následující oblasti jsou stále ve vývoji a nejsou součástí 0.4.0:
 - plnohodnotná správa více uživatelů a rolí v UI.
 
 Žádná z těchto funkcí se nesmí stát podmínkou běžného směrování paketů.
+
+
+## Správa uživatelů a rolí – 0.4.1
+
+Hlavní menu obsahuje položku **Správa uživatelů a rolí**. Správce může
+vypsat běžné systémové účty a přiřadit jim jednu z rolí:
+
+- `admin` – správce router-control;
+- `operator` – provozní obsluha;
+- `monitor` – pouze čtení a monitoring;
+- odebrání role (`none)) – odstraní pouze členství ve spravovaných skupinách.
+
+Správa je root-only. Mění pouze skupiny `router-control-admin`,
+`router-control-operator` a `router-control-monitor`; ostatní členství
+uživatele zachovává. Skupiny se vytvoří až při prvním použití. Každá změna
+vyžaduje potvrzení a účet root nelze upravit. Při chybě se modul pokusí
+obnovit původní členství ve spravovaných skupinách. Uživatel se musí po změně
+znovu přihlásit.
+
+**Bezpečnostní omezení této etapy:** hlavní `router-menu` zůstává root-only.
+Přiřazení role samo o sobě uživateli nedává možnost spouštět privilegované
+operace ani přihlašovat se do menu. Před podporou neprivilegované administrace
+je nutné dokončit samostatný privilegovaný broker s úzkým seznamem povolených
+akcí a ověřením oprávnění na straně brokeru; nesmí se použít obecné sudo pro
+celý skript ani spouštění libovolného shell příkazu.
