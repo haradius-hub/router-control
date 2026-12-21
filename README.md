@@ -203,7 +203,7 @@ Router-control spouští `pppd nodetach call router-control` jako samostatný
 proces. Jeho identitu eviduje v `/var/lib/router-control/pppoe/instance.json`
 (PID, čas startu procesu z `/proc`, cesta k binárce a název peer profilu).
 Adresář je root-only; stavový soubor má práva 600. Záznam neobsahuje PPPoE
-uživatelské jméno ani heslo. Výpis stavu je pouze čtecí a nevytváří soubory.
+uživatelské jméno ani heslo. Výpis stavu je pouze čtecí a nevytváří soubory. Aktuální kontrola potvrzuje identitu a běh spravovaného procesu `pppd`; sama o sobě nepotvrzuje úspěšně navázanou PPP linku ani dostupnost internetu. Rozlišení skutečného stavu PPP rozhraní bude samostatná navazující etapa.
 
 Odpojení nejprve ověří PID, čas startu, spustitelný soubor a argumenty procesu.
 Používá Linux `pidfd` a posílá pouze `SIGTERM` ověřené instanci. Pokud
