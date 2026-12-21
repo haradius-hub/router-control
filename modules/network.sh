@@ -455,6 +455,24 @@ pppoe_profile_prepare() {
     fi
 }
 
+
+pppoe_preflight_check() {
+    local plan_file="${NETWORK_PLAN_DIR:-/var/lib/router-control}/ip-plan.json"
+    local report_file="$TMP_DIR/pppoe-preflight.txt"
+
+    if [[ ! -f "$plan_file" || -L "$plan_file" ]]; then
+        whiptail --title "$TITLE - PPPoE kontrola" --msgbox \
+            "Nejprve vytvořte bezpečný IPv4/IPv6 návrh v režimu PPPoE.\nSoubor nebyl nalezen nebo není běžným souborem:\n$plan_file" 11 76
+        return
+    fi
+
+    if python3 "$SCRIPT_DIR/lib/ppp_preflight.py" "$plan_file" >"$report_file" 2>&1; then
+        whiptail --title "$TITLE - PPPoE připravenost" --scrolltext --msgbox "$(cat "$report_file")" 22 78
+    else
+        whiptail --title "$TITLE - PPPoE kontrola vyžaduje pozornost" --scrolltext --msgbox "$(cat "$report_file")" 22 78
+    fi
+}
+
 network_config_plan_check() {
     local plan_file="${NETWORK_PLAN_DIR:-/var/lib/router-control}/ip-plan.json"
     local err_file="$TMP_DIR/ip-plan-check.err"
@@ -496,7 +514,8 @@ net_backend_menu() {
         "9" "Zkontrolovat uložený IPv4/IPv6 návrh" \
         "10" "Nastavit PPPoE přihlašovací údaje" \
         "11" "Připravit PPPoE profil (bez připojení)" \
-        "12" "Zpět" 3>&1 1>&2 2>&3) || return
+        "12" "Zkontrolovat připravenost PPPoE (pouze čtení)" \\
+        "13" "Zpět" 3>&1 1>&2 2>&3) || return
 
     case "$CHOICE" in
         1)
@@ -580,6 +599,6 @@ net_backend_menu() {
         9) network_config_plan_check ;;
         10) pppoe_credentials_wizard ;;
         11) pppoe_profile_prepare ;;
-        12) return ;;
+        12) pppoe_preflight_check ;;\n        13) return ;;
     esac
 }
