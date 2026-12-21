@@ -68,12 +68,12 @@ class BrokerTransportPolicyTests(unittest.TestCase):
                 worker = threading.Thread(
                     target=handle_client,
                     args=(server_side,),
-                    kwargs={"metrics_provider": lambda: "router_control_up 1\\n"},
+                    kwargs={"metrics_provider": lambda: "router_control_up 1\n"},
                 )
                 worker.start()
-                client_side.sendall(b'{"action":"metrics"}\\n')
+                client_side.sendall(b'{"action":"metrics"}\n')
                 response = bytearray()
-                while b"\\n" not in response:
+                while b"\n" not in response:
                     chunk = client_side.recv(4096)
                     if not chunk:
                         break
@@ -81,7 +81,7 @@ class BrokerTransportPolicyTests(unittest.TestCase):
                 worker.join(timeout=3)
                 self.assertFalse(worker.is_alive())
                 parsed = json.loads(response.decode("utf-8"))
-                self.assertEqual(parsed, {"ok": True, "result": "router_control_up 1\\n"})
+                self.assertEqual(parsed, {"ok": True, "result": "router_control_up 1\n"})
                 authorize.assert_called_once()
                 self.assertEqual(authorize.call_args.kwargs["uid"], __import__("os").getuid())
         finally:
@@ -93,9 +93,9 @@ class BrokerTransportPolicyTests(unittest.TestCase):
         try:
             worker = threading.Thread(target=handle_client, args=(server_side,))
             worker.start()
-            client_side.sendall(b'{"action":"metrics"}\\n{"action":"metrics"}\\n')
+            client_side.sendall(b'{"action":"metrics"}\n{"action":"metrics"}\n')
             response = bytearray()
-            while b"\\n" not in response:
+            while b"\n" not in response:
                 chunk = client_side.recv(4096)
                 if not chunk:
                     break
