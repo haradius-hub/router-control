@@ -207,13 +207,18 @@ class PPPRuntimeTests(unittest.TestCase):
 
     def test_connect_refuses_non_regular_log(self):
         self.state.mkdir(mode=0o700)
-        os.mkfifo(self.state / "pppd.log")
-        with self.assertRaisesRegex(RuntimeErrorSafe, "běžný soubor"):
-            connect(
-                self.plan, state_dir=self.state, proc_root=self.proc,
-                pppd_path=self.pppd, preflight=self.passing_preflight,
-                popen=self.fake_popen, require_root=False,
-            )
+        log_path = self.state / "pppd.log"
+        os.mkfifo(log_path)
+        reader_fd = os.open(log_path, os.O_RDONLY | os.O_NONBLOCK)
+        try:
+            with self.assertRaisesRegex(RuntimeErrorSafe, "běžný soubor"):
+                connect(
+                    self.plan, state_dir=self.state, proc_root=self.proc,
+                    pppd_path=self.pppd, preflight=self.passing_preflight,
+                    popen=self.fake_popen, require_root=False,
+                )
+        finally:
+            os.close(reader_fd)
         self.assertFalse((self.state / "instance.json").exists())
 
 
