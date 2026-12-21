@@ -1,4 +1,4 @@
-# router-control v0.5.0
+# router-control v0.5.1
 
 Textové administrační rozhraní pro Debian/Linux router.
 
@@ -84,6 +84,32 @@ bash /opt/router-control/scripts/hardware-smoke-test.sh
 ```
 
 Tento smoke test pouze kontroluje stav služby a volá tři read-only broker akce (`metrics`, `status`, `diagnostics`). Nezapíná ani nerestartuje službu a nic nemění. Musí se spustit pod účtem, který má členství ve skupině `router-control-broker` a platné RBAC oprávnění.
+
+## Zónový firewall – návrhový základ (0.5.1)
+
+Nový modul `lib/firewall_zones.py` připravuje nezávislý datový model zón
+(WAN, LAN, guest nebo další VLAN) a pravidel mezi nimi. Každá zóna má vlastní
+rozhraní a IPv4 síť; volitelně také IPv6 prefix /64. Pravidlo určuje zdrojovou
+a cílovou zónu, protokol, volitelné TCP/UDP porty a popis.
+
+Politika používá výchozí zákaz (`policy drop`); povoluje pouze výslovně
+uvedené směry a služby. Nezadané směry zůstávají blokované. Validace odmítá
+duplicitní názvy/rozhraní, neplatné sítě, neznámé zóny, porty mimo rozsah
+a nepodporované akce. Generátor vytváří oddělenou tabulku
+`inet router_control_zones` a nikdy neprovádí `flush ruleset`.
+
+Příklad kontroly a zobrazení návrhu:
+
+```bash
+python3 lib/firewall_zones.py validate zones.json
+python3 lib/firewall_zones.py render zones.json
+```
+
+**Tato etapa pouze validuje a vykresluje návrh.** Neinstaluje pravidla,
+nemění aktivní firewall a zatím není napojená do menu. Před nasazením bude
+nutné doplnit kontrolu kolizí s existujícím rulesetem, bezpečnou aplikaci,
+ověření dostupnosti správy routeru a automatický rollback. Samotné
+`nft -c` ověřuje syntaxi, nikoli bezpečnost ani dopad pravidel.
 
 ## Kontrola nftables před aplikací (0.4.9)
 
