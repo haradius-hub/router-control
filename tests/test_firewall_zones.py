@@ -32,6 +32,15 @@ class FirewallZonesTests(unittest.TestCase):
         p=sample(); p["zones"][0]["ipv4_network"]="192.168.50.1/24"; self.assertTrue(validate_zones(p))
     def test_reject_bad_ipv6_prefix(self):
         p=sample(); p["zones"][1]["ipv6_prefix"]="fd42::/48"; self.assertTrue(validate_zones(p))
+    def test_reject_overlapping_ipv4_zones(self):
+        p=sample(); p["zones"][1]["ipv4_network"]="192.168.50.128/25"
+        self.assertTrue(any("překrývá" in e for e in validate_zones(p)))
+    def test_reject_overlapping_ipv6_zones(self):
+        p=sample(); p["zones"][0]["ipv6_prefix"]="fd42:60::/64"
+        self.assertTrue(any("překrývá" in e for e in validate_zones(p)))
+    def test_reject_unsafe_rule_description(self):
+        p=sample(); p["rules"][0]["description"]='web"'+chr(10)+'accept'
+        self.assertTrue(validate_zones(p))
     def test_invalid_policy_not_rendered(self):
         p=sample(); p["rules"][0]["from"]="missing"
         with self.assertRaises(ValueError): render_zones(p)
