@@ -179,4 +179,5 @@ grep -q 'GENERATED FILE: NOT APPLIED' "$ROOT_DIR/lib/firewall_policy.py"
 [[ -f "$ROOT_DIR/tests/test_firewall_zones.py" ]]
 grep -q 'def validate_zones' "$ROOT_DIR/lib/firewall_zones.py"
 grep -q 'def render_zones' "$ROOT_DIR/lib/firewall_zones.py"
-grep -q 'policy drop' "$ROOT_DIR/lib/firewall_zones.py"
+grep -q 'chain zone_forward' "$ROOT_DIR/lib/firewall_zones.py"
+grep -q 'default deny' "$ROOT_DIR/lib/firewall_zones.py"
