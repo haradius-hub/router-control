@@ -1,10 +1,12 @@
 import json
+import socket
 import struct
+import threading
 import unittest
 from unittest.mock import Mock, patch
 
 from lib.privileged_broker_server import (
-    MAX_REQUEST_BYTES, READ_ONLY_ACTIONS, peer_uid, process_request,
+    MAX_REQUEST_BYTES, READ_ONLY_ACTIONS, handle_client, peer_uid, process_request,
 )
 
 
@@ -56,6 +58,54 @@ class BrokerTransportPolicyTests(unittest.TestCase):
         fake.getsockopt.return_value = struct.pack("3i", 123, 1001, 100)
         self.assertEqual(peer_uid(fake), 1001)
         fake.getsockopt.assert_called_once()
+
+
+    def test_real_socketpair_round_trip_uses_kernel_peer_credentials(self):
+        server_side, client_side = socket.socketpair()
+        try:
+            with patch("lib.privileged_broker_server.authorize_action",
+                       return_value={"authorized": True}) as authorize:
+                worker = threading.Thread(
+                    target=handle_client,
+                    args=(server_side,),
+                    kwargs={"metrics_provider": lambda: "router_control_up 1\\n"},
+                )
+                worker.start()
+                client_side.sendall(b'{"action":"metrics"}\\n')
+                response = bytearray()
+                while b"\\n" not in response:
+                    chunk = client_side.recv(4096)
+                    if not chunk:
+                        break
+                    response.extend(chunk)
+                worker.join(timeout=3)
+                self.assertFalse(worker.is_alive())
+                parsed = json.loads(response.decode("utf-8"))
+                self.assertEqual(parsed, {"ok": True, "result": "router_control_up 1\\n"})
+                authorize.assert_called_once()
+                self.assertEqual(authorize.call_args.kwargs["uid"], __import__("os").getuid())
+        finally:
+            server_side.close()
+            client_side.close()
+
+    def test_real_socket_rejects_bad_line_framing(self):
+        server_side, client_side = socket.socketpair()
+        try:
+            worker = threading.Thread(target=handle_client, args=(server_side,))
+            worker.start()
+            client_side.sendall(b'{"action":"metrics"}\\n{"action":"metrics"}\\n')
+            response = bytearray()
+            while b"\\n" not in response:
+                chunk = client_side.recv(4096)
+                if not chunk:
+                    break
+                response.extend(chunk)
+            worker.join(timeout=3)
+            self.assertEqual(json.loads(response.decode("utf-8")),
+                             {"ok": False, "error": "invalid_request"})
+        finally:
+            server_side.close()
+            client_side.close()
 
 
 if __name__ == "__main__":
