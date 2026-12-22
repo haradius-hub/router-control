@@ -1,0 +1,35 @@
+[Unit]
+Description=router-control read-only firewall watchdog check
+Documentation=https://github.com/haradius-hub/router-control
+After=local-fs.target
+ConditionPathIsDirectory=/var/lib/router-control/firewall-watchdog
+ConditionPathExists=/opt/router-control/lib/firewall_watchdog_check.py
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+WorkingDirectory=/opt/router-control
+UMask=0077
+ExecStart=/usr/bin/python3 -m lib.firewall_watchdog_check --directory /var/lib/router-control/firewall-watchdog --filename active.json
+TimeoutStartSec=10s
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictRealtime=yes
+RestrictNamespaces=yes
+SystemCallArchitectures=native
+
+StandardOutput=journal
+StandardError=journal
