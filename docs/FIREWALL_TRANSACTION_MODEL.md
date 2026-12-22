@@ -47,6 +47,21 @@ konfigurace, nikoli síťovou bezpečnost ani dostupnost správy.
 Kontrola prostředí a samotné použití pravidel musí být oddělené kroky.
 Mezi nimi se může změnit ruleset; před aplikací se proto kontrola opakuje.
 
+### 2.1 Úplnost inventáře chainů (0.5.8)
+
+Read-only preflight kontroluje každý objekt `chain` v JSON výstupu nftables.
+Objekt musí být slovník a musí obsahovat neprázdnou identitu `family`,
+`table` a `name`. To platí i pro běžné chainy bez hooku. Běžné chainy se
+zaznamenají jako součást strukturální kontroly, ale nejsou zaměňovány za base
+chainy. Pokud je přítomen `hook`, záznam se navíc validuje jako base chain
+včetně textového hooku, celočíselné priority a podporované policy
+(`accept`, `drop` nebo neuvedené hodnoty).
+
+Chybně typovaný objekt chain, neúplná identita nebo neúplný base chain
+znamená okamžité odmítnutí preflightu. Nesmí se tiše přeskočit a vyhodnotit
+jako bezpečné prostředí. Tato kontrola je stále pouze čtecí a nic
+neaplikuje ani nemění.
+
 ## 3. Transakční stavový automat
 
 Budoucí implementace musí mít explicitní stavy:
