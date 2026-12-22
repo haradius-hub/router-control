@@ -1,6 +1,6 @@
 # Model nezávislého watchdogu firewallové transakce
 
-**Stav: návrhová specifikace. Watchdog ani rollback worker nejsou implementovány.**
+**Stav: částečná implementace. Read-only checker je implementován; systemd watchdog a rollback worker nejsou implementovány.**
 
 Tento dokument stanovuje bezpečnostní požadavky pro budoucí watchdog.
 Nesmí být považován za povolení k aplikaci firewallových pravidel.
@@ -156,3 +156,27 @@ Tento krok neznamená, že je povoleno potvrdit skutečnou síťovou transakci: 
 
 Tato specifikace sama nespouští služby, nemění systemd ani nftables a
 neinstaluje nic na cílový router.
+
+
+## 10. Read-only checker (0.5.15)
+
+Modul `lib/firewall_watchdog_check.py` načte journal přes zabezpečené
+read-only úložiště a předá jej čisté funkci `evaluate_watchdog_journal`.
+Aktuální boot ID čte z `/proc/sys/kernel/random/boot_id`; systémový čas
+získává přes `time.time()`. Obě hodnoty lze při testování explicitně
+předat, aby rozhodování bylo deterministické.
+
+Při chybě čtení journalu, neplatném boot ID nebo neplatném/nedostupném
+systémovém čase vrací checker `FAILED_LOCKED` a
+`STOP_AND_REQUIRE_ADMIN`. Při vypršení deadline nebo změně boot ID
+pouze oznámí `ROLLBACK_REQUIRED`. Neprovádí přechod journalu, nezapisuje
+soubory, nespouští systemd, nevolá externí příkazy, nečte ani nemění
+nftables a neprovádí rollback.
+
+Unit testy pokrývají platný journal, vypršený deadline, změnu boot ID,
+chybějící/poškozený journal, neplatný či nedostupný boot ID, nedostupný
+systémový čas a nezměněný obsah journalu po kontrole.
+
+Tato implementace je knihovní kontrolní krok, nikoli samostatná systemd
+služba nebo timer. Neprokazuje funkčnost watchdogu po pádu procesu či
+restartu systému a sama o sobě nepovoluje aplikaci firewallových pravidel.
