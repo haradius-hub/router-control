@@ -221,3 +221,10 @@ grep -q 'ROLLBACK_REQUIRED' "$ROOT_DIR/lib/firewall_watchdog_check.py"
 grep -q 'def prepare_firewall_transaction' "$ROOT_DIR/lib/firewall_transaction.py"
 grep -q 'application_allowed' "$ROOT_DIR/lib/firewall_transaction.py"
 grep -q 'watchdog_rollback_worker_not_implemented' "$ROOT_DIR/lib/firewall_transaction.py"
+
+ 
+[[ -f "$ROOT_DIR/lib/firewall_zones_fingerprint.py" ]]
+[[ -f "$ROOT_DIR/tests/test_firewall_zones_fingerprint.py" ]]
+grep -q 'def fingerprint_owned_table' "$ROOT_DIR/lib/firewall_zones_fingerprint.py"
+grep -q 'FirewallFingerprintError' "$ROOT_DIR/tests/test_firewall_zones_fingerprint.py"
+[[ -f "$ROOT_DIR/docs/FIREWALL_ROLLBACK_WORKER_CONTRACT.md" ]]
