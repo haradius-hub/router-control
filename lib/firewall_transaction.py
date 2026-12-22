@@ -104,7 +104,7 @@ def prepare_firewall_transaction(
     txid = _validate_transaction_id(transaction_id)
     snapshot_id = f"snapshot-{txid}.json"
     journal = {
-        "schema": 1,
+        "schema": 2,
         "transaction_id": txid,
         "state": "PREPARED",
         "snapshot_id": snapshot_id,
