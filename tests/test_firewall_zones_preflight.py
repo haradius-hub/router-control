@@ -75,6 +75,7 @@ class FirewallZonesPreflightTests(unittest.TestCase):
         result = inspect_zone_environment(policy(), runner=runner)
         self.assertFalse(result["ready"])
         self.assertTrue(result["table_collision"])
+        self.assertEqual(result["table_ownership"]["status"], "unknown_unmarked")
 
     def test_command_failure_fails_closed(self):
         runner = fake_runner(
@@ -96,3 +97,18 @@ class FirewallZonesPreflightTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_exact_owned_table_still_blocks_application_in_this_phase(self):
+        from lib.firewall_zones_ownership import OWNER_MARKER
+        runner = fake_runner(
+            links=[{"ifname": "enp1s0"}, {"ifname": "enp2s0"}],
+            ruleset={"nftables": [
+                {"table": {"family": "inet", "name": "router_control_zones",
+                           "comment": OWNER_MARKER}}
+            ]},
+        )
+        result = inspect_zone_environment(policy(), runner=runner)
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["table_ownership"]["status"], "owned")
+        self.assertFalse(result["applied"])
+        self.assertFalse(result["mutated"])
