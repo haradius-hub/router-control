@@ -126,7 +126,7 @@ obnovit firewall. Read-only checker může pouze bezpečně identifikovat
 transakci vyžadující rollback a vyhlásit ROLLBACK_REQUIRED nebo
 FAILED_LOCKED.
 
-## 8. Zakázané chování
+## 8. První read-only implementační krok (0.5.12)\n\nModul lib/firewall_watchdog.py obsahuje čistě funkční validaci struktury journalu a vyhodnocení stavu. Nečte ani nezapisuje soubory, nespouští systemd, nečte nftables a neprovádí rollback. Umí pouze vrátit WAIT_FOR_CONFIRMATION, WAIT_FOR_ARM, ROLLBACK_REQUIRED nebo bezpečné terminální rozhodnutí. Výsledek výslovně uvádí journal_changed=False, nftables_mutated=False a rollback_executed=False.\n\nTento krok ověřuje pouze logiku stavového rozhodování v unit testech. Neprokazuje funkčnost watchdogu na běžícím systému.\n\n## 9. Zakázané chování
 
 - žádné flush ruleset;
 - žádné mazání nebo přepis cizích nftables objektů;
