@@ -1,5 +1,6 @@
 ## 0.5.20
 
+- Zvýšeno schéma watchdog journalu na 2, protože se změnil povinný formát; starší journaly se odmítnou a vyžadují ruční posouzení.
 - Rozšířen watchdog journal o volitelnou fingerprint evidence; stav PREPARED ji zatím neobsahuje.
 - Přechod PREPARED → ARMED vyžaduje validní fingerprint vlastněné tabulky a atomicky jej sváže s transaction ID, snapshot ID, boot ID a schématem journalu.
 - Watchdog odmítá aktivní a rollbackové stavy bez evidence nebo s nesouladnou vazbou.
