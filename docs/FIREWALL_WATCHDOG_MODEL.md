@@ -136,7 +136,11 @@ Tento krok ověřuje pouze logiku stavového rozhodování v unit testech. Nepro
 
 Modul `lib/firewall_watchdog_store.py` přidává bezpečné vytvoření a čtení watchdog journalu. Používá adresář vlastněný očekávaným UID s právy `0700`, soubor s právy `0600`, kontrolu vlastníka a typu souboru, `O_NOFOLLOW`, limit velikosti, kanonický JSON a SHA-256 kontrolní součet. Duplicitní JSON klíče, neplatné schéma, poškozený obsah a nebezpečné cesty jsou odmítnuty.
 
-Zápis je create-only: dočasný soubor je vytvořen exkluzivně, synchronizován a atomicky publikován hard-linkem. Existující journal se nikdy nepřepisuje. Tato verze záměrně neumí aktualizovat stav journalu. Zámek a atomické přechody stavů budou samostatným krokem; samotný kontrolní součet není autentizace proti rootovi.
+Vytvoření journalu je create-only: dočasný soubor je vytvořen exkluzivně, synchronizován a atomicky publikován hard-linkem. Existující journal se při vytvoření nikdy nepřepisuje.
+
+Funkce `update_watchdog_journal` (0.5.14) používá samostatný root-only lock soubor a kernelový `flock(LOCK_EX | LOCK_NB)`. Přechod je compare-and-swap: volající musí předat očekávané transaction ID a původní stav. Povolené hrany stavového automatu a důvody jsou pevně vyjmenované. Zámek, journal i dočasný soubor se ověřují přes file descriptor; aktualizace se zapisuje do nového souboru, synchronizuje a publikuje atomickým `os.replace`, následovaným `fsync` adresáře. Změna identity transakce, zastaralý stav, neplatná hrana, obsazený zámek nebo čas jdoucí zpět znamenají odmítnutí.
+
+Tento krok neznamená, že je povoleno potvrdit skutečnou síťovou transakci: je to pouze bezpečná persistence stavového automatu. Samotný kontrolní součet není autentizace proti rootovi.
 
 Úložiště nečte ani nemění nftables, nespouští systemd a neprovádí rollback.
 
