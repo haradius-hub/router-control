@@ -283,3 +283,33 @@ def read_snapshot(
         return decode_snapshot(data)
     finally:
         os.close(directory_fd)
+
+def verify_snapshot_matches_ruleset(
+    snapshot: dict[str, Any],
+    current_ruleset: dict[str, Any],
+) -> dict[str, Any]:
+    """Compare the snapshot's exact owned-table state with a fresh read-only ruleset.
+
+    This is a stale-state detector only. It never restores, applies or mutates rules.
+    Any malformed or ownership-ambiguous current state raises FirewallSnapshotError.
+    """
+    _validate_snapshot(snapshot)
+    current = build_firewall_snapshot(
+        current_ruleset,
+        transaction_id=snapshot["transaction_id"],
+        captured_at=snapshot["captured_at"],
+    )
+    same_state = (
+        snapshot["prior_state"] == current["prior_state"]
+        and _canonical_json(snapshot["objects"]) == _canonical_json(current["objects"])
+    )
+    return {
+        "matches": same_state,
+        "stale": not same_state,
+        "transaction_id": snapshot["transaction_id"],
+        "snapshot_state": snapshot["prior_state"],
+        "current_state": current["prior_state"],
+        "applied": False,
+        "mutated": False,
+        "restore_allowed": False,
+    }
