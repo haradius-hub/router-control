@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+from lib.firewall_watchdog_store import WatchdogJournalStoreError
 from lib.firewall_transaction import (
     FirewallTransactionError,
     prepare_firewall_transaction,
@@ -119,7 +120,7 @@ class FirewallTransactionPreparationTests(unittest.TestCase):
                 "comment": "not-router-control",
             }}]}
             with mock.patch("os.geteuid", return_value=uid):
-                with self.assertRaises(Exception):
+                with self.assertRaises(FirewallTransactionError):
                     prepare_firewall_transaction(
                         ruleset, snapshots, watchdog, boot_id=BOOT,
                         now=1000.0, transaction_id=TX, expected_uid=uid,
@@ -133,10 +134,7 @@ class FirewallTransactionPreparationTests(unittest.TestCase):
             snapshots, watchdog = self._directories(root)
             with mock.patch(
                 "lib.firewall_transaction.write_watchdog_journal",
-                side_effect=__import__(
-                    "lib.firewall_watchdog_store",
-                    fromlist=["WatchdogJournalStoreError"],
-                ).WatchdogJournalStoreError("simulated write failure"),
+                side_effect=WatchdogJournalStoreError("simulated write failure"),
             ), mock.patch("os.geteuid", return_value=uid):
                 with self.assertRaises(FirewallTransactionError):
                     prepare_firewall_transaction(
