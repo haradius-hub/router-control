@@ -1,10 +1,11 @@
-"""Root-only, create-only storage for firewall watchdog journals.
+"""Root-only storage for firewall watchdog journals.
 
-This module validates and persists journal data. It does not update journal
-states, acquire transaction locks, start systemd units or touch nftables.
+Creation is create-only. State transitions use a kernel lock and atomic
+replacement. This module never starts systemd or touches nftables.
 """
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import hmac
 import json
@@ -221,4 +222,167 @@ def read_watchdog_journal(
             data = handle.read(MAX_WATCHDOG_JOURNAL_BYTES + 1)
         return decode_watchdog_journal(data)
     finally:
+        os.close(directory_fd)
+
+
+_ALLOWED_TRANSITIONS = {
+    ("PREPARED", "ARMED"): frozenset({"armed"}),
+    ("PREPARED", "FAILED_LOCKED"): frozenset({"journal_invalid", "ownership_changed"}),
+    ("ARMED", "COMMITTED"): frozenset({"confirmed"}),
+    ("ARMED", "ROLLBACK_REQUIRED"): frozenset({
+        "deadline_expired", "boot_changed", "journal_invalid", "ownership_changed",
+    }),
+    ("ARMED", "FAILED_LOCKED"): frozenset({"journal_invalid", "ownership_changed"}),
+    ("ROLLBACK_REQUIRED", "ROLLING_BACK"): frozenset({"rollback_started"}),
+    ("ROLLBACK_REQUIRED", "FAILED_LOCKED"): frozenset({
+        "journal_invalid", "ownership_changed",
+    }),
+    ("ROLLING_BACK", "ROLLED_BACK"): frozenset({"rollback_verified"}),
+    ("ROLLING_BACK", "FAILED_LOCKED"): frozenset({
+        "rollback_failed", "journal_invalid", "ownership_changed",
+    }),
+}
+
+
+def _read_watchdog_journal_at(
+    directory_fd: int, filename: str, expected_uid: int
+) -> dict[str, Any]:
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(filename, flags, dir_fd=directory_fd)
+    except OSError as exc:
+        raise WatchdogJournalStoreError(
+            f"Journal nelze bezpečně otevřít: {exc}"
+        ) from exc
+    with os.fdopen(fd, "rb") as handle:
+        info = os.fstat(handle.fileno())
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_uid != expected_uid
+            or stat.S_IMODE(info.st_mode) != 0o600
+            or info.st_size > MAX_WATCHDOG_JOURNAL_BYTES
+        ):
+            raise WatchdogJournalStoreError(
+                "Soubor journalu má nebezpečný typ, vlastníka, práva nebo velikost."
+            )
+        data = handle.read(MAX_WATCHDOG_JOURNAL_BYTES + 1)
+    return decode_watchdog_journal(data)
+
+
+def update_watchdog_journal(
+    directory: str,
+    filename: str,
+    *,
+    expected_transaction_id: str,
+    expected_state: str,
+    new_state: str,
+    reason: str,
+    now: float,
+    expected_uid: int = 0,
+) -> dict[str, Any]:
+    """Perform one compare-and-swap state transition under an exclusive kernel lock.
+
+    The transaction and snapshot identity, boot ID, creation time and deadline
+    are immutable. Terminal states cannot be changed.
+    """
+    if os.geteuid() != expected_uid:
+        raise WatchdogJournalStoreError(
+            "Journal smí měnit pouze očekávaný privilegovaný účet."
+        )
+    _validate_filename(filename)
+    if not isinstance(expected_transaction_id, str) or not expected_transaction_id:
+        raise WatchdogJournalStoreError("Chybí očekávané ID transakce.")
+    transition_reasons = _ALLOWED_TRANSITIONS.get((expected_state, new_state))
+    if transition_reasons is None or reason not in transition_reasons:
+        raise WatchdogJournalStoreError("Nepovolený přechod watchdog journalu.")
+    if isinstance(now, bool) or not isinstance(now, (int, float)):
+        raise WatchdogJournalStoreError("Neplatný čas přechodu.")
+
+    directory_fd = _open_secure_directory(directory, expected_uid)
+    lock_name = filename + ".lock"
+    lock_fd = -1
+    temp_name = f".router-control-journal-{uuid.uuid4().hex}.tmp"
+    temp_fd = -1
+    try:
+        lock_flags = (
+            os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+        )
+        try:
+            lock_fd = os.open(lock_name, lock_flags, 0o600, dir_fd=directory_fd)
+        except OSError as exc:
+            raise WatchdogJournalStoreError(
+                f"Nelze bezpečně otevřít zámek journalu: {exc}"
+            ) from exc
+        lock_info = os.fstat(lock_fd)
+        if (
+            not stat.S_ISREG(lock_info.st_mode)
+            or lock_info.st_uid != expected_uid
+            or stat.S_IMODE(lock_info.st_mode) != 0o600
+        ):
+            raise WatchdogJournalStoreError(
+                "Soubor zámku má nebezpečný typ, vlastníka nebo práva."
+            )
+        try:
+            fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise WatchdogJournalStoreError(
+                "Journal právě mění jiný proces; opakuj požadavek později."
+            ) from exc
+
+        current = _read_watchdog_journal_at(
+            directory_fd, filename, expected_uid
+        )
+        if current["transaction_id"] != expected_transaction_id:
+            raise WatchdogJournalStoreError("ID transakce neodpovídá journalu.")
+        if current["state"] != expected_state:
+            raise WatchdogJournalStoreError(
+                "Stav journalu se mezitím změnil; přechod byl odmítnut."
+            )
+        if now < current["last_transition_at"]:
+            raise WatchdogJournalStoreError(
+                "Čas přechodu nesmí být starší než předchozí změna."
+            )
+
+        updated = dict(current)
+        updated.update({
+            "state": new_state,
+            "reason": reason,
+            "last_transition_at": float(now),
+        })
+        data = encode_watchdog_journal(updated)
+
+        # Refuse to replace an unexpected object; O_NOFOLLOW protects the open.
+        _read_watchdog_journal_at(directory_fd, filename, expected_uid)
+        temp_flags = (
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL
+            | getattr(os, "O_NOFOLLOW", 0)
+        )
+        temp_fd = os.open(temp_name, temp_flags, 0o600, dir_fd=directory_fd)
+        os.fchmod(temp_fd, 0o600)
+        with os.fdopen(temp_fd, "wb", closefd=True) as handle:
+            temp_fd = -1
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(
+            temp_name, filename,
+            src_dir_fd=directory_fd, dst_dir_fd=directory_fd,
+        )
+        os.fsync(directory_fd)
+        return updated
+    except WatchdogJournalStoreError:
+        raise
+    except OSError as exc:
+        raise WatchdogJournalStoreError(
+            f"Atomický přechod journalu selhal: {exc}"
+        ) from exc
+    finally:
+        if temp_fd >= 0:
+            os.close(temp_fd)
+        try:
+            os.unlink(temp_name, dir_fd=directory_fd)
+        except FileNotFoundError:
+            pass
+        if lock_fd >= 0:
+            os.close(lock_fd)
         os.close(directory_fd)
