@@ -110,7 +110,7 @@ def inspect_zone_environment(
                 if key not in table_keys:
                     tables.append({"family": family, "name": name})
                     table_keys.add(key)
-         chain = entry.get("chain")
+        chain = entry.get("chain")
         if not isinstance(chain, dict) or not isinstance(chain.get("hook"), str):
             continue
         item = {
