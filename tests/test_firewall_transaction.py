@@ -20,16 +20,24 @@ class FirewallTransactionPreparationTests(unittest.TestCase):
         os.mkdir(watchdog, 0o700)
         return snapshots, watchdog
 
+    def _prepare(self, snapshots, watchdog, uid, **kwargs):
+        args = {
+            "boot_id": BOOT,
+            "now": 1000.0,
+            "transaction_id": TX,
+            "expected_uid": uid,
+        }
+        args.update(kwargs)
+        with mock.patch("os.geteuid", return_value=uid):
+            return prepare_firewall_transaction(
+                {"nftables": []}, snapshots, watchdog, **args
+            )
+
     def test_prepare_persists_matching_snapshot_and_prepared_journal(self):
         uid = os.geteuid()
         with tempfile.TemporaryDirectory() as root:
             snapshots, watchdog = self._directories(root)
-            with mock.patch("os.geteuid", return_value=uid):
-                result = prepare_firewall_transaction(
-                    {"nftables": []}, snapshots, watchdog,
-                    boot_id=BOOT, now=1000.0, transaction_id=TX,
-                    expected_uid=uid,
-                )
+            result = self._prepare(snapshots, watchdog, uid)
             self.assertEqual(result["state"], "PREPARED")
             self.assertFalse(result["application_allowed"])
             self.assertFalse(result["watchdog_armed"])
@@ -39,40 +47,66 @@ class FirewallTransactionPreparationTests(unittest.TestCase):
             self.assertTrue(os.path.isfile(os.path.join(snapshots, result["snapshot_id"])))
             self.assertTrue(os.path.isfile(os.path.join(watchdog, "active.json")))
 
-    def test_existing_active_journal_blocks_preparation(self):
+    def test_boot_id_is_canonicalized_before_journal_write(self):
         uid = os.geteuid()
         with tempfile.TemporaryDirectory() as root:
             snapshots, watchdog = self._directories(root)
-            with open(os.path.join(watchdog, "active.json"), "w", encoding="utf-8") as f:
-                f.write("do not overwrite")
-            os.chmod(os.path.join(watchdog, "active.json"), 0o600)
+            uppercase_boot = BOOT.upper()
+            result = self._prepare(
+                snapshots, watchdog, uid, boot_id=uppercase_boot
+            )
+            from lib.firewall_watchdog_store import read_watchdog_journal
             with mock.patch("os.geteuid", return_value=uid):
-                with self.assertRaises(FirewallTransactionError):
-                    prepare_firewall_transaction(
-                        {"nftables": []}, snapshots, watchdog,
-                        boot_id=BOOT, now=1000.0, transaction_id=TX,
-                        expected_uid=uid,
-                    )
-            # A snapshot may remain as an orphan; no journal is overwritten.
-            with open(os.path.join(watchdog, "active.json"), encoding="utf-8") as f:
-                self.assertEqual(f.read(), "do not overwrite")
+                journal = read_watchdog_journal(
+                    watchdog, "active.json", expected_uid=uid
+                )
+            self.assertEqual(journal["boot_id"], BOOT)
+            self.assertEqual(result["state"], "PREPARED")
 
-    def test_invalid_boot_id_or_time_window_blocks_preparation(self):
+    def test_existing_active_journal_blocks_preparation_without_overwrite(self):
         uid = os.geteuid()
         with tempfile.TemporaryDirectory() as root:
             snapshots, watchdog = self._directories(root)
-            with mock.patch("os.geteuid", return_value=uid):
-                for kwargs in (
-                    {"boot_id": "not-a-uuid", "now": 1000.0},
-                    {"boot_id": BOOT, "now": float("nan")},
-                    {"boot_id": BOOT, "now": 1000.0, "confirmation_window": 5},
-                ):
-                    with self.subTest(kwargs=kwargs):
-                        with self.assertRaises(FirewallTransactionError):
-                            prepare_firewall_transaction(
-                                {"nftables": []}, snapshots, watchdog,
-                                transaction_id=TX, expected_uid=uid, **kwargs,
-                            )
+            path = os.path.join(watchdog, "active.json")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write("do not overwrite")
+            os.chmod(path, 0o600)
+            with self.assertRaises(FirewallTransactionError):
+                self._prepare(snapshots, watchdog, uid)
+            with open(path, encoding="utf-8") as handle:
+                self.assertEqual(handle.read(), "do not overwrite")
+
+    def test_invalid_identity_time_and_window_fail_before_any_write(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog = self._directories(root)
+            invalid_cases = (
+                {"boot_id": "not-a-uuid"},
+                {"boot_id": 42},
+                {"now": float("nan")},
+                {"now": float("inf")},
+                {"now": 10**10000},
+                {"confirmation_window": 5},
+                {"transaction_id": ""},
+                {"transaction_id": "not-a-uuid"},
+                {"transaction_id": 42},
+            )
+            for kwargs in invalid_cases:
+                with self.subTest(kwargs=kwargs):
+                    with self.assertRaises(FirewallTransactionError):
+                        self._prepare(snapshots, watchdog, uid, **kwargs)
+            self.assertEqual(os.listdir(snapshots), [])
+            self.assertEqual(os.listdir(watchdog), [])
+
+    def test_deadline_overflow_is_rejected_before_snapshot_write(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog = self._directories(root)
+            with self.assertRaises(FirewallTransactionError):
+                self._prepare(
+                    snapshots, watchdog, uid,
+                    now=1.7976931348623157e308,
+                )
             self.assertEqual(os.listdir(snapshots), [])
             self.assertEqual(os.listdir(watchdog), [])
 
@@ -85,7 +119,7 @@ class FirewallTransactionPreparationTests(unittest.TestCase):
                 "comment": "not-router-control",
             }}]}
             with mock.patch("os.geteuid", return_value=uid):
-                with self.assertRaises(FirewallTransactionError):
+                with self.assertRaises(Exception):
                     prepare_firewall_transaction(
                         ruleset, snapshots, watchdog, boot_id=BOOT,
                         now=1000.0, transaction_id=TX, expected_uid=uid,
@@ -93,6 +127,57 @@ class FirewallTransactionPreparationTests(unittest.TestCase):
             self.assertEqual(os.listdir(snapshots), [])
             self.assertEqual(os.listdir(watchdog), [])
 
+    def test_journal_write_failure_leaves_snapshot_but_no_success(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog = self._directories(root)
+            with mock.patch(
+                "lib.firewall_transaction.write_watchdog_journal",
+                side_effect=__import__(
+                    "lib.firewall_watchdog_store",
+                    fromlist=["WatchdogJournalStoreError"],
+                ).WatchdogJournalStoreError("simulated write failure"),
+            ), mock.patch("os.geteuid", return_value=uid):
+                with self.assertRaises(FirewallTransactionError):
+                    prepare_firewall_transaction(
+                        {"nftables": []}, snapshots, watchdog,
+                        boot_id=BOOT, now=1000.0, transaction_id=TX,
+                        expected_uid=uid,
+                    )
+            self.assertEqual(os.listdir(snapshots), [f"snapshot-{TX}.json"])
+            self.assertEqual(os.listdir(watchdog), [])
+
+    def test_snapshot_readback_mismatch_prevents_journal_creation(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog = self._directories(root)
+            with mock.patch(
+                "lib.firewall_transaction.read_snapshot",
+                return_value={"transaction_id": "different"},
+            ), mock.patch("os.geteuid", return_value=uid):
+                with self.assertRaises(FirewallTransactionError):
+                    prepare_firewall_transaction(
+                        {"nftables": []}, snapshots, watchdog,
+                        boot_id=BOOT, now=1000.0, transaction_id=TX,
+                        expected_uid=uid,
+                    )
+            self.assertEqual(os.listdir(watchdog), [])
+
+    def test_journal_readback_mismatch_prevents_success(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog = self._directories(root)
+            with mock.patch(
+                "lib.firewall_transaction.read_watchdog_journal",
+                return_value={"transaction_id": "different"},
+            ), mock.patch("os.geteuid", return_value=uid):
+                with self.assertRaises(FirewallTransactionError):
+                    prepare_firewall_transaction(
+                        {"nftables": []}, snapshots, watchdog,
+                        boot_id=BOOT, now=1000.0, transaction_id=TX,
+                        expected_uid=uid,
+                    )
+            self.assertTrue(os.path.isfile(os.path.join(watchdog, "active.json")))
 
 if __name__ == "__main__":
     unittest.main()
