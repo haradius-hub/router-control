@@ -1,0 +1,12 @@
+[Unit]
+Description=Periodic read-only firewall watchdog check
+Documentation=https://github.com/haradius-hub/router-control
+
+[Timer]
+OnBootSec=15s
+OnUnitActiveSec=10s
+AccuracySec=1s
+Unit=router-control-firewall-watchdog.service
+
+[Install]
+WantedBy=timers.target
