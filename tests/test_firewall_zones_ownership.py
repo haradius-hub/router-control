@@ -60,6 +60,30 @@ class FirewallZonesOwnershipTests(unittest.TestCase):
         with self.assertRaises(OwnershipInspectionError):
             inspect_ruleset_ownership(ruleset(target(), target(OWNER_MARKER)))
 
+    def test_realistic_nft_json_ignores_other_objects_and_other_tables(self):
+        payload = {
+            "nftables": [
+                {"metainfo": {"version": "1.0.9", "release_name": "test"}},
+                {"table": {"family": "inet", "name": "filter", "handle": 1}},
+                {"chain": {"family": "inet", "table": "filter", "name": "input",
+                           "type": "filter", "hook": "input", "prio": 0,
+                           "policy": "accept"}},
+                {"table": {"family": "ip", "name": "router_control_zones",
+                           "handle": 2}},
+            ]
+        }
+        result = inspect_ruleset_ownership(payload)
+        self.assertEqual(result["status"], "absent")
+        self.assertFalse(result["application_allowed"])
+
+    def test_malformed_table_object_fails_closed(self):
+        with self.assertRaises(OwnershipInspectionError):
+            inspect_ruleset_ownership({"nftables": [{"table": "not-an-object"}]})
+
+    def test_table_without_family_or_name_fails_closed(self):
+        with self.assertRaises(OwnershipInspectionError):
+            inspect_ruleset_ownership({"nftables": [{"table": {"name": "router_control_zones"}}]})
+
     def test_invalid_ruleset_shape_is_rejected(self):
         with self.assertRaises(OwnershipInspectionError):
             inspect_ruleset_ownership({"nftables": {}})
