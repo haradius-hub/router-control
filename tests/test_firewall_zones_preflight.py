@@ -77,6 +77,30 @@ class FirewallZonesPreflightTests(unittest.TestCase):
         self.assertTrue(result["table_collision"])
         self.assertEqual(result["table_ownership"]["status"], "unknown_unmarked")
 
+    def test_unknown_marker_blocks_preflight(self):
+        runner = fake_runner(
+            links=[{"ifname": "enp1s0"}, {"ifname": "enp2s0"}],
+            ruleset={"nftables": [
+                {"table": {"family": "inet", "name": "router_control_zones",
+                           "comment": "router-control;owner=router-control;schema=99"}}
+            ]},
+        )
+        result = inspect_zone_environment(policy(), runner=runner)
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["table_ownership"]["status"], "unknown_marker")
+
+    def test_foreign_table_comment_blocks_preflight(self):
+        runner = fake_runner(
+            links=[{"ifname": "enp1s0"}, {"ifname": "enp2s0"}],
+            ruleset={"nftables": [
+                {"table": {"family": "inet", "name": "router_control_zones",
+                           "comment": "managed by another firewall"}}
+            ]},
+        )
+        result = inspect_zone_environment(policy(), runner=runner)
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["table_ownership"]["status"], "foreign")
+
     def test_command_failure_fails_closed(self):
         runner = fake_runner(
             links=[{"ifname": "enp1s0"}, {"ifname": "enp2s0"}],
