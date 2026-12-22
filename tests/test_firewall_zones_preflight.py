@@ -94,10 +94,6 @@ class FirewallZonesPreflightTests(unittest.TestCase):
             inspect_zone_environment(invalid, runner=runner)
         self.assertEqual(runner.calls, [])
 
-
-if __name__ == "__main__":
-    unittest.main()
-
     def test_exact_owned_table_still_blocks_application_in_this_phase(self):
         from lib.firewall_zones_ownership import OWNER_MARKER
         runner = fake_runner(
@@ -112,3 +108,7 @@ if __name__ == "__main__":
         self.assertEqual(result["table_ownership"]["status"], "owned")
         self.assertFalse(result["applied"])
         self.assertFalse(result["mutated"])
+
+
+if __name__ == "__main__":
+    unittest.main()
