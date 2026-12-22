@@ -113,6 +113,7 @@ def prepare_firewall_transaction(
         "deadline_at": deadline,
         "last_transition_at": timestamp,
         "reason": "prepared",
+        "fingerprint_evidence": None,
     }
 
     try:
