@@ -1,3 +1,4 @@
+import fcntl
 import json
 import os
 import tempfile
@@ -10,6 +11,7 @@ from lib.firewall_watchdog_store import (
     encode_watchdog_journal,
     read_watchdog_journal,
     write_watchdog_journal,
+    update_watchdog_journal,
 )
 
 BOOT = "12345678-1234-5678-1234-567812345678"
@@ -167,6 +169,158 @@ class FirewallWatchdogStoreTests(unittest.TestCase):
                         read_watchdog_journal(
                             directory, "journal.json", expected_uid=uid
                         )
+
+
+    def _create_transition_fixture(self, directory, uid):
+        os.chmod(directory, 0o700)
+        with mock.patch("os.geteuid", return_value=uid):
+            write_watchdog_journal(
+                directory, "journal.json", journal(), expected_uid=uid
+            )
+
+    def test_locked_atomic_transition_updates_state(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as directory:
+            self._create_transition_fixture(directory, uid)
+            with mock.patch("os.geteuid", return_value=uid):
+                updated = update_watchdog_journal(
+                    directory, "journal.json",
+                    expected_transaction_id="tx-store-001",
+                    expected_state="PREPARED",
+                    new_state="ARMED",
+                    reason="armed",
+                    now=1001.0,
+                    expected_uid=uid,
+                )
+                stored = read_watchdog_journal(
+                    directory, "journal.json", expected_uid=uid
+                )
+            self.assertEqual(updated["state"], "ARMED")
+            self.assertEqual(stored["state"], "ARMED")
+            self.assertEqual(stored["reason"], "armed")
+            self.assertEqual(stored["last_transition_at"], 1001.0)
+            self.assertEqual(os.stat(os.path.join(directory, "journal.json")).st_mode & 0o777, 0o600)
+            self.assertEqual(os.stat(os.path.join(directory, "journal.json.lock")).st_mode & 0o777, 0o600)
+
+    def test_stale_state_and_wrong_transaction_are_rejected(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as directory:
+            self._create_transition_fixture(directory, uid)
+            with mock.patch("os.geteuid", return_value=uid):
+                with self.assertRaises(WatchdogJournalStoreError):
+                    update_watchdog_journal(
+                        directory, "journal.json",
+                        expected_transaction_id="another-transaction",
+                        expected_state="PREPARED", new_state="ARMED",
+                        reason="armed", now=1001.0, expected_uid=uid,
+                    )
+                with self.assertRaises(WatchdogJournalStoreError):
+                    update_watchdog_journal(
+                        directory, "journal.json",
+                        expected_transaction_id="tx-store-001",
+                        expected_state="ARMED", new_state="COMMITTED",
+                        reason="confirmed", now=1001.0, expected_uid=uid,
+                    )
+            self.assertEqual(
+                read_watchdog_journal(directory, "journal.json", expected_uid=uid)["state"],
+                "PREPARED",
+            )
+
+    def test_illegal_transition_and_backwards_time_are_rejected(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as directory:
+            self._create_transition_fixture(directory, uid)
+            with mock.patch("os.geteuid", return_value=uid):
+                for args in (
+                    dict(expected_state="PREPARED", new_state="COMMITTED", reason="confirmed", now=1001.0),
+                    dict(expected_state="PREPARED", new_state="ARMED", reason="armed", now=999.0),
+                ):
+                    with self.subTest(args=args):
+                        with self.assertRaises(WatchdogJournalStoreError):
+                            update_watchdog_journal(
+                                directory, "journal.json",
+                                expected_transaction_id="tx-store-001",
+                                expected_uid=uid, **args,
+                            )
+            self.assertEqual(
+                read_watchdog_journal(directory, "journal.json", expected_uid=uid)["state"],
+                "PREPARED",
+            )
+
+    def test_terminal_state_cannot_be_changed(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as directory:
+            self._create_transition_fixture(directory, uid)
+            with mock.patch("os.geteuid", return_value=uid):
+                update_watchdog_journal(
+                    directory, "journal.json",
+                    expected_transaction_id="tx-store-001",
+                    expected_state="PREPARED", new_state="ARMED",
+                    reason="armed", now=1001.0, expected_uid=uid,
+                )
+                update_watchdog_journal(
+                    directory, "journal.json",
+                    expected_transaction_id="tx-store-001",
+                    expected_state="ARMED", new_state="COMMITTED",
+                    reason="confirmed", now=1002.0, expected_uid=uid,
+                )
+                with self.assertRaises(WatchdogJournalStoreError):
+                    update_watchdog_journal(
+                        directory, "journal.json",
+                        expected_transaction_id="tx-store-001",
+                        expected_state="COMMITTED", new_state="ARMED",
+                        reason="armed", now=1003.0, expected_uid=uid,
+                    )
+
+    def test_lock_symlink_and_insecure_lock_are_rejected(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as directory:
+            self._create_transition_fixture(directory, uid)
+            lock_path = os.path.join(directory, "journal.json.lock")
+            os.symlink(os.path.join(directory, "missing"), lock_path)
+            with mock.patch("os.geteuid", return_value=uid):
+                with self.assertRaises(WatchdogJournalStoreError):
+                    update_watchdog_journal(
+                        directory, "journal.json",
+                        expected_transaction_id="tx-store-001",
+                        expected_state="PREPARED", new_state="ARMED",
+                        reason="armed", now=1001.0, expected_uid=uid,
+                    )
+            os.unlink(lock_path)
+            with open(lock_path, "w", encoding="utf-8"):
+                pass
+            os.chmod(lock_path, 0o644)
+            with mock.patch("os.geteuid", return_value=uid):
+                with self.assertRaises(WatchdogJournalStoreError):
+                    update_watchdog_journal(
+                        directory, "journal.json",
+                        expected_transaction_id="tx-store-001",
+                        expected_state="PREPARED", new_state="ARMED",
+                        reason="armed", now=1001.0, expected_uid=uid,
+                    )
+
+    def test_busy_kernel_lock_refuses_transition(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as directory:
+            self._create_transition_fixture(directory, uid)
+            lock_path = os.path.join(directory, "journal.json.lock")
+            lock_fd = os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o600)
+            try:
+                fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                with mock.patch("os.geteuid", return_value=uid):
+                    with self.assertRaises(WatchdogJournalStoreError):
+                        update_watchdog_journal(
+                            directory, "journal.json",
+                            expected_transaction_id="tx-store-001",
+                            expected_state="PREPARED", new_state="ARMED",
+                            reason="armed", now=1001.0, expected_uid=uid,
+                        )
+                self.assertEqual(
+                    read_watchdog_journal(directory, "journal.json", expected_uid=uid)["state"],
+                    "PREPARED",
+                )
+            finally:
+                os.close(lock_fd)
 
 
 if __name__ == "__main__":
