@@ -4,7 +4,7 @@ import unittest
 from unittest import mock
 
 from lib.firewall_watchdog import WatchdogJournalError
-from lib.firewall_watchdog_check import check_watchdog_journal
+from lib.firewall_watchdog_check import check_watchdog_journal, main
 from lib.firewall_watchdog_store import write_watchdog_journal
 
 BOOT = "12345678-1234-5678-1234-567812345678"
@@ -147,6 +147,24 @@ class FirewallWatchdogCheckTests(unittest.TestCase):
             with open(path, "rb") as handle:
                 after = handle.read()
             self.assertEqual(after, before)
+
+    def test_cli_reports_json_and_exit_code_for_rollback_required(self):
+        report = {"action": "ROLLBACK_REQUIRED", "state": "ROLLBACK_REQUIRED",
+                  "reason": "deadline_expired", "rollback_executed": False}
+        output = []
+        with mock.patch("lib.firewall_watchdog_check.check_watchdog_journal",
+                        return_value=report), mock.patch("builtins.print",
+                        side_effect=output.append):
+            code = main(["--directory", "/tmp/journal", "--filename", "active.json"])
+        self.assertEqual(code, 2)
+        self.assertEqual(len(output), 1)
+        self.assertIn('"rollback_executed": false', output[0])
+
+    def test_cli_uses_nonzero_exit_for_locked_state(self):
+        report = {"action": "STOP_AND_REQUIRE_ADMIN", "state": "FAILED_LOCKED"}
+        with mock.patch("lib.firewall_watchdog_check.check_watchdog_journal",
+                        return_value=report), mock.patch("builtins.print"):
+            self.assertEqual(main([]), 3)
 
 if __name__ == "__main__":
     unittest.main()
