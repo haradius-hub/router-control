@@ -8,7 +8,7 @@ import math
 import uuid
 from typing import Any
 
-WATCHDOG_SCHEMA = 1
+WATCHDOG_SCHEMA = 2
 WATCHDOG_STATES = frozenset({
     "PREPARED", "ARMED", "COMMITTED", "ROLLBACK_REQUIRED",
     "ROLLING_BACK", "ROLLED_BACK", "FAILED_LOCKED",
