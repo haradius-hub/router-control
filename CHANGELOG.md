@@ -1,3 +1,10 @@
+## 0.5.17
+
+- Přidán fail-closed koordinátor přípravy firewallové transakce: vytvoření a kontrolní načtení omezeného snapshotu a journalu PREPARED.
+- Při nesouladu, chybě úložiště nebo neznámém vlastnictví tabulky se příprava odmítne; případný osamocený snapshot se nemaže.
+- Aplikace nftables a přechod do ARMED zůstávají výslovně zakázané, dokud nebude dokončen nezávislý rollback worker.
+- Přidány unit a statické testy a zahrnutí modulu do release archivu.
+
 ## 0.5.16
 
 - Přidán diagnostický CLI režim read-only watchdog checkeru s jednoznačnými exit kódy.
