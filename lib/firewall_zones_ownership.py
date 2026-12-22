@@ -28,10 +28,17 @@ def inspect_table_ownership(ruleset: dict[str, Any]) -> dict[str, Any]:
     for entry in ruleset["nftables"]:
         if not isinstance(entry, dict):
             raise OwnershipInspectionError("Neplatná položka nftables JSON.")
-        table = entry.get("table")
-        if not isinstance(table, dict):
+        if "table" not in entry:
             continue
-        if table.get("family") == TABLE_FAMILY and table.get("name") == TABLE_NAME:
+        table = entry["table"]
+        if not isinstance(table, dict):
+            raise OwnershipInspectionError("Neplatný objekt table v nftables JSON.")
+        family, name = table.get("family"), table.get("name")
+        if not isinstance(family, str) or not isinstance(name, str):
+            raise OwnershipInspectionError(
+                "Objekt table nemá platnou rodinu a název; vlastnictví nelze určit."
+            )
+        if family == TABLE_FAMILY and name == TABLE_NAME:
             matches.append(table)
 
     if not matches:
