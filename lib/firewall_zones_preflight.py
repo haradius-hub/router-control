@@ -1,4 +1,4 @@
-"""Read-only preflight for multi-zone firewall drafts; never changes the host."""
+""""Read-only preflight for multi-zone firewall drafts; never changes the host."""
 from __future__ import annotations
 
 import argparse
@@ -58,7 +58,7 @@ def inspect_zone_environment(
     runner: Runner = subprocess.run,
     timeout: int = 10,
 ) -> dict[str, Any]:
-    """Inspect interfaces, tables and base chains using fixed read-only commands."""
+    """Inspect interfaces, tables and every chain object using fixed read-only commands."""
     errors = validate_zones(policy)
     if errors:
         raise FirewallZonesPreflightError(
@@ -99,30 +99,62 @@ def inspect_zone_environment(
     base_chains = []
     forward_chains = []
     postrouting_chains = []
+
     for entry in ruleset["nftables"]:
         if not isinstance(entry, dict):
-            continue
-        table = entry.get("table")
-        if isinstance(table, dict):
+            raise FirewallZonesPreflightError(
+                "Neplatná položka v seznamu nftables; kontrola se zastavila."
+            )
+
+        if "table" in entry:
+            table = entry["table"]
+            if not isinstance(table, dict):
+                raise FirewallZonesPreflightError(
+                    "Objekt table v nftables JSON není slovník."
+                )
             family, name = table.get("family"), table.get("name")
-            if isinstance(family, str) and isinstance(name, str):
-                key = (family, name)
-                if key not in table_keys:
-                    tables.append({"family": family, "name": name})
-                    table_keys.add(key)
-        chain = entry.get("chain")
-        if not isinstance(chain, dict) or "hook" not in chain:
+            if not isinstance(family, str) or not family or not isinstance(name, str) or not name:
+                raise FirewallZonesPreflightError(
+                    "Objekt table nemá úplnou identitu."
+                )
+            key = (family, name)
+            if key not in table_keys:
+                tables.append({"family": family, "name": name})
+                table_keys.add(key)
+
+        if "chain" not in entry:
             continue
+        chain = entry["chain"]
+        if not isinstance(chain, dict):
+            raise FirewallZonesPreflightError(
+                "Objekt chain v nftables JSON není slovník."
+            )
+
         family, table_name, chain_name = (
             chain.get("family"), chain.get("table"), chain.get("name")
         )
+        if not all(
+            isinstance(value, str) and value
+            for value in (family, table_name, chain_name)
+        ):
+            raise FirewallZonesPreflightError(
+                "Chain nemá úplnou identitu (family/table/name); "
+                "kompatibilitu firewallu nelze bezpečně určit."
+            )
+
+        # A regular chain has no hook. Validate its identity, then leave it
+        # out of the base-chain compatibility inventory.
+        if "hook" not in chain:
+            continue
+
         hook, priority, policy_value = (
             chain.get("hook"), chain.get("prio"), chain.get("policy")
         )
-        if (not all(isinstance(value, str) and value for value in
-                    (family, table_name, chain_name, hook))
-                or type(priority) is not int
-                or (policy_value is not None and policy_value not in ("accept", "drop"))):
+        if (
+            not isinstance(hook, str) or not hook
+            or type(priority) is not int
+            or (policy_value is not None and policy_value not in ("accept", "drop"))
+        ):
             raise FirewallZonesPreflightError(
                 "Neúplný nebo nepodporovaný záznam base chainu; "
                 "kompatibilitu firewallu nelze bezpečně určit."
@@ -136,9 +168,9 @@ def inspect_zone_environment(
             "policy": policy_value,
         }
         base_chains.append(item)
-        if item["hook"] == "forward":
+        if hook == "forward":
             forward_chains.append(item)
-        elif item["hook"] == "postrouting":
+        elif hook == "postrouting":
             postrouting_chains.append(item)
 
     if missing:
