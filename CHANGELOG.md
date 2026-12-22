@@ -1,3 +1,11 @@
+## 0.5.20
+
+- Rozšířen watchdog journal o volitelnou fingerprint evidence; stav PREPARED ji zatím neobsahuje.
+- Přechod PREPARED → ARMED vyžaduje validní fingerprint vlastněné tabulky a atomicky jej sváže s transaction ID, snapshot ID, boot ID a schématem journalu.
+- Watchdog odmítá aktivní a rollbackové stavy bez evidence nebo s nesouladnou vazbou.
+- Fingerprint lze připojit pouze při přechodu do ARMED; ostatní přechody jej nesmějí měnit.
+- Doplněny testovací fixture pro novou strukturu journalu. Firewall apply ani rollback worker nejsou implementovány a zůstávají zakázány.
+
 ## 0.5.19
 
 - Přidán read-only fingerprint kompletní vlastněné nftables tabulky `inet router_control_zones` s kanonickým JSON a SHA-256.
