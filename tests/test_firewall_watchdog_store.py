@@ -28,6 +28,7 @@ def journal(**overrides):
         "deadline_at": 1100.0,
         "last_transition_at": 1000.0,
         "reason": "prepared",
+        "fingerprint_evidence": None,
     }
     value.update(overrides)
     return value
@@ -190,6 +191,11 @@ class FirewallWatchdogStoreTests(unittest.TestCase):
                     new_state="ARMED",
                     reason="armed",
                     now=1001.0,
+                    fingerprint={
+                        "schema": 1, "family": "inet", "table": "router_control_zones",
+                        "sha256": "b" * 64, "object_count": 3,
+                        "application_allowed": False, "nftables_mutated": False,
+                    },
                     expected_uid=uid,
                 )
                 stored = read_watchdog_journal(
@@ -212,7 +218,11 @@ class FirewallWatchdogStoreTests(unittest.TestCase):
                         directory, "journal.json",
                         expected_transaction_id="another-transaction",
                         expected_state="PREPARED", new_state="ARMED",
-                        reason="armed", now=1001.0, expected_uid=uid,
+                        reason="armed", now=1001.0, fingerprint={
+                        "schema": 1, "family": "inet", "table": "router_control_zones",
+                        "sha256": "b" * 64, "object_count": 3,
+                        "application_allowed": False, "nftables_mutated": False,
+                    }, expected_uid=uid,
                     )
                 with self.assertRaises(WatchdogJournalStoreError):
                     update_watchdog_journal(
