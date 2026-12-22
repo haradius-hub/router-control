@@ -232,3 +232,21 @@ ověřitelná, nesmí být firewallová transakce aplikována.
 Tato fáze nevolá `nft`, neprovádí preflight/apply, nespouští systemd a
 neprovádí rollback. Nejde o potvrzení bezpečnosti runtime prostředí ani
 o povolení použití na FUTRO.
+
+
+## 13. Zpevnění validace přípravy transakce (0.5.18)
+
+Příprava nyní vyžaduje UUID pro boot ID a explicitní ID transakce; hodnoty se
+normalizují do kanonického malými písmeny zapsaného formátu ještě před uložením.
+Neplatný typ, prázdné ID ani nekanonický obsah se nepřijme. Systémový čas se
+bezpečně převádí na konečné číslo; odmítá se `NaN`, nekonečno, záporná hodnota,
+přetečení převodu a deadline, který se kvůli omezené přesnosti čísla fakticky
+neposune. UID úložiště musí být nezáporné celé číslo.
+
+Testy navíc simulují chybu při zápisu journalu a nesoulad kontrolního čtení
+snapshotu či journalu. V těchto případech příprava neskončí úspěchem a nikdy
+nevrátí `application_allowed=true`. Snapshot vytvořený před selháním journalu
+zůstává zachován; automatické mazání nebo opakování transakce není povoleno.
+
+Stále jde pouze o přípravu ve stavu `PREPARED`. Tato změna nepřidává `ARMED`,
+rollback worker, nftables apply ani provozní aktivaci systemd.
