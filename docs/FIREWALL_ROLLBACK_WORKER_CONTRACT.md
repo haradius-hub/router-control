@@ -1,0 +1,186 @@
+# Firewall rollback worker contract
+
+**Status: design contract only. No rollback worker, nftables restore command, or
+firewall apply permission is implemented by this document.**
+
+This document closes the design gap between the read-only watchdog checker and
+a future rollback worker. It is a prerequisite for implementation, not
+authorization to enable firewall transactions.
+
+## 1. Non-negotiable scope
+
+The worker may inspect or change only:
+
+- family: `inet`
+- table: `router_control_zones`
+- exact supported ownership marker:
+  `router-control;owner=router-control;schema=1`
+
+It must never use `flush ruleset`, flush an entire family, alter another
+table, change an unrelated base chain, or infer ownership from a table name.
+It must not invoke a shell. nftables input must be generated from validated,
+bounded data and passed to a fixed executable using an argument array and a
+fixed timeout.
+
+Any ambiguity, unsupported nftables object, ownership mismatch, malformed
+journal/snapshot, or failed verification means `FAILED_LOCKED`; preserve all
+evidence and require an administrator.
+
+## 2. Missing proof: expected applied-state fingerprint
+
+The existing snapshot records the state before a transaction. It does not
+prove what the worker is about to replace. A snapshot hash alone is therefore
+not sufficient authorization to restore.
+
+Before a worker can be implemented, the transaction design must add an
+immutable, transaction-bound description of the exact state produced by the
+successful apply:
+
+- transaction ID and snapshot ID;
+- exact target table identity and ownership marker;
+- canonical SHA-256 fingerprint of the complete target-table object set
+  immediately after apply and before management confirmation;
+- the supported nftables JSON/schema compatibility version;
+- the boot ID and the deadline model used by the watchdog.
+
+The fingerprint must be persisted atomically and read back before the
+transaction can enter a state from which rollback is permitted. It must be
+bound to the same transaction and snapshot. It must not be a value supplied
+by the web UI or copied from an untrusted request.
+
+If the process crashes after applying rules but before the fingerprint is
+durably stored, the worker must not guess. It must enter `FAILED_LOCKED`.
+This narrow failure mode is preferable to overwriting an administrator's
+subsequent firewall changes.
+
+## 3. Preconditions before any restore
+
+Under one exclusive kernel lock shared with every journal transition and
+worker invocation:
+
+1. Open the root-owned state directory and journal/snapshot files without
+   following symlinks. Verify owner, type, mode, size, schema, checksums and
+   exact file names.
+2. Validate the complete journal. Match transaction ID, snapshot ID, boot ID,
+   schema and deadline evidence. `PREPARED` is never rollback authorization.
+3. Accept only `ROLLBACK_REQUIRED` (or a safely resumable
+   `ROLLING_BACK` operation with durable progress evidence).
+4. Read a fresh `nft -j list ruleset` using a fixed command and timeout.
+5. Inspect the target table. Require the exact supported ownership marker.
+   A missing, foreign, unknown or duplicate table is not safe to restore.
+6. Canonicalize the complete target-table object set and compare it with the
+   immutable post-apply fingerprint. Any difference means another actor may
+   have changed it: transition to `FAILED_LOCKED` without mutation.
+7. Validate the prior snapshot again, including its transaction ID and
+   permitted object scope. Reject unsupported object types or expressions.
+8. Build the complete bounded restore batch in memory and validate it with
+   nftables check mode before any mutation.
+
+No precondition may be skipped because a previous run reached
+`ROLLING_BACK`.
+
+## 4. Restore semantics
+
+The first worker must support only two explicit prior states:
+
+- `absent`: the snapshot contains no target-table objects. The worker may
+  remove the current target table only after proving the exact marker and
+  matching the post-apply fingerprint.
+- `owned`: the snapshot contains exactly one target table with the exact
+  marker and only objects belonging to that table. The worker may replace
+  only that exact table with the validated snapshot contents, never the
+  entire ruleset.
+
+The implementation must use one atomic nftables batch for the narrowly
+scoped table operation. It must not issue a sequence that first deletes the
+table and later attempts to recreate it as separate independent operations.
+If the installed nftables version cannot perform the required operation
+atomically, rollback is unsupported on that host and the transaction must
+not be applied.
+
+Do not attempt to reconstruct arbitrary expressions by interpolating
+untrusted JSON into nft syntax. The initial allowlist of restorable object
+types and expression forms must be explicit, tested and deliberately small.
+Anything outside that allowlist fails closed.
+
+## 5. Verification and idempotence
+
+After the restore batch, obtain a fresh ruleset and verify the exact result:
+
+- prior state `absent`: the target table is absent;
+- prior state `owned`: the complete canonical target-table object set equals
+  the saved snapshot and the ownership marker is exact.
+
+Only after this verification may the journal transition from
+`ROLLING_BACK` to `ROLLED_BACK` with reason `rollback_verified`.
+
+A repeated invocation must not blindly reapply a restore. It must inspect the
+journal and live table first:
+
+- `ROLLED_BACK`: return verified terminal success only after confirming the
+  expected prior state still exists; do not mutate;
+- `COMMITTED`: do not mutate;
+- `PREPARED` or `ARMED` before an authoritative rollback decision: do not
+  mutate;
+- `ROLLBACK_REQUIRED`: acquire the lock, revalidate every precondition, then
+  begin;
+- `ROLLING_BACK`: resume only if durable progress proves exactly what was
+  completed and the current table still matches an explicitly documented
+  intermediate state. Otherwise fail locked.
+
+If the nftables command fails, times out, returns malformed output, or the
+post-restore verification differs, transition to `FAILED_LOCKED` where that
+transition is still safely possible. Never report rollback success based only
+on a zero exit code.
+
+## 6. Process crash and concurrency model
+
+- A single root-owned lock serializes confirmation, watchdog decisions and
+  rollback.
+- Lock acquisition is non-blocking; contention causes a safe retry, not a
+  second worker.
+- Journal transitions use compare-and-swap on transaction ID and expected
+  state.
+- The worker writes durable intent before mutation and durable verified
+  completion after read-back.
+- Temporary files are created exclusively, mode 0600, fsynced, atomically
+  published and cleaned without following symlinks.
+- A crash at any point must leave enough evidence to choose either a
+  precisely verified resume path or `FAILED_LOCKED`; never infer success.
+
+## 7. Required test matrix
+
+The worker is not eligible for integration until tests cover:
+
+- absent and owned prior snapshots;
+- malformed, truncated, oversized and checksum-invalid journal/snapshot;
+- mismatched transaction ID, snapshot ID, boot ID and schema;
+- missing, foreign, unknown, duplicate or changed ownership marker;
+- post-apply fingerprint mismatch and external table modification;
+- unrelated tables changing without being touched;
+- unsupported nftables objects and expressions;
+- nftables check failure, apply failure, timeout and malformed read-back;
+- crash before intent, after intent, during apply, after apply and before
+  completion journal;
+- concurrent confirmation, checker and rollback worker invocations;
+- repeated invocation after a successful rollback;
+- proof that no test path can issue `flush ruleset` or alter a foreign table.
+
+Use fake command runners and synthetic rulesets for unit tests. Add a
+disposable network-namespace integration test before any real-router test.
+Runtime validation on FUTRO remains a separate required acceptance gate.
+
+## 8. Implementation gates
+
+1. Extend the journal/snapshot contract and add strict validation tests.
+2. Define and test canonical target-table fingerprinting.
+3. Define the supported nftables object/expression allowlist and atomic batch
+   semantics for the minimum supported nftables versions.
+4. Implement a dry-run restore planner that emits no system changes.
+5. Implement the isolated worker behind tests and a disabled-by-default
+   systemd unit.
+6. Test crash recovery, concurrency and namespace integration.
+7. Only then consider broker integration and any firewall apply capability.
+
+Until all gates pass, `application_allowed` must remain false,
+`watchdog_armed` must remain false, and no firewall rules may be applied.
