@@ -207,3 +207,11 @@ grep -q 'FIREWALL_TRANSACTION_MODEL.md' "$ROOT_DIR/README.md"
 grep -q 'def inspect_table_ownership' "$ROOT_DIR/lib/firewall_zones_ownership.py"
 grep -q 'application_allowed' "$ROOT_DIR/lib/firewall_zones_ownership.py"
 grep -q 'inspect_ruleset_ownership' "$ROOT_DIR/lib/firewall_zones_preflight.py"
+
+[[ -f "$ROOT_DIR/systemd/router-control-firewall-watchdog.service" ]]
+[[ -f "$ROOT_DIR/systemd/router-control-firewall-watchdog.timer" ]]
+grep -q 'Type=oneshot' "$ROOT_DIR/systemd/router-control-firewall-watchdog.service"
+grep -q 'CapabilityBoundingSet=' "$ROOT_DIR/systemd/router-control-firewall-watchdog.service"
+grep -q 'NoNewPrivileges=yes' "$ROOT_DIR/systemd/router-control-firewall-watchdog.service"
+grep -q 'OnUnitActiveSec=10s' "$ROOT_DIR/systemd/router-control-firewall-watchdog.timer"
+grep -q 'ROLLBACK_REQUIRED' "$ROOT_DIR/lib/firewall_watchdog_check.py"
