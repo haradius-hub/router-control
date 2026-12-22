@@ -21,6 +21,12 @@ def journal(**overrides):
         "deadline_at": 1100.0,
         "last_transition_at": 1001.0,
         "reason": "armed",
+        "fingerprint_evidence": {
+            "schema": 1, "family": "inet", "table": "router_control_zones",
+            "sha256": "a" * 64, "object_count": 2,
+            "transaction_id": "tx-check-001", "snapshot_id": "snapshot-check-001",
+            "boot_id": BOOT, "journal_schema": 1,
+        },
     }
     value.update(overrides)
     return value
