@@ -1,3 +1,12 @@
+## 0.5.16
+
+- Přidán diagnostický CLI režim read-only watchdog checkeru s jednoznačnými exit kódy.
+- Přidána omezená systemd oneshot service a periodický timer (15 s po bootu, poté každých 10 s).
+- Service běží bez capabilities, bez síťového přístupu a s read-only systémem souborů; pouze čte watchdog journal a zapisuje diagnostiku do journalu systemd.
+- Jednotky nejsou automaticky povolovány ani nasazovány; předpokládají připravený root-only journal adresář a instalaci v /opt/router-control.
+- Přidány CLI testy, statické kontroly, dokumentace a release archive manifest.
+- Žádné nftables operace, změny journalu ani rollback nejsou prováděny.
+
 ## 0.5.1
 
 - Přidán samostatný validační model firewall zón (WAN/LAN/guest/VLAN) a pravidel mezi zónami.
