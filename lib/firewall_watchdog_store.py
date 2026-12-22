@@ -10,6 +10,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import stat
 import uuid
 from typing import Any
@@ -278,6 +279,7 @@ def update_watchdog_journal(
     new_state: str,
     reason: str,
     now: float,
+    fingerprint: dict[str, Any] | None = None,
     expected_uid: int = 0,
 ) -> dict[str, Any]:
     """Perform one compare-and-swap state transition under an exclusive kernel lock.
@@ -344,6 +346,42 @@ def update_watchdog_journal(
             )
 
         updated = dict(current)
+        if (expected_state, new_state) == ("PREPARED", "ARMED"):
+            if not isinstance(fingerprint, dict) or set(fingerprint) != {
+                "schema", "family", "table", "sha256", "object_count",
+                "application_allowed", "nftables_mutated",
+            }:
+                raise WatchdogJournalStoreError(
+                    "Přechod do ARMED vyžaduje čerstvý validní fingerprint."
+                )
+            digest = fingerprint.get("sha256")
+            count = fingerprint.get("object_count")
+            if (
+                type(fingerprint.get("schema")) is not int or fingerprint["schema"] != 1
+                or fingerprint.get("family") != "inet"
+                or fingerprint.get("table") != "router_control_zones"
+                or not isinstance(digest, str)
+                or re.fullmatch(r"[0-9a-f]{64}", digest) is None
+                or type(count) is not int or count < 1
+                or fingerprint.get("application_allowed") is not False
+                or fingerprint.get("nftables_mutated") is not False
+            ):
+                raise WatchdogJournalStoreError("Fingerprint nemá platný bezpečnostní formát.")
+            updated["fingerprint_evidence"] = {
+                "schema": fingerprint["schema"],
+                "family": fingerprint["family"],
+                "table": fingerprint["table"],
+                "sha256": digest,
+                "object_count": count,
+                "transaction_id": current["transaction_id"],
+                "snapshot_id": current["snapshot_id"],
+                "boot_id": current["boot_id"],
+                "journal_schema": current["schema"],
+            }
+        elif fingerprint is not None:
+            raise WatchdogJournalStoreError(
+                "Fingerprint lze připojit pouze při přechodu PREPARED → ARMED."
+            )
         updated.update({
             "state": new_state,
             "reason": reason,
