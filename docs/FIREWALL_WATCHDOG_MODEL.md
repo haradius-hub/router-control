@@ -1,0 +1,140 @@
+# Model nezávislého watchdogu firewallové transakce
+
+**Stav: návrhová specifikace. Watchdog ani rollback worker nejsou implementovány.**
+
+Tento dokument stanovuje bezpečnostní požadavky pro budoucí watchdog.
+Nesmí být považován za povolení k aplikaci firewallových pravidel.
+
+## 1. Oddělení od hlavního procesu
+
+Watchdog nesmí být thread, asyncio task, timer ani child process, jehož
+životní cyklus je svázán s CLI nebo webovým procesem router-control.
+
+Cílová architektura používá samostatné systémové jednotky systemd:
+- jednorázovou kontrolní službu, která načte a ověří transakční journal;
+- timer, který kontrolní službu pravidelně spouští;
+- samostatný rollback worker, který bude přidán až po dokončení a testech
+  omezeného restore enginu.
+
+Hlavní aplikace smí watchdog pouze požádat o přípravu/aktivaci přes
+privilegovaný broker. Nesmí sama spouštět libovolný systemd příkaz ani
+předávat do jednotek shell fragmenty, názvy příkazů nebo cesty od uživatele.
+
+## 2. Trvalý transakční journal
+
+Journal je jediným zdrojem pravdy pro rozhodnutí watchdogu. Musí být uložen
+v předem vytvořeném root-owned adresáři s právy 0700. Každý journal má
+práva 0600, pevné schéma, limit velikosti, ID transakce a vazbu na konkrétní
+snapshot.
+
+Zápis musí být atomický a nesmí následovat symlink. Před každou změnou
+stavu se znovu ověří vlastník, typ, oprávnění, schéma a ID transakce.
+Kontrolní součet odhaluje poškození, ale není autentizací proti rootovi.
+
+Minimální pole:
+- schema – verze journalu;
+- transaction_id – náhodné ID transakce;
+- state – jeden z povolených stavů;
+- snapshot_id – přesná vazba na ověřený snapshot;
+- boot_id – hodnota z /proc/sys/kernel/random/boot_id při aktivaci;
+- created_at – UTC čas vytvoření;
+- deadline_at – UTC nejzazší čas potvrzení;
+- last_transition_at – UTC čas poslední změny;
+- reason – omezený strojový kód, nikdy volný shell text.
+
+Journal nesmí obsahovat PPPoE hesla, privátní klíče, tokeny ani jiné
+nesouvisející tajné údaje.
+
+## 3. Stavový automat watchdogu
+
+Povolené stavy:
+1. PREPARED – snapshot a journal existují a prošly kontrolou.
+2. ARMED – watchdog byl aktivován a jeho samostatné spuštění ověřeno.
+3. COMMITTED – nová nezávislá management relace potvrdila transakci.
+4. ROLLBACK_REQUIRED – vypršel deadline, změnil se boot ID nebo nelze
+   bezpečně potvrdit transakci.
+5. ROLLING_BACK – rollback worker převzal transakci s exkluzivním zámkem.
+6. ROLLED_BACK – přesný původní stav byl obnoven a následně ověřen.
+7. FAILED_LOCKED – stav nebo vlastnictví nelze bezpečně určit; další
+   automatické změny jsou zakázány.
+
+Nepovolené, chybějící nebo poškozené hodnoty znamenají FAILED_LOCKED.
+Stav se nikdy nesmí odhadovat podle existence procesu nebo běžící SSH relace.
+
+## 4. Čas a restart systému
+
+Watchdog musí evidovat boot ID. Pokud se boot ID liší od hodnoty uložené
+při aktivaci, transakce se považuje za nepotvrzenou a přejde do
+ROLLBACK_REQUIRED. Samotný wall-clock čas nestačí, protože může být
+změněn NTP, RTC nebo správcem.
+
+V rámci stejného bootu se deadline ověřuje proti UTC času a musí se
+zohlednit skok systémových hodin. Implementace musí kombinovat absolutní
+deadline s monotónním měřením běhu, nebo bezpečně přejít do
+ROLLBACK_REQUIRED, pokud nelze čas vyhodnotit.
+
+Po startu systému musí být journal zkontrolován dříve, než se povolí další
+firewallová transakce. Poškozený nebo nejednoznačný journal nesmí být
+automaticky smazán ani ignorován.
+
+## 5. Závodní podmínky a idempotence
+
+Všechny změny journalu a přechody stavů musí být chráněny exkluzivním
+zámkem. Zámek musí být kernelový a jeho soubor root-owned v zabezpečeném
+adresáři. Watchdog a rollback worker musí bezpečně zvládat opakované
+spuštění.
+
+COMMITTED lze nastavit pouze po ověření jednorázového potvrzení navázaného
+na stejné transaction_id. Potvrzení nesmí být přijato pro jinou, starší
+ani již ukončenou transakci. Opakované potvrzení stejné dokončené transakce
+nesmí měnit stav.
+
+Pokud watchdog a potvrzovací požadavek nastanou současně, rozhoduje atomicky
+uložený stav pod zámkem. Po přechodu do ROLLBACK_REQUIRED už nelze
+transakci potvrdit.
+
+## 6. Systemd hardening
+
+Jednotky budou root-owned, bez uživatelsky zapisovatelných drop-in souborů
+a bez dynamického skládání ExecStart. Příkazy a cesty budou pevně dané.
+Jednotky musí používat omezené capabilities, NoNewPrivileges,
+ProtectSystem, ProtectHome, PrivateTmp a omezení adresových rodin
+podle skutečné potřeby.
+
+Watchdog kontrolní služba má mít pouze read-only přístup k journalu a
+snapshotu. Přístup k nftables pro obnovu smí mít až samostatný rollback
+worker po implementaci přesného allowlistu operací.
+
+Timer nesmí být považován za důkaz úspěšného watchdogu jen proto, že je
+aktivován. Před povolením firewallové aplikace musí být ověřeno, že jednotka
+existuje, má očekávaný obsah a oprávnění, lze ji spustit a její kontrolní
+služba úspěšně přečetla konkrétní transakci.
+
+## 7. Pořadí implementace a testování
+
+1. Validátor journalu a stavového automatu bez systémových změn.
+2. Atomické root-only úložiště journalu.
+3. Read-only watchdog checker, který pouze hlásí požadovaný přechod.
+4. Systemd service/timer jednotky, nejprve v testovacím prostředí.
+5. Testy restartu, změny boot ID, posunu času, souběhu a poškození journalu.
+6. Teprve poté integrace s rollback workerem.
+7. Až po ověření všech předchozích částí lze watchdog považovat za
+   připravený k aktivaci při firewallové transakci.
+
+Dokud není rollback worker dokončen, watchdog nesmí tvrdit, že dokáže
+obnovit firewall. Read-only checker může pouze bezpečně identifikovat
+transakci vyžadující rollback a vyhlásit ROLLBACK_REQUIRED nebo
+FAILED_LOCKED.
+
+## 8. Zakázané chování
+
+- žádné flush ruleset;
+- žádné mazání nebo přepis cizích nftables objektů;
+- žádný shell příkaz sestavený z dat journalu nebo uživatelského vstupu;
+- žádné automatické mazání poškozeného journalu;
+- žádné potvrzení podle původní SSH relace;
+- žádná automatická aplikace pravidel po rebootu;
+- žádné předstírání úspěšného rollbacku bez následného ověření.
+
+Tato specifikace sama nespouští služby, nemění systemd ani nftables a
+neinstaluje nic na cílový router.
