@@ -83,6 +83,59 @@ class FirewallSnapshotTests(unittest.TestCase):
         with self.assertRaises(FirewallSnapshotError):
             encode_snapshot(snapshot)
 
+    def test_matching_absent_snapshot_is_current(self):
+        snapshot = build_firewall_snapshot({"nftables": []}, transaction_id="tx-match")
+        result = verify_snapshot_matches_ruleset(snapshot, {"nftables": []})
+        self.assertTrue(result["matches"])
+        self.assertFalse(result["stale"])
+        self.assertFalse(result["applied"])
+        self.assertFalse(result["mutated"])
+        self.assertFalse(result["restore_allowed"])
+
+    def test_new_target_table_makes_absent_snapshot_stale(self):
+        snapshot = build_firewall_snapshot({"nftables": []}, transaction_id="tx-absent")
+        current = owned_ruleset()
+        result = verify_snapshot_matches_ruleset(snapshot, current)
+        self.assertFalse(result["matches"])
+        self.assertTrue(result["stale"])
+        self.assertEqual(result["current_state"], "owned")
+
+    def test_changed_owned_chain_makes_snapshot_stale(self):
+        snapshot = build_firewall_snapshot(owned_ruleset(), transaction_id="tx-changed")
+        current = owned_ruleset()
+        current["nftables"][2]["chain"]["name"] = "changed_chain"
+        result = verify_snapshot_matches_ruleset(snapshot, current)
+        self.assertFalse(result["matches"])
+        self.assertTrue(result["stale"])
+
+    def test_changed_owned_rule_makes_snapshot_stale(self):
+        snapshot = build_firewall_snapshot(owned_ruleset(), transaction_id="tx-rule")
+        current = owned_ruleset()
+        current["nftables"][3]["rule"]["expr"] = [{"accept": None}]
+        result = verify_snapshot_matches_ruleset(snapshot, current)
+        self.assertFalse(result["matches"])
+        self.assertTrue(result["stale"])
+
+    def test_foreign_table_changes_do_not_affect_scoped_snapshot(self):
+        snapshot = build_firewall_snapshot(owned_ruleset(), transaction_id="tx-foreign")
+        current = owned_ruleset()
+        current["nftables"][-2]["table"]["comment"] = "changed external firewall"
+        result = verify_snapshot_matches_ruleset(snapshot, current)
+        self.assertTrue(result["matches"])
+        self.assertFalse(result["stale"])
+
+    def test_lost_ownership_marker_is_rejected(self):
+        snapshot = build_firewall_snapshot(owned_ruleset(), transaction_id="tx-marker")
+        current = owned_ruleset()
+        current["nftables"][1]["table"]["comment"] = "foreign owner"
+        with self.assertRaises(FirewallSnapshotError):
+            verify_snapshot_matches_ruleset(snapshot, current)
+
+    def test_malformed_current_ruleset_is_rejected(self):
+        snapshot = build_firewall_snapshot({"nftables": []}, transaction_id="tx-bad")
+        with self.assertRaises(FirewallSnapshotError):
+            verify_snapshot_matches_ruleset(snapshot, {"nftables": "bad"})
+
     def test_write_and_read_secure_snapshot(self):
         uid = os.geteuid()
         with tempfile.TemporaryDirectory() as directory:
