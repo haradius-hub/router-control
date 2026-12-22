@@ -68,6 +68,43 @@ class FirewallZonesPreflightTests(unittest.TestCase):
         with self.assertRaises(FirewallZonesPreflightError):
             inspect_zone_environment(policy(), runner=runner)
 
+    def test_malformed_chain_object_fails_closed(self):
+        runner = fake_runner(
+            links=[{"ifname": "enp1s0"}, {"ifname": "enp2s0"}],
+            ruleset={"nftables": [{"chain": "not-an-object"}]},
+        )
+        with self.assertRaises(FirewallZonesPreflightError):
+            inspect_zone_environment(policy(), runner=runner)
+
+    def test_regular_chain_with_incomplete_identity_fails_closed(self):
+        runner = fake_runner(
+            links=[{"ifname": "enp1s0"}, {"ifname": "enp2s0"}],
+            ruleset={"nftables": [
+                {"chain": {"family": "inet", "table": "filter", "name": ""}}
+            ]},
+        )
+        with self.assertRaises(FirewallZonesPreflightError):
+            inspect_zone_environment(policy(), runner=runner)
+
+    def test_regular_chain_with_complete_identity_is_inventory_only(self):
+        runner = fake_runner(
+            links=[{"ifname": "enp1s0"}, {"ifname": "enp2s0"}],
+            ruleset={"nftables": [
+                {"chain": {"family": "inet", "table": "filter", "name": "input"}}
+            ]},
+        )
+        result = inspect_zone_environment(policy(), runner=runner)
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["existing_base_chains"], [])
+
+    def test_malformed_nftables_entry_fails_closed(self):
+        runner = fake_runner(
+            links=[{"ifname": "enp1s0"}, {"ifname": "enp2s0"}],
+            ruleset={"nftables": ["not-an-object"]},
+        )
+        with self.assertRaises(FirewallZonesPreflightError):
+            inspect_zone_environment(policy(), runner=runner)
+
     def test_missing_interface_blocks_preflight(self):
         runner = fake_runner(
             links=[{"ifname": "enp1s0"}],
