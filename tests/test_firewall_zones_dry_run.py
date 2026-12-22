@@ -51,7 +51,9 @@ class FirewallZonesDryRunTests(unittest.TestCase):
 
     def test_report_contains_rendered_policy_and_traffic_matrix(self):
         report = build_zone_dry_run(policy(), runner=self.runner)
-        self.assertTrue(report["ready_for_manual_review"])
+        self.assertFalse(report["ready_for_manual_review"])
+        self.assertTrue(any("forward base chainy" in error
+                            for error in report["preflight"]["errors"]))
         self.assertIn("chain zone_forward", report["proposed_nftables"])
         lan_to_wan = next(item for item in report["traffic_policy"] if item["from"] == "lan" and item["to"] == "wan")
         lan_to_guest = next(item for item in report["traffic_policy"] if item["from"] == "lan" and item["to"] == "guest")
