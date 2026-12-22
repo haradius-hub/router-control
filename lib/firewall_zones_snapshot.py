@@ -5,6 +5,7 @@ This module only captures and verifies data. It never restores or applies rules.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
 import stat
@@ -180,7 +181,7 @@ def decode_snapshot(data: bytes) -> dict[str, Any]:
     snapshot = envelope["snapshot"]
     _validate_snapshot(snapshot)
     digest = hashlib.sha256(_canonical_json(snapshot)).hexdigest()
-    if not isinstance(envelope["sha256"], str) or not hashlib.compare_digest(
+    if not isinstance(envelope["sha256"], str) or not hmac.compare_digest(
         envelope["sha256"], digest
     ):
         raise FirewallSnapshotError("Kontrolní součet snapshotu nesouhlasí.")
