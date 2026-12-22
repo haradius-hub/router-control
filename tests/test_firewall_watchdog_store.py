@@ -266,7 +266,13 @@ class FirewallWatchdogStoreTests(unittest.TestCase):
                     directory, "journal.json",
                     expected_transaction_id="tx-store-001",
                     expected_state="PREPARED", new_state="ARMED",
-                    reason="armed", now=1001.0, expected_uid=uid,
+                    reason="armed", now=1001.0,
+                    fingerprint={
+                        "schema": 1, "family": "inet", "table": "router_control_zones",
+                        "sha256": "c" * 64, "object_count": 2,
+                        "application_allowed": False, "nftables_mutated": False,
+                    },
+                    expected_uid=uid,
                 )
                 update_watchdog_journal(
                     directory, "journal.json",
