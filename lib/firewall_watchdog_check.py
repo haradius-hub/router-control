@@ -77,3 +77,34 @@ def check_watchdog_journal(
         return _locked_report("journal_invalid")
     except (OSError, TypeError, ValueError, OverflowError):
         return _locked_report("journal_invalid")
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Diagnostic CLI for the systemd read-only checker."""
+    import argparse
+    import json
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--directory",
+        default="/var/lib/router-control/firewall-watchdog",
+        help="Root-owned journal directory (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--filename",
+        default="active.json",
+        help="Journal filename (default: %(default)s)",
+    )
+    args = parser.parse_args(argv)
+    report = check_watchdog_journal(args.directory, args.filename)
+    print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+    action = report.get("action")
+    if action in {"WAIT_FOR_ARM", "WAIT_FOR_CONFIRMATION", "NO_ACTION"}:
+        return 0
+    if action in {"ROLLBACK_REQUIRED", "CHECK_ROLLBACK_STATUS"}:
+        return 2
+    return 3
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
