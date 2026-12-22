@@ -1,3 +1,10 @@
+## 0.5.18
+
+- Zpřísněna validace boot ID a transaction ID; do journalu se ukládají kanonická UUID.
+- Ošetřeny nečíselné, nekonečné a nepřevoditelné časy i deadline, který kvůli přesnosti floatu neposune časové okno.
+- Rozšířeny testy selhání zápisu journalu, kontrolního čtení snapshotu/journalu, kolize aktivní transakce a neplatných vstupů.
+- Při selhání přípravy se nikdy nevrací povolení k aplikaci nftables; případný snapshot bez journalu zůstává zachován k ruční kontrole.
+
 ## 0.5.17
 
 - Přidán fail-closed koordinátor přípravy firewallové transakce: vytvoření a kontrolní načtení omezeného snapshotu a journalu PREPARED.
