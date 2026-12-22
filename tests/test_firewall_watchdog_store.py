@@ -209,7 +209,7 @@ class FirewallWatchdogStoreTests(unittest.TestCase):
             self.assertEqual(evidence["transaction_id"], "tx-store-001")
             self.assertEqual(evidence["snapshot_id"], "snapshot-store-001")
             self.assertEqual(evidence["boot_id"], BOOT)
-            self.assertEqual(evidence["journal_schema"], 1)
+            self.assertEqual(evidence["journal_schema"], 2)
             self.assertEqual(evidence["sha256"], "b" * 64)
             self.assertEqual(os.stat(os.path.join(directory, "journal.json")).st_mode & 0o777, 0o600)
             self.assertEqual(os.stat(os.path.join(directory, "journal.json.lock")).st_mode & 0o777, 0o600)
