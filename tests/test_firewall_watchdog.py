@@ -46,6 +46,10 @@ class FirewallWatchdogTests(unittest.TestCase):
             validate_watchdog_journal(journal(state="APPLY_NOW"))
         with self.assertRaises(WatchdogJournalError):
             validate_watchdog_journal(journal(reason="run shell"))
+        with self.assertRaises(WatchdogJournalError):
+            validate_watchdog_journal(journal(state=[]))
+        with self.assertRaises(WatchdogJournalError):
+            validate_watchdog_journal(journal(reason=[]))
 
     def test_invalid_time_values_are_rejected(self):
         for value in (True, float("nan"), float("inf"), -1, "1100"):
