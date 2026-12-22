@@ -126,7 +126,21 @@ obnovit firewall. Read-only checker může pouze bezpečně identifikovat
 transakci vyžadující rollback a vyhlásit ROLLBACK_REQUIRED nebo
 FAILED_LOCKED.
 
-## 8. První read-only implementační krok (0.5.12)\n\nModul lib/firewall_watchdog.py obsahuje čistě funkční validaci struktury journalu a vyhodnocení stavu. Nečte ani nezapisuje soubory, nespouští systemd, nečte nftables a neprovádí rollback. Umí pouze vrátit WAIT_FOR_CONFIRMATION, WAIT_FOR_ARM, ROLLBACK_REQUIRED nebo bezpečné terminální rozhodnutí. Výsledek výslovně uvádí journal_changed=False, nftables_mutated=False a rollback_executed=False.\n\nTento krok ověřuje pouze logiku stavového rozhodování v unit testech. Neprokazuje funkčnost watchdogu na běžícím systému.\n\n## 9. Zakázané chování
+## 8. První read-only implementační krok (0.5.12)
+
+Modul `lib/firewall_watchdog.py` obsahuje čistě funkční validaci struktury journalu a vyhodnocení stavu. Nečte ani nezapisuje soubory, nespouští systemd, nečte nftables a neprovádí rollback. Umí pouze vrátit `WAIT_FOR_CONFIRMATION`, `WAIT_FOR_ARM`, `ROLLBACK_REQUIRED` nebo bezpečné terminální rozhodnutí. Výsledek výslovně uvádí `journal_changed=False`, `nftables_mutated=False` a `rollback_executed=False`.
+
+Tento krok ověřuje pouze logiku stavového rozhodování v unit testech. Neprokazuje funkčnost watchdogu na běžícím systému.
+
+## 9. Root-only úložiště journalu (0.5.13)
+
+Modul `lib/firewall_watchdog_store.py` přidává bezpečné vytvoření a čtení watchdog journalu. Používá adresář vlastněný očekávaným UID s právy `0700`, soubor s právy `0600`, kontrolu vlastníka a typu souboru, `O_NOFOLLOW`, limit velikosti, kanonický JSON a SHA-256 kontrolní součet. Duplicitní JSON klíče, neplatné schéma, poškozený obsah a nebezpečné cesty jsou odmítnuty.
+
+Zápis je create-only: dočasný soubor je vytvořen exkluzivně, synchronizován a atomicky publikován hard-linkem. Existující journal se nikdy nepřepisuje. Tato verze záměrně neumí aktualizovat stav journalu. Zámek a atomické přechody stavů budou samostatným krokem; samotný kontrolní součet není autentizace proti rootovi.
+
+Úložiště nečte ani nemění nftables, nespouští systemd a neprovádí rollback.
+
+## 10. Zakázané chování
 
 - žádné flush ruleset;
 - žádné mazání nebo přepis cizích nftables objektů;
