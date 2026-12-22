@@ -206,3 +206,29 @@ Timer pouze opakovaně spouští read-only kontrolu. Neaktivuje firewall
 transakci, nemění journal, nepotvrzuje transakci, neprovádí rollback
 a nedokazuje dostupnost management spojení. Před nasazením na FUTRO je
 nutná kontrola skutečného chování systemd a oprávnění v testovacím prostředí.
+
+
+## 12. Příprava firewallové transakce (0.5.17)
+
+Modul `lib/firewall_transaction.py` propojuje existující omezený snapshot
+`inet router_control_zones` s watchdog journalem. Příprava nejprve vytvoří
+snapshot pod ID transakce, bezpečně jej uloží a znovu načte. Teprve poté
+vytvoří create-only journal ve stavu `PREPARED`; následně znovu načte oba
+záznamy a ověří shodu ID transakce a snapshotu. Snapshot i journal používají
+samostatné root-owned adresáře s právy 0700 a soubory 0600.
+
+Při chybě zápisu journalu může zůstat osamocený snapshot. Ten se automaticky
+nemaže: jde o bezpečnější variantu než riskovat odstranění důkazu nebo
+přepsání existujících dat. Existující `active.json`, neznámé vlastnictví
+tabulek, neplatný boot ID, čas nebo nesoulad kontrolního čtení přípravu
+zastaví. V žádném chybovém případě tato fáze nepovoluje aplikaci pravidel.
+
+Výstup vždy uvádí `application_allowed=false`, `watchdog_armed=false` a
+`nftables_mutated=false`. Přechod do `ARMED` záměrně není implementován:
+současná systemd jednotka je pouze read-only checker, nikoli rollback worker.
+Dokud nebude nezávislý rollback worker skutečně připraven a jeho dostupnost
+ověřitelná, nesmí být firewallová transakce aplikována.
+
+Tato fáze nevolá `nft`, neprovádí preflight/apply, nespouští systemd a
+neprovádí rollback. Nejde o potvrzení bezpečnosti runtime prostředí ani
+o povolení použití na FUTRO.
