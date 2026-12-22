@@ -37,9 +37,10 @@ spoléhat na starší dry-run. Musí ověřit:
 - že management cesta má úplnou explicitní konfiguraci a lze ji ověřit
   nezávislým klientem.
 
-První bezpečný profil bude záměrně konzervativní: pokud existují cizí
-`forward` base chainy, jejichž vzájemné působení nelze prokazatelně vyhodnotit,
-transakce se zablokuje. Pouhý fakt, že lze přidat další base chain, není
+První bezpečný profil je záměrně konzervativní: pokud existuje jakýkoli
+`forward` base chain mimo budoucí ověřený vlastnický rozsah router-control,
+transakce se zablokuje. Neúplný nebo neznámý záznam base chainu rovněž
+znamená odmítnutí. Pouhý fakt, že lze přidat další base chain, není
 důkazem kompatibility. Verdikt `nft -c` ověřuje syntaxi a konzistenci
 konfigurace, nikoli síťovou bezpečnost ani dostupnost správy.
 
