@@ -1,4 +1,4 @@
-""""Read-only preflight for multi-zone firewall drafts; never changes the host."""
+"""Read-only preflight for multi-zone firewall drafts; never changes the host."""
 from __future__ import annotations
 
 import argparse
