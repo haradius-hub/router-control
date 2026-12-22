@@ -48,13 +48,25 @@ class FirewallZonesPreflightTests(unittest.TestCase):
             ]},
         )
         result = inspect_zone_environment(policy(), runner=runner)
-        self.assertTrue(result["ready"])
+        self.assertFalse(result["ready"])
         self.assertEqual(result["existing_forward_chains"][0]["name"], "forward")
+        self.assertTrue(any("forward base chainy" in error for error in result["errors"]))
         self.assertFalse(result["applied"])
         self.assertFalse(result["mutated"])
         self.assertEqual(runner.calls, [
             ["ip", "-j", "link", "show"], ["nft", "-j", "list", "ruleset"]
         ])
+
+    def test_malformed_forward_base_chain_fails_closed(self):
+        runner = fake_runner(
+            links=[{"ifname": "enp1s0"}, {"ifname": "enp2s0"}],
+            ruleset={"nftables": [
+                {"chain": {"family": "inet", "table": "filter", "name": "forward",
+                           "hook": "forward", "policy": "drop"}}
+            ]},
+        )
+        with self.assertRaises(FirewallZonesPreflightError):
+            inspect_zone_environment(policy(), runner=runner)
 
     def test_missing_interface_blocks_preflight(self):
         runner = fake_runner(
