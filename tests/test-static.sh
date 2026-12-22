@@ -215,3 +215,9 @@ grep -q 'CapabilityBoundingSet=' "$ROOT_DIR/systemd/router-control-firewall-watc
 grep -q 'NoNewPrivileges=yes' "$ROOT_DIR/systemd/router-control-firewall-watchdog.service"
 grep -q 'OnUnitActiveSec=10s' "$ROOT_DIR/systemd/router-control-firewall-watchdog.timer"
 grep -q 'ROLLBACK_REQUIRED' "$ROOT_DIR/lib/firewall_watchdog_check.py"
+
+[[ -f "$ROOT_DIR/lib/firewall_transaction.py" ]]
+[[ -f "$ROOT_DIR/tests/test_firewall_transaction.py" ]]
+grep -q 'def prepare_firewall_transaction' "$ROOT_DIR/lib/firewall_transaction.py"
+grep -q 'application_allowed' "$ROOT_DIR/lib/firewall_transaction.py"
+grep -q 'watchdog_rollback_worker_not_implemented' "$ROOT_DIR/lib/firewall_transaction.py"
