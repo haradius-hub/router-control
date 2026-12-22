@@ -575,3 +575,21 @@ Jde zatím pouze o specifikaci. **Aplikace pravidel, watchdog ani rollback
 nejsou implementovány.** Zvlášť důležité je, že samotný název tabulky
 neprokazuje vlastnictví a že neznámé cizí forward chainy mají vést k odmítnutí
 změny, nikoli k automatickému slučování pravidel.
+
+
+## Kontrola vlastnictví zónové tabulky (0.5.5)
+
+Modul `lib/firewall_zones_ownership.py` provádí pouze read-only klasifikaci
+cílové tabulky `inet router_control_zones`. Samotný název tabulky nikdy
+neprokazuje vlastnictví. Inspector rozlišuje neexistující tabulku, tabulku
+bez markeru, cizí komentář, neznámou verzi markeru, chybný marker a přesný
+podporovaný vlastnický marker.
+
+Předpokládaný marker první verze je
+`router-control;owner=router-control;schema=1`. Jeho přítomnost pouze
+identifikuje tabulku jako vlastněnou podle tohoto schématu; **nepovoluje
+aplikaci ani změnu firewallu**. Existující tabulka bez markeru nebo s
+neznámým markerem se odmítne a nikdy se automaticky nepřevezme.
+Předletová kontrola tuto klasifikaci používá a blokuje všechny existující
+cílové tabulky, včetně správně označené vlastní tabulky, dokud nebude
+samostatně dokončen a otestován transakční mechanismus.
