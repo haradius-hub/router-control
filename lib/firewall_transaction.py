@@ -95,7 +95,7 @@ def prepare_firewall_transaction(
             f"{MAX_CONFIRMATION_WINDOW} sekund."
         )
     deadline = timestamp + confirmation_window
-    if not math.isfinite(deadline):
+    if not math.isfinite(deadline) or deadline <= timestamp:
         raise FirewallTransactionError("Deadline transakce není platný.")
     if type(expected_uid) is not int or expected_uid < 0:
         raise FirewallTransactionError("Neplatné UID úložiště.")
