@@ -111,15 +111,29 @@ def inspect_zone_environment(
                     tables.append({"family": family, "name": name})
                     table_keys.add(key)
         chain = entry.get("chain")
-        if not isinstance(chain, dict) or not isinstance(chain.get("hook"), str):
+        if not isinstance(chain, dict) or "hook" not in chain:
             continue
+        family, table_name, chain_name = (
+            chain.get("family"), chain.get("table"), chain.get("name")
+        )
+        hook, priority, policy_value = (
+            chain.get("hook"), chain.get("prio"), chain.get("policy")
+        )
+        if (not all(isinstance(value, str) and value for value in
+                    (family, table_name, chain_name, hook))
+                or type(priority) is not int
+                or (policy_value is not None and policy_value not in ("accept", "drop"))):
+            raise FirewallZonesPreflightError(
+                "Neúplný nebo nepodporovaný záznam base chainu; "
+                "kompatibilitu firewallu nelze bezpečně určit."
+            )
         item = {
-            "family": chain.get("family"),
-            "table": chain.get("table"),
-            "name": chain.get("name"),
-            "hook": chain.get("hook"),
-            "priority": chain.get("prio"),
-            "policy": chain.get("policy"),
+            "family": family,
+            "table": table_name,
+            "name": chain_name,
+            "hook": hook,
+            "priority": priority,
+            "policy": policy_value,
         }
         base_chains.append(item)
         if item["hook"] == "forward":
@@ -133,6 +147,11 @@ def inspect_zone_environment(
         errors.append(
             "Cílová tabulka inet router_control_zones již existuje "
             f"(stav vlastnictví: {ownership['status']}); převzetí ani aplikace nejsou povoleny."
+        )
+    if forward_chains:
+        errors.append(
+            "Byly nalezeny existující forward base chainy; jejich vzájemné "
+            "působení není v této fázi automaticky podporováno. Aplikace je zablokována."
         )
 
     return {
