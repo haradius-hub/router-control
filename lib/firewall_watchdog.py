@@ -46,7 +46,7 @@ def validate_watchdog_journal(journal: Any) -> dict[str, Any]:
         value = journal[field]
         if not isinstance(value, str) or not value or len(value) > 128:
             raise WatchdogJournalError(f"Neplatné pole journalu: {field}.")
-    if journal["state"] not in WATCHDOG_STATES:
+    if not isinstance(journal["state"], str) or journal["state"] not in WATCHDOG_STATES:
         raise WatchdogJournalError("Neznámý stav watchdog journalu.")
     if not isinstance(journal["boot_id"], str):
         raise WatchdogJournalError("Neplatný boot ID.")
