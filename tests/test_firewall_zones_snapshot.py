@@ -13,6 +13,7 @@ from lib.firewall_zones_snapshot import (
     encode_snapshot,
     read_snapshot,
     write_snapshot,
+    verify_snapshot_matches_ruleset,
 )
 
 
