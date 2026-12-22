@@ -22,6 +22,12 @@ def journal(**overrides):
         "deadline_at": 1100.0,
         "last_transition_at": 1001.0,
         "reason": "armed",
+        "fingerprint_evidence": {
+            "schema": 1, "family": "inet", "table": "router_control_zones",
+            "sha256": "a" * 64, "object_count": 2,
+            "transaction_id": "tx-001", "snapshot_id": "snapshot-001",
+            "boot_id": BOOT, "journal_schema": 1,
+        },
     }
     value.update(overrides)
     return value
@@ -89,7 +95,7 @@ class FirewallWatchdogTests(unittest.TestCase):
 
     def test_prepared_state_waits_for_arm(self):
         result = evaluate_watchdog_journal(
-            journal(state="PREPARED", reason="prepared"),
+            journal(state="PREPARED", reason="prepared", fingerprint_evidence=None),
             current_boot_id=BOOT, now=1050,
         )
         self.assertEqual(result["action"], "WAIT_FOR_ARM")
