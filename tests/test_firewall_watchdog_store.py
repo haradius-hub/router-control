@@ -205,8 +205,30 @@ class FirewallWatchdogStoreTests(unittest.TestCase):
             self.assertEqual(stored["state"], "ARMED")
             self.assertEqual(stored["reason"], "armed")
             self.assertEqual(stored["last_transition_at"], 1001.0)
+            evidence = stored["fingerprint_evidence"]
+            self.assertEqual(evidence["transaction_id"], "tx-store-001")
+            self.assertEqual(evidence["snapshot_id"], "snapshot-store-001")
+            self.assertEqual(evidence["boot_id"], BOOT)
+            self.assertEqual(evidence["journal_schema"], 1)
+            self.assertEqual(evidence["sha256"], "b" * 64)
             self.assertEqual(os.stat(os.path.join(directory, "journal.json")).st_mode & 0o777, 0o600)
             self.assertEqual(os.stat(os.path.join(directory, "journal.json.lock")).st_mode & 0o777, 0o600)
+
+    def test_arm_without_fingerprint_is_rejected(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as directory:
+            self._create_transition_fixture(directory, uid)
+            with mock.patch("os.geteuid", return_value=uid):
+                with self.assertRaises(WatchdogJournalStoreError):
+                    update_watchdog_journal(
+                        directory, "journal.json",
+                        expected_transaction_id="tx-store-001",
+                        expected_state="PREPARED", new_state="ARMED",
+                        reason="armed", now=1001.0, expected_uid=uid,
+                    )
+            stored = read_watchdog_journal(directory, "journal.json", expected_uid=uid)
+            self.assertEqual(stored["state"], "PREPARED")
+            self.assertIsNone(stored["fingerprint_evidence"])
 
     def test_stale_state_and_wrong_transaction_are_rejected(self):
         uid = os.geteuid()
