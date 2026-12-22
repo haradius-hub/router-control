@@ -1,6 +1,6 @@
 # Model nezávislého watchdogu firewallové transakce
 
-**Stav: částečná implementace. Read-only checker je implementován; systemd watchdog a rollback worker nejsou implementovány.**
+**Stav: částečná implementace. Read-only checker i jeho systemd service/timer jsou připraveny; rollback worker není implementován.**
 
 Tento dokument stanovuje bezpečnostní požadavky pro budoucí watchdog.
 Nesmí být považován za povolení k aplikaci firewallových pravidel.
@@ -180,3 +180,29 @@ systémový čas a nezměněný obsah journalu po kontrole.
 Tato implementace je knihovní kontrolní krok, nikoli samostatná systemd
 služba nebo timer. Neprokazuje funkčnost watchdogu po pádu procesu či
 restartu systému a sama o sobě nepovoluje aplikaci firewallových pravidel.
+
+
+## 11. Systemd read-only kontrola (0.5.16)
+
+Přidány jednotky `router-control-firewall-watchdog.service` a
+`router-control-firewall-watchdog.timer`. Service je jednorázová a spouští
+pouze diagnostické CLI modulu `lib.firewall_watchdog_check`. Timer první
+kontrolu naplánuje 15 sekund po startu a další kontroly po 10 sekundách.
+
+Service používá pevnou cestu k instalaci a journalu, běží jako root bez
+capabilities, s `NoNewPrivileges`, read-only systémem souborů,
+izolovaným dočasným adresářem a bez síťových rodin socketů. Nemá přístup
+k nftables ani možnost spouštět externí příkazy. Výstup JSON zapisuje do
+systemd journalu. Exit kódy rozlišují běžný stav (0), nutnost rollbacku
+nebo kontrolu rollbacku (2) a bezpečné zastavení pro administrátora (3).
+
+Jednotky jsou součástí release archivu, ale nejsou automaticky povolovány
+ani spouštěny instalací. Provozní nasazení vyžaduje předem připravený
+root-owned adresář `/var/lib/router-control/firewall-watchdog` s právy
+0700 a existující instalaci v `/opt/router-control`. Pokud podmínky
+nejsou splněny, systemd službu přeskočí nebo skončí bezpečnou chybou.
+
+Timer pouze opakovaně spouští read-only kontrolu. Neaktivuje firewall
+transakci, nemění journal, nepotvrzuje transakci, neprovádí rollback
+a nedokazuje dostupnost management spojení. Před nasazením na FUTRO je
+nutná kontrola skutečného chování systemd a oprávnění v testovacím prostředí.
