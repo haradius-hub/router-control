@@ -101,6 +101,29 @@ Rollback musí být idempotentní, logovatelný a ověřitelný. Po obnově se
 porovná výsledný obsah spravovaného objektu se snapshotem. Pokud ověření
 selže, nesmí program tvrdit, že rollback uspěl.
 
+### 4.1 Snapshot v0.5.9 – omezený rozsah a bezpečné uložení
+
+Implementace `lib/firewall_zones_snapshot.py` vytváří pouze datový snapshot;
+neobsahuje obnovu ani příkazy pro změnu nftables. Snapshot smí zachytit
+výhradně tabulku `inet router_control_zones` s přesným markerem
+`router-control;owner=router-control;schema=1`, nebo výslovně zaznamenat,
+že tabulka před transakcí neexistovala. Cizí, neoznačená či neznámá tabulka
+je důvodem k odmítnutí.
+
+Při existující vlastní tabulce se ukládají jen její objekty; metainfo a
+objekty jiných tabulek se vynechají. Obálka obsahuje SHA-256 nad kanonickým
+JSON snapshotu. Kontrolní součet chrání před náhodným poškozením, nikoli
+před útočníkem s možností přepsat snapshot i jeho hash.
+
+Ukládání je create-only: existující soubor se nikdy nepřepisuje. Cílový
+adresář musí již existovat, být vlastněný očekávaným UID a mít přesná práva
+`0700`; soubor má práva `0600`. Zápis probíhá přes dočasný soubor,
+`fsync` a atomické vytvoření cílového jména bez přepsání existujícího
+souboru. Čtení odmítá symlinky, ne-regulární soubory, nesprávného vlastníka,
+práva nebo překročení limitu velikosti.
+
+Tato fáze neprovádí rollback, nemaže tabulku a neaplikuje žádná pravidla.
+
 ## 5. Watchdog a ochrana administrační cesty
 
 Watchdog nesmí být pouze vlákno nebo časovač uvnitř procesu, který provádí
