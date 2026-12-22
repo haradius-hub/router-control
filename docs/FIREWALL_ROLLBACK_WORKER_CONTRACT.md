@@ -32,9 +32,12 @@ The existing snapshot records the state before a transaction. It does not
 prove what the worker is about to replace. A snapshot hash alone is therefore
 not sufficient authorization to restore.
 
-Before a worker can be implemented, the transaction design must add an
-immutable, transaction-bound description of the exact state produced by the
-successful apply:
+The journal now supports a transaction-bound fingerprint evidence field.
+The `PREPARED` journal stores it as null. A transition to `ARMED` must attach
+and durably read back the evidence in the same atomic journal replacement.
+The evidence contains the exact state identity and binding fields below.
+This is storage and validation groundwork only; no apply caller or worker is
+enabled.
 
 - transaction ID and snapshot ID;
 - exact target table identity and ownership marker;
@@ -43,8 +46,13 @@ successful apply:
 - the supported nftables JSON/schema compatibility version;
 - the boot ID and the deadline model used by the watchdog.
 
-The fingerprint must be persisted atomically and read back before the
-transaction can enter a state from which rollback is permitted. It must be
+The journal validator rejects active/rollback states without evidence and
+rejects evidence whose transaction, snapshot, boot ID or schema binding does
+not match. The transition API accepts fingerprint data only for
+`PREPARED` → `ARMED`. The current implementation does not itself execute or
+authorize nftables apply; it also cannot prove that a supplied fingerprint
+was captured from a live post-apply ruleset. That proof remains a required
+worker/integration gate. It must be
 bound to the same transaction and snapshot. It must not be a value supplied
 by the web UI or copied from an untrusted request.
 
@@ -172,8 +180,8 @@ Runtime validation on FUTRO remains a separate required acceptance gate.
 
 ## 8. Implementation gates
 
-1. Extend the journal/snapshot contract and add strict validation tests.
-2. Define and test canonical target-table fingerprinting.
+1. Extend the journal contract and add strict validation tests (storage groundwork now exists; integration proof remains open).
+2. Define and test canonical target-table fingerprinting (read-only helper exists).
 3. Define the supported nftables object/expression allowlist and atomic batch
    semantics for the minimum supported nftables versions.
 4. Implement a dry-run restore planner that emits no system changes.
