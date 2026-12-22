@@ -36,7 +36,7 @@ def validate_watchdog_journal(journal: Any) -> dict[str, Any]:
     """Validate a complete journal and return a shallow defensive copy."""
     fields = {
         "schema", "transaction_id", "state", "snapshot_id", "boot_id",
-        "created_at", "deadline_at", "last_transition_at", "reason",
+        "created_at", "deadline_at", "last_transition_at", "reason", "fingerprint_evidence",
     }
     if not isinstance(journal, dict) or set(journal) != fields:
         raise WatchdogJournalError("Journal nemá přesně očekávaná pole.")
@@ -62,6 +62,30 @@ def validate_watchdog_journal(journal: Any) -> dict[str, Any]:
         raise WatchdogJournalError("Časové údaje journalu nejsou konzistentní.")
     if not isinstance(journal["reason"], str) or journal["reason"] not in _REASON_CODES:
         raise WatchdogJournalError("Neznámý důvod stavu journalu.")
+    evidence = journal["fingerprint_evidence"]
+    required_states = {"ARMED", "COMMITTED", "ROLLBACK_REQUIRED", "ROLLING_BACK", "ROLLED_BACK"}
+    if evidence is None:
+        if journal["state"] in required_states:
+            raise WatchdogJournalError("Aktivní transakci chybí fingerprint evidence.")
+    else:
+        expected = {"schema", "family", "table", "sha256", "object_count", "transaction_id", "snapshot_id", "boot_id", "journal_schema"}
+        if not isinstance(evidence, dict) or set(evidence) != expected:
+            raise WatchdogJournalError("Fingerprint evidence nemá přesná pole.")
+        digest = evidence.get("sha256")
+        if (
+            type(evidence.get("schema")) is not int or evidence["schema"] != 1
+            or evidence.get("family") != "inet"
+            or evidence.get("table") != "router_control_zones"
+            or not isinstance(digest, str) or len(digest) != 64
+            or any(ch not in "0123456789abcdef" for ch in digest)
+            or type(evidence.get("object_count")) is not int or evidence["object_count"] < 1
+            or evidence.get("transaction_id") != journal["transaction_id"]
+            or evidence.get("snapshot_id") != journal["snapshot_id"]
+            or evidence.get("boot_id") != journal["boot_id"]
+            or type(evidence.get("journal_schema")) is not int
+            or evidence["journal_schema"] != WATCHDOG_SCHEMA
+        ):
+            raise WatchdogJournalError("Fingerprint evidence není svázána s journalem.")
     return dict(journal)
 
 
