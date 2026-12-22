@@ -1,0 +1,152 @@
+import os
+import tempfile
+import unittest
+from unittest import mock
+
+from lib.firewall_watchdog import WatchdogJournalError
+from lib.firewall_watchdog_check import check_watchdog_journal
+from lib.firewall_watchdog_store import write_watchdog_journal
+
+BOOT = "12345678-1234-5678-1234-567812345678"
+
+
+def journal(**overrides):
+    value = {
+        "schema": 1,
+        "transaction_id": "tx-check-001",
+        "state": "ARMED",
+        "snapshot_id": "snapshot-check-001",
+        "boot_id": BOOT,
+        "created_at": 1000.0,
+        "deadline_at": 1100.0,
+        "last_transition_at": 1001.0,
+        "reason": "armed",
+    }
+    value.update(overrides)
+    return value
+
+
+class FirewallWatchdogCheckTests(unittest.TestCase):
+    def _write(self, directory, uid, value=None):
+        with mock.patch("os.geteuid", return_value=uid):
+            write_watchdog_journal(
+                directory, "journal.json", value or journal(), expected_uid=uid
+            )
+
+    def test_valid_journal_is_reported_read_only(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as directory:
+            self._write(directory, uid)
+            with mock.patch("os.geteuid", return_value=uid):
+                result = check_watchdog_journal(
+                    directory, "journal.json", current_boot_id=BOOT,
+                    now=1050, expected_uid=uid,
+                )
+            self.assertEqual(result["action"], "WAIT_FOR_CONFIRMATION")
+            self.assertEqual(result["transaction_id"], "tx-check-001")
+            self.assertFalse(result["journal_changed"])
+            self.assertFalse(result["nftables_mutated"])
+            self.assertFalse(result["rollback_executed"])
+
+    def test_expired_deadline_only_requests_rollback(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as directory:
+            self._write(directory, uid)
+            with mock.patch("os.geteuid", return_value=uid):
+                result = check_watchdog_journal(
+                    directory, "journal.json", current_boot_id=BOOT,
+                    now=1100, expected_uid=uid,
+                )
+            self.assertEqual(result["action"], "ROLLBACK_REQUIRED")
+            self.assertEqual(result["reason"], "deadline_expired")
+            self.assertFalse(result["rollback_executed"])
+            self.assertFalse(result["journal_changed"])
+
+    def test_changed_boot_only_requests_rollback(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as directory:
+            self._write(directory, uid)
+            with mock.patch("os.geteuid", return_value=uid):
+                result = check_watchdog_journal(
+                    directory, "journal.json",
+                    current_boot_id="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                    now=1050, expected_uid=uid,
+                )
+            self.assertEqual(result["action"], "ROLLBACK_REQUIRED")
+            self.assertEqual(result["reason"], "boot_changed")
+            self.assertFalse(result["rollback_executed"])
+
+    def test_corrupt_or_missing_journal_fails_closed(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as directory:
+            with mock.patch("os.geteuid", return_value=uid):
+                missing = check_watchdog_journal(
+                    directory, "missing.json", current_boot_id=BOOT,
+                    now=1050, expected_uid=uid,
+                )
+            self.assertEqual(missing["action"], "STOP_AND_REQUIRE_ADMIN")
+            self.assertFalse(missing["journal_changed"])
+            self._write(directory, uid)
+            with open(os.path.join(directory, "journal.json"), "wb") as handle:
+                handle.write(b"{broken")
+            with mock.patch("os.geteuid", return_value=uid):
+                corrupt = check_watchdog_journal(
+                    directory, "journal.json", current_boot_id=BOOT,
+                    now=1050, expected_uid=uid,
+                )
+            self.assertEqual(corrupt["state"], "FAILED_LOCKED")
+            self.assertEqual(corrupt["reason"], "journal_invalid")
+
+    def test_missing_or_invalid_boot_id_fails_closed(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as directory:
+            self._write(directory, uid)
+            with mock.patch("os.geteuid", return_value=uid):
+                invalid = check_watchdog_journal(
+                    directory, "journal.json", current_boot_id="not-a-uuid",
+                    now=1050, expected_uid=uid,
+                )
+                self.assertEqual(invalid["action"], "STOP_AND_REQUIRE_ADMIN")
+                with mock.patch(
+                    "lib.firewall_watchdog_check._read_current_boot_id",
+                    side_effect=WatchdogJournalError("missing"),
+                ):
+                    unavailable = check_watchdog_journal(
+                        directory, "journal.json", now=1050, expected_uid=uid,
+                    )
+            self.assertEqual(unavailable["state"], "FAILED_LOCKED")
+
+    def test_unavailable_system_time_fails_closed(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as directory:
+            self._write(directory, uid)
+            with mock.patch("os.geteuid", return_value=uid):
+                with mock.patch(
+                    "lib.firewall_watchdog_check._read_current_time",
+                    side_effect=WatchdogJournalError("clock"),
+                ):
+                    result = check_watchdog_journal(
+                        directory, "journal.json", current_boot_id=BOOT,
+                        expected_uid=uid,
+                    )
+            self.assertEqual(result["action"], "STOP_AND_REQUIRE_ADMIN")
+            self.assertEqual(result["state"], "FAILED_LOCKED")
+
+    def test_checker_does_not_change_journal_bytes(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as directory:
+            self._write(directory, uid)
+            path = os.path.join(directory, "journal.json")
+            with open(path, "rb") as handle:
+                before = handle.read()
+            with mock.patch("os.geteuid", return_value=uid):
+                check_watchdog_journal(
+                    directory, "journal.json", current_boot_id=BOOT,
+                    now=1050, expected_uid=uid,
+                )
+            with open(path, "rb") as handle:
+                after = handle.read()
+            self.assertEqual(after, before)
+
+if __name__ == "__main__":
+    unittest.main()
