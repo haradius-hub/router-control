@@ -1,3 +1,11 @@
+## 0.5.19
+
+- Přidán read-only fingerprint kompletní vlastněné nftables tabulky `inet router_control_zones` s kanonickým JSON a SHA-256.
+- Fingerprint odmítá chybějící či cizí vlastnický marker, nejednoznačné položky a nepodporované objekty cílové tabulky.
+- Změna spravované tabulky změní fingerprint; změny nesouvisejících tabulek jej neovlivní.
+- Přidány unit testy a zahrnutí modulu, testů a rollback kontraktu do release archivu.
+- Fingerprint se zatím pouze počítá; není uložen v transakčním journalu a nepovoluje aplikaci ani rollback.
+
 ## 0.5.18
 
 - Zpřísněna validace boot ID a transaction ID; do journalu se ukládají kanonická UUID.
