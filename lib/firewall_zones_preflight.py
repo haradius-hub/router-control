@@ -8,6 +8,10 @@ from pathlib import Path
 from typing import Callable, Any
 
 from lib.firewall_zones import validate_zones
+from lib.firewall_zones_ownership import (
+    OwnershipInspectionError,
+    inspect_ruleset_ownership,
+)
 
 
 class FirewallZonesPreflightError(RuntimeError):
@@ -83,7 +87,13 @@ def inspect_zone_environment(
             "Výstup nftables nemá očekávanou strukturu JSON."
         )
 
-    table_collision = False
+    try:
+        ownership = inspect_ruleset_ownership(ruleset)
+    except OwnershipInspectionError as exc:
+        raise FirewallZonesPreflightError(
+            f"Vlastnictví cílové nftables tabulky nelze bezpečně určit: {exc}"
+        ) from exc
+    table_collision = ownership["status"] != "absent"
     tables = []
     table_keys = set()
     base_chains = []
@@ -100,10 +110,7 @@ def inspect_zone_environment(
                 if key not in table_keys:
                     tables.append({"family": family, "name": name})
                     table_keys.add(key)
-            if family == "inet" and name == "router_control_zones":
-                table_collision = True
-
-        chain = entry.get("chain")
+         chain = entry.get("chain")
         if not isinstance(chain, dict) or not isinstance(chain.get("hook"), str):
             continue
         item = {
@@ -124,7 +131,8 @@ def inspect_zone_environment(
         errors.append("Chybí síťová rozhraní: " + ", ".join(missing))
     if table_collision:
         errors.append(
-            "Tabulka inet router_control_zones již existuje; automatické převzetí není povoleno."
+            "Cílová tabulka inet router_control_zones již existuje "
+            f"(stav vlastnictví: {ownership['status']}); převzetí ani aplikace nejsou povoleny."
         )
 
     return {
@@ -133,6 +141,7 @@ def inspect_zone_environment(
         "required_interfaces": sorted(required),
         "missing_interfaces": missing,
         "table_collision": table_collision,
+        "table_ownership": ownership,
         "existing_tables": tables,
         "existing_base_chains": base_chains,
         "existing_forward_chains": forward_chains,
