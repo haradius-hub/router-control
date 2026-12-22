@@ -577,7 +577,7 @@ neprokazuje vlastnictví a že neznámé cizí forward chainy mají vést k odm�
 změny, nikoli k automatickému slučování pravidel.
 
 
-## Kontrola vlastnictví zónové tabulky (0.5.5)
+## Kontrola vlastnictví zónové tabulky (0.5.6)
 
 Modul `lib/firewall_zones_ownership.py` provádí pouze read-only klasifikaci
 cílové tabulky `inet router_control_zones`. Samotný název tabulky nikdy
@@ -593,3 +593,9 @@ neznámým markerem se odmítne a nikdy se automaticky nepřevezme.
 Předletová kontrola tuto klasifikaci používá a blokuje všechny existující
 cílové tabulky, včetně správně označené vlastní tabulky, dokud nebude
 samostatně dokončen a otestován transakční mechanismus.
+
+
+Verze 0.5.6 navíc odmítá neúplné nebo chybně typované objekty `table`
+ve výstupu nftables JSON. Testy pokrývají také realistickou strukturu
+výstupu obsahující metainformace, jiné tabulky a chainy, aby se kontrola
+vlastnictví neopírala o zjednodušený testovací formát.
