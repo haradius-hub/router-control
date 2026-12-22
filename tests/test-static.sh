@@ -198,6 +198,12 @@ grep -q 'test_rollback_is_noop_because_dry_run_does_not_mutate' "$ROOT_DIR/tests
 
 [[ -f "$ROOT_DIR/docs/FIREWALL_TRANSACTION_MODEL.md" ]]
 grep -q 'FAILED_LOCKED' "$ROOT_DIR/docs/FIREWALL_TRANSACTION_MODEL.md"
-grep -q 'nezávislým potvrzením' "$ROOT_DIR/docs/FIREWALL_TRANSACTION_MODEL.md"
+grep -q 'nové nezávislé spojení' "$ROOT_DIR/docs/FIREWALL_TRANSACTION_MODEL.md"
 grep -q 'flush ruleset' "$ROOT_DIR/docs/FIREWALL_TRANSACTION_MODEL.md"
 grep -q 'FIREWALL_TRANSACTION_MODEL.md' "$ROOT_DIR/README.md"
+
+[[ -f "$ROOT_DIR/lib/firewall_zones_ownership.py" ]]
+[[ -f "$ROOT_DIR/tests/test_firewall_zones_ownership.py" ]]
+grep -q 'def inspect_table_ownership' "$ROOT_DIR/lib/firewall_zones_ownership.py"
+grep -q 'application_allowed' "$ROOT_DIR/lib/firewall_zones_ownership.py"
+grep -q 'inspect_ruleset_ownership' "$ROOT_DIR/lib/firewall_zones_preflight.py"
