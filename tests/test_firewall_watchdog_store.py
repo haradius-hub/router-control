@@ -19,7 +19,7 @@ BOOT = "12345678-1234-5678-1234-567812345678"
 
 def journal(**overrides):
     value = {
-        "schema": 1,
+        "schema": 2,
         "transaction_id": "tx-store-001",
         "state": "PREPARED",
         "snapshot_id": "snapshot-store-001",
