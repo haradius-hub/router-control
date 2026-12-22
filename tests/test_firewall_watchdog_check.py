@@ -12,7 +12,7 @@ BOOT = "12345678-1234-5678-1234-567812345678"
 
 def journal(**overrides):
     value = {
-        "schema": 1,
+        "schema": 2,
         "transaction_id": "tx-check-001",
         "state": "ARMED",
         "snapshot_id": "snapshot-check-001",
@@ -25,7 +25,7 @@ def journal(**overrides):
             "schema": 1, "family": "inet", "table": "router_control_zones",
             "sha256": "a" * 64, "object_count": 2,
             "transaction_id": "tx-check-001", "snapshot_id": "snapshot-check-001",
-            "boot_id": BOOT, "journal_schema": 1,
+            "boot_id": BOOT, "journal_schema": 2,
         },
     }
     value.update(overrides)
