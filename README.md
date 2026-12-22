@@ -599,3 +599,9 @@ Verze 0.5.6 navíc odmítá neúplné nebo chybně typované objekty `table`
 ve výstupu nftables JSON. Testy pokrývají také realistickou strukturu
 výstupu obsahující metainformace, jiné tabulky a chainy, aby se kontrola
 vlastnictví neopírala o zjednodušený testovací formát.
+
+
+Verze 0.5.7 rozšiřuje read-only preflight o přísnější kontrolu existujících
+forward base chainů. Neúplné záznamy jsou odmítnuty a každý existující
+forward base chain v současné fázi blokuje připravenost k budoucí aplikaci,
+protože jeho souběh s plánovaným dispatcherem zatím není podporován.
