@@ -124,6 +124,21 @@ práva nebo překročení limitu velikosti.
 
 Tato fáze neprovádí rollback, nemaže tabulku a neaplikuje žádná pravidla.
 
+### 4.2 Kontrola zastarání snapshotu (0.5.10)
+
+Před jakýmkoli budoucím použitím snapshotu musí být pořízen nový read-only
+výpis nftables a porovnán přesný stav vlastněné tabulky. Funkce
+`verify_snapshot_matches_ruleset` porovnává původní stav (`absent`/`owned`)
+a kanonický obsah všech objektů cílové tabulky. Změna objektu nebo ztráta
+vlastnického markeru znamená zastaralý snapshot, případně tvrdé odmítnutí,
+pokud nelze vlastnictví určit. Změny v cizích tabulkách se do porovnání
+nezahrnují, protože snapshot je záměrně omezen na jedinou vlastněnou tabulku.
+
+Tato kontrola je konzervativní: i změna dynamických údajů obsažených v
+objektu pravidla může vyvolat nesoulad. Je bezpečnější vyžádat nový snapshot
+než riskovat obnovu nad jiným stavem. Výsledek nikdy nepovoluje obnovu
+(`restore_allowed=False`) a nic nemění na hostiteli.
+
 ## 5. Watchdog a ochrana administrační cesty
 
 Watchdog nesmí být pouze vlákno nebo časovač uvnitř procesu, který provádí
