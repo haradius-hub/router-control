@@ -31,6 +31,8 @@ class FirewallTransactionError(RuntimeError):
 
 
 def _validate_boot_id(value: str) -> str:
+    if not isinstance(value, str):
+        raise FirewallTransactionError("Neplatné boot ID.")
     try:
         normalized = str(uuid.UUID(value))
     except (ValueError, TypeError, AttributeError) as exc:
@@ -38,6 +40,32 @@ def _validate_boot_id(value: str) -> str:
     if normalized != value.lower():
         raise FirewallTransactionError("Boot ID nemá kanonický formát.")
     return normalized
+
+
+def _validate_transaction_id(value: str | None) -> str:
+    if value is None:
+        return str(uuid.uuid4())
+    if not isinstance(value, str):
+        raise FirewallTransactionError("Neplatné ID transakce.")
+    try:
+        normalized = str(uuid.UUID(value))
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise FirewallTransactionError("Neplatné ID transakce.") from exc
+    if normalized != value.lower():
+        raise FirewallTransactionError("ID transakce nemá kanonický formát.")
+    return normalized
+
+
+def _validate_time(value: float) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise FirewallTransactionError("Neplatný systémový čas.")
+    try:
+        timestamp = float(value)
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise FirewallTransactionError("Neplatný systémový čas.") from exc
+    if not math.isfinite(timestamp) or timestamp < 0:
+        raise FirewallTransactionError("Neplatný systémový čas.")
+    return timestamp
 
 
 def prepare_firewall_transaction(
@@ -57,10 +85,7 @@ def prepare_firewall_transaction(
     snapshot is intentionally retained as an orphan for administrator review;
     this function never deletes evidence or attempts an automatic retry.
     """
-    if isinstance(now, bool) or not isinstance(now, (int, float)):
-        raise FirewallTransactionError("Neplatný systémový čas.")
-    if not math.isfinite(now) or now < 0:
-        raise FirewallTransactionError("Neplatný systémový čas.")
+    timestamp = _validate_time(now)
     if (
         type(confirmation_window) is not int
         or not MIN_CONFIRMATION_WINDOW <= confirmation_window <= MAX_CONFIRMATION_WINDOW
@@ -69,14 +94,14 @@ def prepare_firewall_transaction(
             f"Časové okno musí být {MIN_CONFIRMATION_WINDOW} až "
             f"{MAX_CONFIRMATION_WINDOW} sekund."
         )
-    boot_id = _validate_boot_id(boot_id)
-    txid = transaction_id or str(uuid.uuid4())
-    try:
-        if str(uuid.UUID(txid)) != txid.lower():
-            raise ValueError
-    except (ValueError, TypeError, AttributeError) as exc:
-        raise FirewallTransactionError("Neplatné ID transakce.") from exc
+    deadline = timestamp + confirmation_window
+    if not math.isfinite(deadline):
+        raise FirewallTransactionError("Deadline transakce není platný.")
+    if type(expected_uid) is not int or expected_uid < 0:
+        raise FirewallTransactionError("Neplatné UID úložiště.")
 
+    boot_id = _validate_boot_id(boot_id)
+    txid = _validate_transaction_id(transaction_id)
     snapshot_id = f"snapshot-{txid}.json"
     journal = {
         "schema": 1,
@@ -84,15 +109,15 @@ def prepare_firewall_transaction(
         "state": "PREPARED",
         "snapshot_id": snapshot_id,
         "boot_id": boot_id,
-        "created_at": float(now),
-        "deadline_at": float(now) + confirmation_window,
-        "last_transition_at": float(now),
+        "created_at": timestamp,
+        "deadline_at": deadline,
+        "last_transition_at": timestamp,
         "reason": "prepared",
     }
 
     try:
         snapshot = build_firewall_snapshot(
-            ruleset, transaction_id=txid, captured_at=str(float(now))
+            ruleset, transaction_id=txid, captured_at=str(timestamp)
         )
         write_snapshot(
             snapshot_directory, snapshot_id, snapshot, expected_uid=expected_uid
@@ -100,7 +125,10 @@ def prepare_firewall_transaction(
         stored_snapshot = read_snapshot(
             snapshot_directory, snapshot_id, expected_uid=expected_uid
         )
-        if stored_snapshot != snapshot or stored_snapshot["transaction_id"] != txid:
+        if (
+            stored_snapshot != snapshot
+            or stored_snapshot.get("transaction_id") != txid
+        ):
             raise FirewallTransactionError("Kontrolní čtení snapshotu nesouhlasí.")
 
         write_watchdog_journal(
@@ -113,9 +141,11 @@ def prepare_firewall_transaction(
         )
         if (
             stored_journal != journal
-            or stored_journal["transaction_id"] != txid
-            or stored_journal["snapshot_id"] != snapshot_id
-            or stored_snapshot["transaction_id"] != stored_journal["transaction_id"]
+            or stored_journal.get("transaction_id") != txid
+            or stored_journal.get("snapshot_id") != snapshot_id
+            or stored_journal.get("boot_id") != boot_id
+            or stored_snapshot.get("transaction_id")
+            != stored_journal.get("transaction_id")
         ):
             raise FirewallTransactionError(
                 "Kontrolní čtení journalu a snapshotu není konzistentní."
