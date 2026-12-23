@@ -226,5 +226,8 @@ grep -q 'watchdog_rollback_worker_not_implemented' "$ROOT_DIR/lib/firewall_trans
 [[ -f "$ROOT_DIR/lib/firewall_zones_fingerprint.py" ]]
 [[ -f "$ROOT_DIR/tests/test_firewall_zones_fingerprint.py" ]]
 grep -q 'def fingerprint_owned_table' "$ROOT_DIR/lib/firewall_zones_fingerprint.py"
+grep -q 'def capture_owned_table_fingerprint' "$ROOT_DIR/lib/firewall_zones_fingerprint.py"
+[[ -f "$ROOT_DIR/tests/test_firewall_zones_fingerprint_capture.py" ]]
+grep -q 'nft", "-j", "list", "ruleset' "$ROOT_DIR/tests/test_firewall_zones_fingerprint_capture.py"
 grep -q 'FirewallFingerprintError' "$ROOT_DIR/tests/test_firewall_zones_fingerprint.py"
 [[ -f "$ROOT_DIR/docs/FIREWALL_ROLLBACK_WORKER_CONTRACT.md" ]]
