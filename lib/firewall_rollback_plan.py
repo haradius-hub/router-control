@@ -60,7 +60,10 @@ def build_firewall_rollback_plan(
     if not isinstance(fingerprint_evidence, dict) or set(fingerprint_evidence) != expected_fields:
         raise FirewallRollbackPlanError("Fingerprint evidence nemá přesná pole.")
     if (
-        fingerprint_evidence.get("schema") != 1
+        type(fingerprint_evidence.get("schema")) is not int
+        or fingerprint_evidence.get("schema") != 1
+        or type(fingerprint_evidence.get("journal_schema")) is not int
+        or fingerprint_evidence.get("family") != TABLE_FAMILY
         or fingerprint_evidence.get("family") != TABLE_FAMILY
         or fingerprint_evidence.get("table") != TABLE_NAME
         or fingerprint_evidence.get("transaction_id") != transaction_id
