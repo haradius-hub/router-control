@@ -605,3 +605,13 @@ Verze 0.5.7 rozšiřuje read-only preflight o přísnější kontrolu existujíc
 forward base chainů. Neúplné záznamy jsou odmítnuty a každý existující
 forward base chain v současné fázi blokuje připravenost k budoucí aplikaci,
 protože jeho souběh s plánovaným dispatcherem zatím není podporován.
+
+
+## Bezpečné aktualizace projektu
+
+Budoucí aktualizační mechanismus router-control má samostatný bezpečnostní kontrakt
+v [modelu bezpečných aktualizací](docs/UPDATE_SECURITY_MODEL.md). Počítá s podepsaným
+release manifestem, ověřením integrity, přípravou nové verze mimo aktivní instalaci,
+zálohou a ověřeným návratem. **Aktualizátor zatím není implementován** a tento
+projekt v současnosti nelze aktualizovat z menu. Aktualizace Debianu zůstane
+oddělenou operací.
