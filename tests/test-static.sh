@@ -254,3 +254,11 @@ grep -q '_update_watchdog_journal_with_transaction_lock_held' "$ROOT_DIR/lib/fir
 grep -q 'transaction_lock_unavailable' "$ROOT_DIR/lib/firewall_watchdog_check.py"
 grep -q 'test_transition_refuses_when_transaction_lock_is_held_before_journal_lock' "$ROOT_DIR/tests/test_firewall_watchdog_store.py"
 grep -q 'test_checker_refuses_to_evaluate_while_transaction_lock_is_held' "$ROOT_DIR/tests/test_firewall_watchdog_check.py"
+
+
+[[ -f "$ROOT_DIR/lib/firewall_rollback_plan.py" ]]
+[[ -f "$ROOT_DIR/tests/test_firewall_rollback_plan.py" ]]
+[[ -f "$ROOT_DIR/docs/FIREWALL_ROLLBACK_PLANNER.md" ]]
+grep -q 'def build_firewall_rollback_plan' "$ROOT_DIR/lib/firewall_rollback_plan.py"
+grep -q 'application_allowed' "$ROOT_DIR/lib/firewall_rollback_plan.py"
+grep -q 'Obnova dříve existující tabulky' "$ROOT_DIR/lib/firewall_rollback_plan.py"
