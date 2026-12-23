@@ -52,14 +52,11 @@ def _validate_match(expr: Any) -> str:
         _fail("Levá strana match není podporovaný výraz.")
 
     if left == {"ct": {"key": "state"}}:
-        if (
-            op != "in" or not _exact_keys(right, {"set"})
-            or not isinstance(right["set"], list) or not right["set"]
-        ):
-            _fail("Conntrack state musí používat neprázdnou JSON set množinu a operátor in.")
-        if any(not isinstance(item, str) for item in right["set"]):
+        if op != "in" or not isinstance(right, list) or not right:
+            _fail("Conntrack state musí používat neprázdný seznam a operátor in.")
+        if any(not isinstance(item, str) for item in right):
             _fail("Conntrack state obsahuje neplatnou hodnotu.")
-        states = tuple(right["set"])
+        states = tuple(right)
         if states not in _ALLOWED_STATES:
             _fail("Conntrack state není součástí počáteční allowlist.")
         return "ct_state:" + ",".join(states)
