@@ -63,26 +63,33 @@ def build_firewall_snapshot(
     objects: list[dict[str, Any]] = []
     if status == "owned":
         for entry in ruleset["nftables"]:
-            if not isinstance(entry, dict):
-                raise FirewallSnapshotError("Neplatná položka nftables JSON.")
-            matched = False
-            for key in _OBJECT_KEYS:
-                if key not in entry:
-                    continue
-                obj = entry[key]
-                if not isinstance(obj, dict):
-                    raise FirewallSnapshotError(f"Objekt {key} není slovník.")
-                if key == "table":
-                    family, name = obj.get("family"), obj.get("name")
-                    if family == TABLE_FAMILY and name == TABLE_NAME:
-                        matched = True
-                elif obj.get("family") == TABLE_FAMILY and obj.get("table") == TABLE_NAME:
-                    matched = True
-            if matched:
-                if len(entry) != 1:
+            if not isinstance(entry, dict) or len(entry) != 1:
+                raise FirewallSnapshotError(
+                    "Položka nftables není jednoznačný objekt."
+                )
+            key, obj = next(iter(entry.items()))
+            if not isinstance(obj, dict):
+                raise FirewallSnapshotError(f"Objekt {key} není slovník.")
+            if key not in _OBJECT_KEYS:
+                if (
+                    obj.get("family") == TABLE_FAMILY
+                    and obj.get("table") == TABLE_NAME
+                ):
                     raise FirewallSnapshotError(
-                        "Položka nftables obsahuje více objektů; snapshot nelze jednoznačně vytvořit."
+                        f"Snapshot obsahuje nepodporovaný objekt cílové tabulky: {key}."
                     )
+                continue
+            if key == "table":
+                matched = (
+                    obj.get("family") == TABLE_FAMILY
+                    and obj.get("name") == TABLE_NAME
+                )
+            else:
+                matched = (
+                    obj.get("family") == TABLE_FAMILY
+                    and obj.get("table") == TABLE_NAME
+                )
+            if matched:
                 objects.append(entry)
 
         if not objects or not any(
