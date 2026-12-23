@@ -1,3 +1,11 @@
+## 0.5.24
+
+- Společný transakční zámek je nyní zapojen do přípravy firewallové transakce a read-only ověření připraveného stavu.
+- Příprava drží zámek přes vytvoření a kontrolní načtení snapshotu i PREPARED journalu.
+- Read-only ověření drží stejný zámek přes načtení journalu/snapshotu a čerstvý fingerprint nftables.
+- Při obsazeném nebo nebezpečném zámku obě operace selžou uzavřeně; testy ověřují, že se při blokaci neprovede zápis ani nftables capture.
+- Přechody journalu, watchdog checker, budoucí apply, post-apply evidence a rollback zatím nejsou všechny pod společným zámkem. Firewall apply zůstává zakázán.
+
 ## 0.5.23
 
 - Přidán samostatný kernelový transakční zámek pro budoucí serializaci firewallových operací.
