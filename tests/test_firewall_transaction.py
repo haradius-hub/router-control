@@ -4,6 +4,7 @@ import unittest
 from unittest import mock
 
 from lib.firewall_watchdog_store import WatchdogJournalStoreError
+from lib.firewall_transaction_lock import firewall_transaction_lock
 from lib.firewall_transaction import (
     FirewallTransactionError,
     prepare_firewall_transaction,
@@ -277,3 +278,68 @@ class PreparedTransactionLiveVerificationTests(unittest.TestCase):
                         boot_id="87654321-4321-8765-4321-876543218765",
                         expected_uid=uid,
                     )
+
+
+class FirewallTransactionLockIntegrationTests(unittest.TestCase):
+    def _directories(self, root):
+        snapshots = os.path.join(root, "snapshots")
+        watchdog = os.path.join(root, "watchdog")
+        os.mkdir(snapshots, 0o700)
+        os.mkdir(watchdog, 0o700)
+        return snapshots, watchdog
+
+    def _prepared_owned_transaction(self, root, uid):
+        snapshots, watchdog = self._directories(root)
+        ruleset = {"nftables": [
+            {"table": {"family": "inet", "name": "router_control_zones",
+                       "comment": OWNER_MARKER}},
+            {"chain": {"family": "inet", "table": "router_control_zones",
+                       "name": "zone_forward"}},
+        ]}
+        with mock.patch("os.geteuid", return_value=uid):
+            prepare_firewall_transaction(
+                ruleset, snapshots, watchdog, boot_id=BOOT, now=1000.0,
+                transaction_id=TX, expected_uid=uid,
+            )
+        return snapshots, watchdog, ruleset
+
+    def test_prepare_refuses_to_write_when_transaction_lock_is_held(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog = self._directories(root)
+            with mock.patch("os.geteuid", return_value=uid):
+                with firewall_transaction_lock(watchdog, expected_uid=uid):
+                    with self.assertRaises(FirewallTransactionError):
+                        prepare_firewall_transaction(
+                            {"nftables": []}, snapshots, watchdog,
+                            boot_id=BOOT, now=1000.0, transaction_id=TX,
+                            expected_uid=uid,
+                        )
+            self.assertEqual(os.listdir(snapshots), [])
+            self.assertFalse(os.path.exists(os.path.join(watchdog, "active.json")))
+
+    def test_live_verification_refuses_to_capture_when_transaction_lock_is_held(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog, _ = self._prepared_owned_transaction(root, uid)
+            with mock.patch("os.geteuid", return_value=uid):
+                with firewall_transaction_lock(watchdog, expected_uid=uid):
+                    with mock.patch(
+                        "lib.firewall_transaction.capture_owned_table_fingerprint"
+                    ) as capture:
+                        with self.assertRaises(FirewallTransactionError):
+                            verify_prepared_transaction_live_state(
+                                snapshots, watchdog, transaction_id=TX,
+                                boot_id=BOOT, expected_uid=uid,
+                            )
+                        capture.assert_not_called()
+
+    def test_prepare_and_live_verification_share_one_lock_file(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog, _ = self._prepared_owned_transaction(root, uid)
+            lock_path = os.path.join(
+                watchdog, ".router-control-transaction.lock"
+            )
+            self.assertTrue(os.path.isfile(lock_path))
+            self.assertEqual(os.stat(lock_path).st_mode & 0o777, 0o600)
