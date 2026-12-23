@@ -102,6 +102,13 @@
 
 # Změny
 
+## 0.5.28
+
+- Přidán read-only plánovač rollbacku firewallu pro případ, kdy před transakcí cílová tabulka neexistovala.
+- Plán vyžaduje shodu transakce, snapshotu, boot ID, vlastnického markeru a čerstvého post-apply fingerprintu.
+- Plán neobsahuje nftables příkaz, nic neaplikuje a nepovoluje rollback; obnova dříve existující tabulky zůstává blokována do zavedení explicitního allowlistu výrazů a ověřené atomické dávky.
+- Přidány testy změněného rulesetu, cizí tabulky, nesouladných vazeb a read-only chování.
+
 ## 0.5.0 – 2026-12-21
 
 - Přidán validovaný datový model firewall politiky WAN/LAN.
