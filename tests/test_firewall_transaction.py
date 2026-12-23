@@ -133,7 +133,7 @@ class FirewallTransactionPreparationTests(unittest.TestCase):
                         now=1000.0, transaction_id=TX, expected_uid=uid,
                     )
             self.assertEqual(os.listdir(snapshots), [])
-            self.assertEqual(os.listdir(watchdog), [])
+            self.assertEqual(os.listdir(watchdog), [".router-control-transaction.lock"])
 
     def test_journal_write_failure_leaves_snapshot_but_no_success(self):
         uid = os.geteuid()
@@ -150,7 +150,7 @@ class FirewallTransactionPreparationTests(unittest.TestCase):
                         expected_uid=uid,
                     )
             self.assertEqual(os.listdir(snapshots), [f"snapshot-{TX}.json"])
-            self.assertEqual(os.listdir(watchdog), [])
+            self.assertEqual(os.listdir(watchdog), [".router-control-transaction.lock"])
 
     def test_snapshot_readback_mismatch_prevents_journal_creation(self):
         uid = os.geteuid()
@@ -166,7 +166,7 @@ class FirewallTransactionPreparationTests(unittest.TestCase):
                         boot_id=BOOT, now=1000.0, transaction_id=TX,
                         expected_uid=uid,
                     )
-            self.assertEqual(os.listdir(watchdog), [])
+            self.assertEqual(os.listdir(watchdog), [".router-control-transaction.lock"])
 
     def test_journal_readback_mismatch_prevents_success(self):
         uid = os.geteuid()
