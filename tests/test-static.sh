@@ -261,5 +261,7 @@ grep -q 'test_checker_refuses_to_evaluate_while_transaction_lock_is_held' "$ROOT
 [[ -f "$ROOT_DIR/tests/test_firewall_rollback_plan.py" ]]
 [[ -f "$ROOT_DIR/docs/FIREWALL_ROLLBACK_PLANNER.md" ]]
 grep -q 'def build_firewall_rollback_plan' "$ROOT_DIR/lib/firewall_rollback_plan.py"
+grep -q 'def validate_firewall_snapshot' "$ROOT_DIR/lib/firewall_zones_snapshot.py"
+grep -q 'validate_firewall_snapshot(snapshot)' "$ROOT_DIR/lib/firewall_rollback_plan.py"
 grep -q 'application_allowed' "$ROOT_DIR/lib/firewall_rollback_plan.py"
 grep -q 'Obnova dříve existující tabulky' "$ROOT_DIR/lib/firewall_rollback_plan.py"
