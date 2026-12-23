@@ -67,7 +67,7 @@ def _validate_match(expr: Any) -> str:
         return "iifname" if left == {"meta": {"key": "iifname"}} else "oifname"
 
     if left == {"meta": {"key": "l4proto"}}:
-        if op != "==" or right not in _ALLOWED_L4PROTO:
+        if op != "==" or not isinstance(right, str) or right not in _ALLOWED_L4PROTO:
             _fail("L4 protokol není v allowlistu.")
         return "l4proto"
 
@@ -131,6 +131,8 @@ def _validate_rule(rule: Any) -> dict[str, Any]:
         _fail("Zónové pravidlo musí mít dvě rozhraní, volitelný match a verdict.")
     if _validate_match(expr[0]) != "iifname" or _validate_match(expr[1]) != "oifname":
         _fail("Zónové pravidlo musí nejprve ověřit iifname a oifname.")
+    if expr[0]["match"]["right"] == expr[1]["match"]["right"]:
+        _fail("Zdrojové a cílové rozhraní zónového pravidla musí být různá.")
 
     if len(expr) == 4:
         optional_kind = _validate_match(expr[2])
@@ -251,6 +253,14 @@ def canonicalize_restorable_snapshot(snapshot: Any) -> bytes:
         _fail("Druhé pravidlo musí zahodit pouze invalid conntrack stav.")
     if normalized_rules[-1]["expr"] != [{"drop": None}]:
         _fail("Poslední pravidlo musí být výchozí drop.")
+    for rule in normalized_rules[2:-1]:
+        if any(
+            isinstance(item, dict) and "match" in item
+            and isinstance(item["match"], dict)
+            and item["match"].get("left") == {"ct": {"key": "state"}}
+            for item in rule["expr"]
+        ):
+            _fail("Conntrack baseline pravidla nesmí být duplikována mezi zónovými pravidly.")
 
     payload = {
         "schema": 1,
