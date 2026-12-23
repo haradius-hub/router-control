@@ -90,3 +90,14 @@ must not be introduced.
 Unit tests use temporary directories and separate processes. They do not
 apply nftables rules or alter host networking. FUTRO acceptance remains a
 separate gate.
+
+
+## ARMED transition boundary
+
+The public journal transition API now refuses PREPARED → ARMED. A caller
+cannot make a journal active merely by supplying a syntactically valid
+fingerprint dictionary. Only the future transaction coordinator may use the
+internal lock-held transition after it has verified a live fingerprint and
+independently established that the rollback worker is ready. This repository
+does not yet implement that coordinator or worker, so public arming remains
+unavailable and firewall application remains disabled.
