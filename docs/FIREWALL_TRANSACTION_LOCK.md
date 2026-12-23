@@ -1,7 +1,7 @@
 # Firewall transaction lock
 
 **Status: integrated into transaction preparation, PREPARED-state verification,
-journal transitions and read-only watchdog evaluation. Firewall application
+journal creation, journal transitions and read-only watchdog evaluation. Firewall application
 remains disabled.**
 
 The module `lib/firewall_transaction_lock.py` provides one persistent lock
@@ -41,6 +41,14 @@ unsafe lock metadata fails closed and is surfaced as
 `FirewallTransactionError`. Integration tests verify that preparation does
 not write a snapshot/journal while the lock is held and that live verification
 does not run nftables capture while the lock is held.
+
+## Journal creation, transitions and watchdog checker
+
+Create-only journal writes now acquire the transaction lock as well. The
+transaction preparation coordinator, which already owns that lock, calls the
+private locked helper instead of acquiring the same kernel lock through a
+second file descriptor. This keeps the lock order consistent and closes the
+unserialized journal-creation entry point.
 
 ## Journal transitions and watchdog checker
 
