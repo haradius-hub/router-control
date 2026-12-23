@@ -26,7 +26,7 @@ def snapshot():
             "family": "inet", "table": "router_control_zones",
             "chain": "zone_forward", "handle": 9,
             "expr": [
-                match({"ct": {"key": "state"}}, "in", ["established", "related"]),
+                match({"ct": {"key": "state"}}, "in", {"set": ["established", "related"]}),
                 {"accept": None},
             ],
         }},
@@ -34,7 +34,7 @@ def snapshot():
             "family": "inet", "table": "router_control_zones",
             "chain": "zone_forward", "handle": 10,
             "expr": [
-                match({"ct": {"key": "state"}}, "in", ["invalid"]),
+                match({"ct": {"key": "state"}}, "in", {"set": ["invalid"]}),
                 {"drop": None},
             ],
         }},
@@ -54,7 +54,7 @@ def snapshot():
             "expr": [
                 match({"meta": {"key": "iifname"}}, "==", "enp1s0"),
                 match({"meta": {"key": "oifname"}}, "==", "enp2s0"),
-                match({"payload": {"protocol": "tcp", "field": "dport"}}, "in", [80, 443]),
+                match({"payload": {"protocol": "tcp", "field": "dport"}}, "in", {"set": [80, 443]}),
                 {"accept": None},
             ],
         }},
@@ -124,15 +124,28 @@ class FirewallZonesRestoreAllowlistTests(unittest.TestCase):
 
     def test_boolean_port_is_not_accepted_as_integer(self):
         source = snapshot()
-        source["objects"][5]["rule"]["expr"][2]["match"]["right"] = [True]
+        source["objects"][5]["rule"]["expr"][2]["match"]["right"] = {"set": [True]}
         with self.assertRaises(FirewallRestoreFormatError):
             canonicalize_restorable_snapshot(source)
 
     def test_duplicate_ports_are_rejected(self):
         source = snapshot()
-        source["objects"][5]["rule"]["expr"][2]["match"]["right"] = [443, 443]
+        source["objects"][5]["rule"]["expr"][2]["match"]["right"] = {"set": [443, 443]}
         with self.assertRaises(FirewallRestoreFormatError):
             canonicalize_restorable_snapshot(source)
+
+    def test_unwrapped_port_list_is_rejected(self):
+        source = snapshot()
+        source["objects"][5]["rule"]["expr"][2]["match"]["right"] = [80, 443]
+        with self.assertRaises(FirewallRestoreFormatError):
+            canonicalize_restorable_snapshot(source)
+
+    def test_transport_l4proto_match_is_supported(self):
+        source = snapshot()
+        source["objects"][4]["rule"]["expr"].insert(
+            2, match({"meta": {"key": "l4proto"}}, "==", "tcp")
+        )
+        self.assertTrue(canonicalize_restorable_snapshot(source))
 
     def test_hooked_chain_is_rejected(self):
         source = snapshot()
