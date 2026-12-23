@@ -130,14 +130,14 @@ def _validate_filename(filename: str) -> None:
         raise WatchdogJournalStoreError("Neplatný název journal souboru.")
 
 
-def write_watchdog_journal(
+def _write_watchdog_journal_with_transaction_lock_held(
     directory: str,
     filename: str,
     journal: dict[str, Any],
     *,
     expected_uid: int = 0,
 ) -> str:
-    """Atomicky vytvoří nový journal; existující soubor nikdy nepřepisuje."""
+    """Create-only journal write; caller must already hold transaction lock."""
     if os.geteuid() != expected_uid:
         raise WatchdogJournalStoreError(
             "Journal smí zapisovat pouze očekávaný privilegovaný účet."
@@ -191,6 +191,33 @@ def write_watchdog_journal(
         os.close(directory_fd)
     return os.path.join(directory, filename)
 
+
+
+
+def write_watchdog_journal(
+    directory: str,
+    filename: str,
+    journal: dict[str, Any],
+    *,
+    expected_uid: int = 0,
+) -> str:
+    """Create a journal while holding the transaction lock.
+
+    A coordinator that already owns the transaction lock must call the private
+    locked helper to avoid re-entering flock through a second file descriptor.
+    """
+    if type(expected_uid) is not int or expected_uid < 0:
+        raise WatchdogJournalStoreError("Neplatné UID úložiště.")
+    _validate_filename(filename)
+    try:
+        with firewall_transaction_lock(directory, expected_uid=expected_uid):
+            return _write_watchdog_journal_with_transaction_lock_held(
+                directory, filename, journal, expected_uid=expected_uid
+            )
+    except FirewallTransactionLockError as exc:
+        raise WatchdogJournalStoreError(
+            "Vytvoření journalu bylo odmítnuto: transakční zámek není dostupný."
+        ) from exc
 
 def read_watchdog_journal(
     directory: str,
