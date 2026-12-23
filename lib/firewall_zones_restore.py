@@ -168,7 +168,7 @@ def canonicalize_restorable_snapshot(snapshot: Any) -> bytes:
         _fail("Allowlist restore formátu se vztahuje pouze na prior_state=owned.")
 
     objects = snapshot["objects"]
-    if not isinstance(objects, list) or not 2 <= len(objects) <= MAX_RULES + 2:
+    if not isinstance(objects, list) or not 2 <= len(objects) <= MAX_RULES + 5:
         _fail("Snapshot má nepodporovaný počet objektů.")
 
     canonical: list[dict[str, Any]] = []
@@ -218,7 +218,7 @@ def canonicalize_restorable_snapshot(snapshot: Any) -> bytes:
                 _fail("Pravidlo se vyskytuje před podporovaným chainem.")
             canonical.append({"rule": _validate_rule(obj)})
             rule_count += 1
-            if rule_count > MAX_RULES:
+            if rule_count > MAX_RULES + 3:
                 _fail("Snapshot překračuje maximální počet pravidel.")
             phase = 3
         else:
@@ -226,8 +226,31 @@ def canonicalize_restorable_snapshot(snapshot: Any) -> bytes:
 
     if table_count != 1 or chain_count != 1:
         _fail("Snapshot musí obsahovat přesně jednu tabulku a jeden chain.")
-    if rule_count < 1:
-        _fail("Snapshot musí obsahovat alespoň jedno pravidlo.")
+    if rule_count < 3:
+        _fail("Snapshot musí obsahovat základní conntrack pravidla a výchozí drop.")
+    normalized_rules = [item["rule"] for item in canonical if "rule" in item]
+    expected_established = [
+        {"match": {
+            "left": {"ct": {"key": "state"}},
+            "op": "in",
+            "right": ["established", "related"],
+        }},
+        {"accept": None},
+    ]
+    expected_invalid = [
+        {"match": {
+            "left": {"ct": {"key": "state"}},
+            "op": "in",
+            "right": ["invalid"],
+        }},
+        {"drop": None},
+    ]
+    if normalized_rules[0]["expr"] != expected_established:
+        _fail("První pravidlo musí povolit pouze established/related.")
+    if normalized_rules[1]["expr"] != expected_invalid:
+        _fail("Druhé pravidlo musí zahodit pouze invalid conntrack stav.")
+    if normalized_rules[-1]["expr"] != [{"drop": None}]:
+        _fail("Poslední pravidlo musí být výchozí drop.")
 
     payload = {
         "schema": 1,
