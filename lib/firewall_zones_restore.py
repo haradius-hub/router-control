@@ -111,8 +111,13 @@ def _validate_rule(rule: Any) -> dict[str, Any]:
     if not isinstance(expr, list) or not 1 <= len(expr) <= 4:
         _fail("Pravidlo má nepodporovaný počet výrazů.")
     if expr == [{"drop": None}]:
-        return {"family": TABLE_FAMILY, "table": TABLE_NAME,
-                "chain": "zone_forward", "expr": expr}
+        normalized = {
+            "family": TABLE_FAMILY, "table": TABLE_NAME,
+            "chain": "zone_forward", "expr": expr,
+        }
+        if "comment" in rule:
+            normalized["comment"] = rule["comment"]
+        return normalized
 
     if len(expr) == 2 and isinstance(expr[0], dict) and "match" in expr[0]:
         kind = _validate_match(expr[0])
