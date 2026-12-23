@@ -9,7 +9,10 @@ from lib.firewall_transaction import (
     prepare_firewall_transaction,
     verify_prepared_transaction_live_state,
 )
-from lib.firewall_zones_fingerprint import fingerprint_owned_table
+from lib.firewall_zones_fingerprint import (
+    FirewallFingerprintError,
+    fingerprint_owned_table,
+)
 from lib.firewall_zones_ownership import OWNER_MARKER
 
 BOOT = "12345678-1234-5678-1234-567812345678"
@@ -247,9 +250,9 @@ class PreparedTransactionLiveVerificationTests(unittest.TestCase):
             snapshots, watchdog, _, _ = self._prepared_owned_transaction(root, uid)
             with mock.patch("os.geteuid", return_value=uid), mock.patch(
                 "lib.firewall_transaction.capture_owned_table_fingerprint",
-                side_effect=RuntimeError("simulated nft failure"),
+                side_effect=FirewallFingerprintError("simulated nft failure"),
             ):
-                with self.assertRaises(RuntimeError):
+                with self.assertRaises(FirewallTransactionError):
                     verify_prepared_transaction_live_state(
                         snapshots, watchdog, transaction_id=TX, boot_id=BOOT,
                         expected_uid=uid,
