@@ -1,3 +1,10 @@
+## 0.5.21
+
+- Přidán read-only capture helper, který získává čerstvý nftables JSON pevným příkazem `nft -j list ruleset` bez shellu a bez mutačních operací.
+- Capture odmítá timeout, chybu příkazu, prázdný či nadlimitní výstup, neplatný/nejednoznačný JSON a chybějící nebo cizí vlastnický marker.
+- Fingerprint se počítá pouze z přesně vlastněné tabulky; capture zatím nic neukládá, nearmuje watchdog a nepovoluje firewall apply.
+- Přidány testy úspěšného capture a fail-closed chyb, statické kontroly a zahrnutí testu do release archivu.
+
 ## 0.5.20
 
 - Zvýšeno schéma watchdog journalu na 2, protože se změnil povinný formát; starší journaly se odmítnou a vyžadují ruční posouzení.
