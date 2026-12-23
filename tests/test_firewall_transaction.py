@@ -140,7 +140,7 @@ class FirewallTransactionPreparationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             snapshots, watchdog = self._directories(root)
             with mock.patch(
-                "lib.firewall_transaction.write_watchdog_journal",
+                "lib.firewall_transaction._write_watchdog_journal_with_transaction_lock_held",
                 side_effect=WatchdogJournalStoreError("simulated write failure"),
             ), mock.patch("os.geteuid", return_value=uid):
                 with self.assertRaises(FirewallTransactionError):
