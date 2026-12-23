@@ -265,7 +265,7 @@ grep -q "Unknown" "$ROOT_DIR/tests/test_firewall_zones_restore.py" || grep -q "u
 [[ -f "$ROOT_DIR/tests/test_firewall_rollback_plan.py" ]]
 [[ -f "$ROOT_DIR/docs/FIREWALL_ROLLBACK_PLANNER.md" ]]
 grep -q "lib/firewall_zones_restore.py" "$ROOT_DIR/docs/FIREWALL_ROLLBACK_PLANNER.md"
-grep -q "neemit nftables commands" "$ROOT_DIR/docs/FIREWALL_ROLLBACK_PLANNER.md"
+grep -q "emit nftables commands" "$ROOT_DIR/docs/FIREWALL_ROLLBACK_PLANNER.md"
 grep -q 'def build_firewall_rollback_plan' "$ROOT_DIR/lib/firewall_rollback_plan.py"
 grep -q 'def validate_firewall_snapshot' "$ROOT_DIR/lib/firewall_zones_snapshot.py"
 grep -q 'validate_firewall_snapshot(snapshot)' "$ROOT_DIR/lib/firewall_rollback_plan.py"
