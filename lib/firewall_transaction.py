@@ -20,6 +20,11 @@ from lib.firewall_zones_fingerprint import (
     capture_owned_table_fingerprint,
     fingerprint_owned_table,
 )
+from lib.firewall_transaction_lock import (
+    FirewallTransactionLockError,
+    firewall_transaction_lock,
+)
+
 from lib.firewall_watchdog_store import (
     WatchdogJournalStoreError,
     read_watchdog_journal,
@@ -73,7 +78,7 @@ def _validate_time(value: float) -> float:
     return timestamp
 
 
-def prepare_firewall_transaction(
+def _prepare_firewall_transaction_locked(
     ruleset: dict[str, Any],
     snapshot_directory: str,
     watchdog_directory: str,
@@ -174,7 +179,7 @@ def prepare_firewall_transaction(
     }
 
 
-def verify_prepared_transaction_live_state(
+def _verify_prepared_transaction_live_state_locked(
     snapshot_directory: str,
     watchdog_directory: str,
     *,
@@ -259,3 +264,83 @@ def verify_prepared_transaction_live_state(
         "nftables_mutated": False,
         "reason": "pre_apply_state_verified_only",
     }
+
+
+
+def prepare_firewall_transaction(
+    ruleset: dict[str, Any],
+    snapshot_directory: str,
+    watchdog_directory: str,
+    *,
+    boot_id: str,
+    now: float,
+    confirmation_window: int = 120,
+    transaction_id: str | None = None,
+    expected_uid: int = 0,
+) -> dict[str, Any]:
+    """Serialize snapshot/journal preparation against other lock-aware paths."""
+    if type(expected_uid) is not int or expected_uid < 0:
+        raise FirewallTransactionError("Neplatné UID úložiště.")
+    timestamp = _validate_time(now)
+    if (
+        type(confirmation_window) is not int
+        or not MIN_CONFIRMATION_WINDOW <= confirmation_window <= MAX_CONFIRMATION_WINDOW
+    ):
+        raise FirewallTransactionError(
+            f"Časové okno musí být {MIN_CONFIRMATION_WINDOW} až "
+            f"{MAX_CONFIRMATION_WINDOW} sekund."
+        )
+    deadline = timestamp + confirmation_window
+    if not math.isfinite(deadline) or deadline <= timestamp:
+        raise FirewallTransactionError("Deadline transakce není platný.")
+    normalized_boot = _validate_boot_id(boot_id)
+    normalized_txid = _validate_transaction_id(transaction_id)
+
+    try:
+        with firewall_transaction_lock(
+            watchdog_directory, expected_uid=expected_uid
+        ):
+            return _prepare_firewall_transaction_locked(
+                ruleset,
+                snapshot_directory,
+                watchdog_directory,
+                boot_id=normalized_boot,
+                now=timestamp,
+                confirmation_window=confirmation_window,
+                transaction_id=normalized_txid,
+                expected_uid=expected_uid,
+            )
+    except FirewallTransactionLockError as exc:
+        raise FirewallTransactionError(
+            "Příprava firewallové transakce byla odmítnuta: transakční zámek není dostupný."
+        ) from exc
+
+
+def verify_prepared_transaction_live_state(
+    snapshot_directory: str,
+    watchdog_directory: str,
+    *,
+    transaction_id: str,
+    boot_id: str,
+    expected_uid: int = 0,
+) -> dict[str, Any]:
+    """Serialize the read-only live-state check with other lock-aware paths."""
+    if type(expected_uid) is not int or expected_uid < 0:
+        raise FirewallTransactionError("Neplatné UID úložiště.")
+    normalized_txid = _validate_transaction_id(transaction_id)
+    normalized_boot = _validate_boot_id(boot_id)
+    try:
+        with firewall_transaction_lock(
+            watchdog_directory, expected_uid=expected_uid
+        ):
+            return _verify_prepared_transaction_live_state_locked(
+                snapshot_directory,
+                watchdog_directory,
+                transaction_id=normalized_txid,
+                boot_id=normalized_boot,
+                expected_uid=expected_uid,
+            )
+    except FirewallTransactionLockError as exc:
+        raise FirewallTransactionError(
+            "Read-only kontrola byla odmítnuta: transakční zámek není dostupný."
+        ) from exc
