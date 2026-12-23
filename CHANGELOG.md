@@ -1,3 +1,9 @@
+## Unreleased
+
+- Přidán centrální plán vývoje `docs/ROADMAP.md` s verzemi 0.5.x až 1.0.0 a etapou po 1.0.
+- Do roadmapy doplněn bezpečný aktualizátor router-control oddělený od aktualizací Debianu, včetně podpisu manifestu, integrity, staged install a rollbacku.
+- Zpřesněny cíle pro fail2ban, volitelný CrowdSec, správu doplňků ve webovém GUI a AI asistenta po 1.0.
+
 ## 0.5.27
 
 - Veřejné API watchdog journalu již nepovoluje přechod PREPARED → ARMED pouhým předáním fingerprint slovníku.
