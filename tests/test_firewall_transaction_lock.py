@@ -154,10 +154,10 @@ class FirewallTransactionLockTests(unittest.TestCase):
                 {"poll_interval": 2},
             ):
                 with self.subTest(kwargs=kwargs):
+                    args = {"expected_uid": uid}
+                    args.update(kwargs)
                     with self.assertRaises(FirewallTransactionLockError):
-                        with firewall_transaction_lock(
-                            directory, expected_uid=uid, **kwargs
-                        ):
+                        with firewall_transaction_lock(directory, **args):
                             pass
 
     def test_kernel_releases_lock_after_holder_process_exits(self):
