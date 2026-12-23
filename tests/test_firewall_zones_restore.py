@@ -1,0 +1,157 @@
+import json
+import unittest
+
+from lib.firewall_zones_ownership import OWNER_MARKER
+from lib.firewall_zones_restore import (
+    FirewallRestoreFormatError,
+    canonicalize_restorable_snapshot,
+)
+
+
+def match(left, op, right):
+    return {"match": {"left": left, "op": op, "right": right}}
+
+
+def snapshot():
+    objects = [
+        {"table": {
+            "family": "inet", "name": "router_control_zones",
+            "comment": OWNER_MARKER, "handle": 7,
+        }},
+        {"chain": {
+            "family": "inet", "table": "router_control_zones",
+            "name": "zone_forward", "handle": 8,
+        }},
+        {"rule": {
+            "family": "inet", "table": "router_control_zones",
+            "chain": "zone_forward", "handle": 9,
+            "expr": [
+                match({"ct": {"key": "state"}}, "in", ["established", "related"]),
+                {"accept": None},
+            ],
+        }},
+        {"rule": {
+            "family": "inet", "table": "router_control_zones",
+            "chain": "zone_forward", "handle": 10,
+            "expr": [
+                match({"ct": {"key": "state"}}, "in", ["invalid"]),
+                {"drop": None},
+            ],
+        }},
+        {"rule": {
+            "family": "inet", "table": "router_control_zones",
+            "chain": "zone_forward", "handle": 11,
+            "expr": [
+                match({"meta": {"key": "iifname"}}, "==", "enp1s0"),
+                match({"meta": {"key": "oifname"}}, "==", "enp2s0"),
+                {"accept": None},
+            ],
+            "comment": "LAN to WAN",
+        }},
+        {"rule": {
+            "family": "inet", "table": "router_control_zones",
+            "chain": "zone_forward", "handle": 12,
+            "expr": [
+                match({"meta": {"key": "iifname"}}, "==", "enp1s0"),
+                match({"meta": {"key": "oifname"}}, "==", "enp2s0"),
+                match({"payload": {"protocol": "tcp", "field": "dport"}}, "in", [80, 443]),
+                {"accept": None},
+            ],
+        }},
+        {"rule": {
+            "family": "inet", "table": "router_control_zones",
+            "chain": "zone_forward", "handle": 13,
+            "expr": [
+                match({"meta": {"key": "iifname"}}, "==", "enp1s0"),
+                match({"meta": {"key": "oifname"}}, "==", "enp2s0"),
+                match({"meta": {"key": "l4proto"}}, "==", "icmp"),
+                {"accept": None},
+            ],
+        }},
+        {"rule": {
+            "family": "inet", "table": "router_control_zones",
+            "chain": "zone_forward", "handle": 14,
+            "expr": [{"drop": None}],
+        }},
+    ]
+    return {
+        "schema": 1,
+        "transaction_id": "tx-001",
+        "captured_at": "",
+        "family": "inet",
+        "table": "router_control_zones",
+        "prior_state": "owned",
+        "objects": objects,
+    }
+
+
+class FirewallZonesRestoreAllowlistTests(unittest.TestCase):
+    def test_supported_generated_expression_subset_is_canonicalized(self):
+        encoded = canonicalize_restorable_snapshot(snapshot())
+        decoded = json.loads(encoded)
+        self.assertEqual(decoded["owner_marker"], OWNER_MARKER)
+        self.assertEqual(len(decoded["objects"]), 8)
+        self.assertNotIn("handle", decoded["objects"][0]["table"])
+        self.assertNotIn("handle", decoded["objects"][1]["chain"])
+        self.assertNotIn("handle", decoded["objects"][2]["rule"])
+
+    def test_canonicalization_is_deterministic(self):
+        source = snapshot()
+        self.assertEqual(
+            canonicalize_restorable_snapshot(source),
+            canonicalize_restorable_snapshot(source),
+        )
+
+    def test_unknown_object_type_is_rejected(self):
+        source = snapshot()
+        source["objects"].insert(2, {"counter": {
+            "family": "inet", "table": "router_control_zones", "name": "x"
+        }})
+        with self.assertRaises(FirewallRestoreFormatError):
+            canonicalize_restorable_snapshot(source)
+
+    def test_unknown_rule_expression_is_rejected(self):
+        source = snapshot()
+        source["objects"][4]["rule"]["expr"][2:2] = [{"log": None}]
+        with self.assertRaises(FirewallRestoreFormatError):
+            canonicalize_restorable_snapshot(source)
+
+    def test_invalid_interface_name_is_rejected(self):
+        source = snapshot()
+        source["objects"][4]["rule"]["expr"][0]["match"]["right"] = "bad interface"
+        with self.assertRaises(FirewallRestoreFormatError):
+            canonicalize_restorable_snapshot(source)
+
+    def test_boolean_port_is_not_accepted_as_integer(self):
+        source = snapshot()
+        source["objects"][5]["rule"]["expr"][2]["match"]["right"] = [True]
+        with self.assertRaises(FirewallRestoreFormatError):
+            canonicalize_restorable_snapshot(source)
+
+    def test_duplicate_ports_are_rejected(self):
+        source = snapshot()
+        source["objects"][5]["rule"]["expr"][2]["match"]["right"] = [443, 443]
+        with self.assertRaises(FirewallRestoreFormatError):
+            canonicalize_restorable_snapshot(source)
+
+    def test_hooked_chain_is_rejected(self):
+        source = snapshot()
+        source["objects"][1]["chain"]["hook"] = "forward"
+        with self.assertRaises(FirewallRestoreFormatError):
+            canonicalize_restorable_snapshot(source)
+
+    def test_foreign_table_marker_is_rejected(self):
+        source = snapshot()
+        source["objects"][0]["table"]["comment"] = "foreign"
+        with self.assertRaises(FirewallRestoreFormatError):
+            canonicalize_restorable_snapshot(source)
+
+    def test_absent_prior_state_is_not_restorable_snapshot(self):
+        source = snapshot()
+        source["prior_state"] = "absent"
+        with self.assertRaises(FirewallRestoreFormatError):
+            canonicalize_restorable_snapshot(source)
+
+
+if __name__ == "__main__":
+    unittest.main()
