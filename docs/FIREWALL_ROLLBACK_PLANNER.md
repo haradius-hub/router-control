@@ -21,3 +21,24 @@ batch strategy on the minimum supported nftables version.
 The future worker must repeat every check under the shared transaction lock
 immediately before mutation, verify the result after mutation, and fail locked
 on any discrepancy. This planner is not that worker.
+
+## Current expression allowlist groundwork
+
+The module lib/firewall_zones_restore.py now provides a read-only canonicalizer
+for the first deliberately small restore subset. It accepts exactly one owned
+inet router_control_zones table, one regular zone_forward chain, and
+allowlisted rules. The supported rule forms are the generated
+established/related accept and invalid drop baseline, interface-name matches,
+TCP/UDP destination-port matches, ICMP/ICMPv6 L4 protocol matches, accept
+verdicts, and the final default drop.
+
+The canonicalizer preserves rule order, removes runtime handles, rejects
+hooked chains, foreign objects, unknown fields, unsupported expressions,
+invalid interface/port values, duplicate baseline rules, and a missing or
+misplaced default drop. It validates and serializes data only: it does not
+emit nftables commands, run nft, authorize restore, or mutate the firewall.
+
+This is not yet a complete nftables restore format. The supported subset must
+still be checked against real nftables JSON captured on the minimum supported
+Debian/nftables versions and exercised in a disposable network namespace.
+Atomic batch semantics and the isolated rollback worker remain unimplemented.
