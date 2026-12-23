@@ -22,7 +22,7 @@ from lib.firewall_zones_ownership import (
 )
 from lib.firewall_zones_snapshot import (
     FirewallSnapshotError,
-    _validate_snapshot,
+    validate_firewall_snapshot,
 )
 
 
@@ -41,7 +41,7 @@ def build_firewall_rollback_plan(
 ) -> dict[str, Any]:
     """Build a non-applying rollback plan for the exact owned table only."""
     try:
-        _validate_snapshot(snapshot)
+        validate_firewall_snapshot(snapshot)
     except FirewallSnapshotError as exc:
         raise FirewallRollbackPlanError(f"Snapshot není důvěryhodný: {exc}") from exc
 
