@@ -1,0 +1,121 @@
+# Roadmap projektu router-control
+
+Tento dokument je hlavní orientační plán vývoje. Verze označují cílové etapy,
+nikoli slib konkrétního data vydání. Funkce uvedené u budoucích verzí nejsou
+implementované, dokud nejsou výslovně označené jako hotové a ověřené.
+
+## Aktuální stav
+
+- Aktuální vývojová verze: **0.5.28**.
+- Aktivní větev: `refactor/two-layer-architecture`.
+- Vývoj nyní pokračuje v bezpečném dokončení transakčního modelu firewallu.
+- Firewall apply a skutečný rollback worker zatím nejsou povoleny ani
+  implementovány. Současný rollback planner je pouze read-only.
+- Nasazení a provozní testy na cílovém FUTRO S930 jsou samostatnou akceptační
+  etapou; úspěšné CI samo o sobě neznamená ověření na hardwaru.
+
+## Plán verzí
+
+### 0.5.x – firewall a bezpečné transakce (probíhá)
+
+- Dokončit striktní allowlist podporovaných nftables objektů a výrazů.
+- Zavést kanonickou serializaci a round-trip testy pouze pro podporovanou
+  podmnožinu; žádná obecná konverze nedůvěryhodného JSON do nft syntaxe.
+- Ověřit atomickou dávku pro přesně vlastněnou tabulku
+  `inet router_control_zones` a kompatibilitu s minimální podporovanou verzí
+  nftables.
+- Dokončit read-only restore planner, následně izolovaný rollback worker,
+  crash recovery, idempotenci, souběh a testy v disposable network namespace.
+- Teprve po nezávislém ověření workeru zvažovat zapojení do transakčního
+  koordinátoru. Žádné `flush ruleset`, změny cizích tabulek ani implicitní
+  převzetí cizích pravidel.
+- Firewall se nesmí stát aktivním dříve, než projdou bezpečnostní brány a
+  akceptační testy.
+
+### 0.6.x – DHCP a DNS
+
+- Dokončit správu DHCPv4 a DNS přes dnsmasq.
+- Bezpečná validace konfigurace, zálohování před změnou a ověřený návrat.
+- Správa rozsahů, rezervací, lokálních DNS záznamů a diagnostika pronájmů.
+- IPv6 DHCP/RA/DNS funkce pouze po samostatném návrhu a testech.
+- Selhání DHCP/DNS nesmí poškodit základní WAN/LAN routování.
+
+### 0.7.x – VLAN, VPN a základní bezpečnost
+
+- Dokončit bezpečné řízení VLAN a jejich vazeb na WAN/LAN zóny.
+- VPN pro vzdálenou správu (primárně WireGuard), správa peerů a omezení
+  oprávnění; vzdálená správa nesmí být jedinou cestou obnovy.
+- IPv6 forwarding, RA/DHCPv6 a IPv6 firewall včetně testů dual-stack provozu.
+- **fail2ban jako základní podporovaná ochrana** proti opakovaným neúspěšným
+  přihlášením.
+- **CrowdSec jako pozdější volitelný doplněk**, nikoli povinná závislost.
+  Všechny bezpečnostní nástroje musí mít oddělené vlastnictví nftables pravidel
+  a nesmí přepisovat pravidla router-control ani ohrozit routování.
+
+### 0.8.x – monitoring, zálohování a údržba
+
+- Rozšířit diagnostiku, monitoring, přehledy a notifikace (lokální události,
+  následně e-mail/webhook).
+- Dokončit úplné zálohování a obnovu konfigurace i potřebných systémových
+  nastavení s ověřením integrity a bezpečným návratem.
+- Volitelná integrace Dockeru; Docker nesmí být povinný pro funkci routeru.
+- **Bezpečný aktualizátor router-control**:
+  - kontrola aktualizací pouze pro čtení a explicitní potvrzení instalace;
+  - důvěryhodný zdroj a kryptograficky podepsaný release manifest;
+  - ověření podpisu, hashů, platformy a kompatibility;
+  - kontrola archivu proti path traversal, symlinkům a speciálním souborům;
+  - příprava mimo aktivní instalaci, záloha programu, atomické přepnutí,
+    health check a ověřený rollback/recovery;
+  - výpadek serveru, DNS nebo TLS nesmí ovlivnit forwarding;
+  - aktualizace router-control bude striktně oddělena od aktualizace Debianu
+    a nikdy sama nespustí obecný `apt upgrade`.
+- Aktualizátor se nesmí instalovat automaticky jako výchozí režim. Jeho
+  bezpečnostní kontrakt je popsán v
+  [UPDATE_SECURITY_MODEL.md](UPDATE_SECURITY_MODEL.md); implementace zatím
+  není hotová.
+
+### 0.9.x – integrace a příprava vydání 1.0
+
+- Integrovat moduly přes společné konfigurační a autorizační rozhraní.
+- Dokončit RBAC a broker pro všechny podporované změnové operace.
+- Regresní, integrační, bezpečnostní a recovery testy; testy po restartu
+  a při výpadcích služeb.
+- Ověřit instalační a aktualizační postup, zálohy, obnovu a diagnostiku.
+- Provést akceptační testování na cílovém FUTRO S930 a zdokumentovat omezení.
+- Připravit společné API/core pro terminálové a webové rozhraní.
+- Před zahájením závěrečné integrace 0.9.x a příprav webového GUI bude
+  zadavatel výslovně a s předstihem upozorněn. Přechod do 1.0 není automatický.
+
+### 1.0.0 – první verze s webovým administračním rozhraním
+
+- Responzivní webové GUI pro PC i mobilní zařízení.
+- GUI bude používat stejné core, konfiguraci, validaci, RBAC a broker jako
+  terminálové menu; nebude obsahovat paralelní implementaci síťových operací.
+- Správa stavu routeru, WAN/LAN, DHCP/DNS, firewallu, VLAN, VPN, uživatelů,
+  záloh, aktualizací, diagnostiky a notifikací podle dokončených oprávnění.
+- Správa volitelných modulů `modules/extra/` přímo v administračním rozhraní,
+  včetně bezpečného zapínání/vypínání. Základní moduly zůstanou povinné.
+- Vydání 1.0 až po dokončení akceptačních bran; samotné zobrazení webového UI
+  není důvodem k označení projektu jako 1.0.
+
+## Etapa po 1.0
+
+- AI asistent s lokálním modelem v LAN (např. RPi5 nebo výkonnější server),
+  vzdáleným API nebo hybridním režimem.
+- AI smí analyzovat, diagnostikovat a navrhovat; nesmí být autonomním správcem,
+  dostat obecný shell ani přístup k tajným údajům. Každou změnu musí nezávisle
+  validovat core a výslovně schválit správce.
+- Správa více routerů, pokročilé dashboardy a grafy, automatizace a reakce
+  na události.
+- Integrace Prometheus/Grafana, rozšíření VPN a případně high availability.
+- CrowdSec a další bezpečnostní integrace zůstanou volitelné.
+
+## Trvalé architektonické zásady
+
+- Volitelné služby (Docker, monitoring, VPN, notifikace, AI a CrowdSec) nesmí
+  být podmínkou základního směrování paketů.
+- Chyba aktualizátoru ani nedostupnost internetu nesmí změnit firewall,
+  síťovou konfiguraci nebo zastavit forwarding.
+- Každá změnová operace musí mít validaci, jasně vymezené vlastnictví,
+  auditovatelný výsledek a bezpečný postup při chybě.
+- Nikdy neupravovat cizí nftables objekty ani nepoužívat `flush ruleset`.
