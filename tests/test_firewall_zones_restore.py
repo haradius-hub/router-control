@@ -147,6 +147,52 @@ class FirewallZonesRestoreAllowlistTests(unittest.TestCase):
         )
         self.assertTrue(canonicalize_restorable_snapshot(source))
 
+    def test_tcp_and_udp_protocol_only_matches_are_supported(self):
+        for protocol in ("tcp", "udp"):
+            with self.subTest(protocol=protocol):
+                source = snapshot()
+                source["objects"].insert(6, {"rule": {
+                    "family": "inet", "table": "router_control_zones",
+                    "chain": "zone_forward",
+                    "expr": [
+                        match({"meta": {"key": "iifname"}}, "==", "enp1s0"),
+                        match({"meta": {"key": "oifname"}}, "==", "enp2s0"),
+                        match({"meta": {"key": "l4proto"}}, "==", protocol),
+                        {"accept": None},
+                    ],
+                }})
+                self.assertTrue(canonicalize_restorable_snapshot(source))
+
+    def test_icmpv6_protocol_match_is_supported(self):
+        source = snapshot()
+        source["objects"].insert(6, {"rule": {
+            "family": "inet", "table": "router_control_zones",
+            "chain": "zone_forward",
+            "expr": [
+                match({"meta": {"key": "iifname"}}, "==", "enp1s0"),
+                match({"meta": {"key": "oifname"}}, "==", "enp2s0"),
+                match({"meta": {"key": "l4proto"}}, "==", "ipv6-icmp"),
+                {"accept": None},
+            ],
+        }})
+        self.assertTrue(canonicalize_restorable_snapshot(source))
+
+    def test_terminal_drop_comment_is_preserved(self):
+        source = snapshot()
+        source["objects"][-1]["rule"]["comment"] = "default deny"
+        decoded = json.loads(canonicalize_restorable_snapshot(source))
+        self.assertEqual(decoded["objects"][-1]["rule"]["comment"], "default deny")
+
+    def test_rule_order_is_preserved(self):
+        source = snapshot()
+        first = source["objects"][4]
+        second = source["objects"][5]
+        source["objects"][4], source["objects"][5] = second, first
+        decoded = json.loads(canonicalize_restorable_snapshot(source))
+        rules = [item["rule"] for item in decoded["objects"] if "rule" in item]
+        self.assertEqual(rules[2]["expr"][2]["match"]["right"], {"set": [80, 443]})
+        self.assertEqual(rules[3].get("comment"), "LAN to WAN")
+
     def test_hooked_chain_is_rejected(self):
         source = snapshot()
         source["objects"][1]["chain"]["hook"] = "forward"
