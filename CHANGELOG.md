@@ -2,6 +2,8 @@
 
 - Přidán centrální plán vývoje `docs/ROADMAP.md` s verzemi 0.5.x až 1.0.0 a etapou po 1.0.
 - Do roadmapy doplněn bezpečný aktualizátor router-control oddělený od aktualizací Debianu, včetně podpisu manifestu, integrity, staged install a rollbacku.
+- Přidán read-only canonicalizer snapshotu firewallu s úzkým allowlistem pro vlastněnou tabulku, regular chain a přesně vymezené match/verdict výrazy; odmítá hooky, cizí objekty i nepodporované výrazy.
+- Canonicalizer zachovává pořadí pravidel, odstraňuje pouze runtime handles a vyžaduje established/related, invalid a závěrečný default drop. Neprovádí restore ani negeneruje příkaz nft.
 - Zpřesněny cíle pro fail2ban, volitelný CrowdSec, správu doplňků ve webovém GUI a AI asistenta po 1.0.
 
 ## 0.5.27
