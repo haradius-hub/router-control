@@ -486,6 +486,11 @@ def update_watchdog_journal(
         raise WatchdogJournalStoreError("Nepovolený přechod watchdog journalu.")
     if isinstance(now, bool) or not isinstance(now, (int, float)):
         raise WatchdogJournalStoreError("Neplatný čas přechodu.")
+    if expected_state == "PREPARED" and new_state == "ARMED":
+        raise WatchdogJournalStoreError(
+            "Přechod do ARMED smí provést pouze transakční koordinátor "
+            "po ověření watchdog rollback workeru a čerstvého live fingerprintu."
+        )
     try:
         with firewall_transaction_lock(directory, expected_uid=expected_uid):
             return _update_watchdog_journal_with_transaction_lock_held(
