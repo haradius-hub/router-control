@@ -400,5 +400,50 @@ class FirewallWatchdogStoreTests(unittest.TestCase):
                 self.assertTrue(os.path.isfile(path))
                 self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
 
+
+    def test_create_refuses_when_transaction_lock_is_held(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as directory:
+            os.chmod(directory, 0o700)
+            with mock.patch("os.geteuid", return_value=uid):
+                with firewall_transaction_lock(directory, expected_uid=uid):
+                    with self.assertRaises(WatchdogJournalStoreError):
+                        write_watchdog_journal(
+                            directory, "journal.json", journal(), expected_uid=uid
+                        )
+            self.assertFalse(os.path.exists(os.path.join(directory, "journal.json")))
+            self.assertEqual(
+                os.listdir(directory), [".router-control-transaction.lock"]
+            )
+
+    def test_create_and_transition_share_transaction_lock(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as directory:
+            os.chmod(directory, 0o700)
+            with mock.patch("os.geteuid", return_value=uid):
+                write_watchdog_journal(
+                    directory, "journal.json", journal(), expected_uid=uid
+                )
+                update_watchdog_journal(
+                    directory, "journal.json",
+                    expected_transaction_id="tx-store-001",
+                    expected_state="PREPARED", new_state="ARMED",
+                    reason="armed", now=1001.0,
+                    fingerprint={
+                        "schema": 1, "family": "inet", "table": "router_control_zones",
+                        "sha256": "a" * 64, "object_count": 2,
+                        "application_allowed": False, "nftables_mutated": False,
+                    },
+                    expected_uid=uid,
+                )
+            self.assertTrue(os.path.isfile(
+                os.path.join(directory, ".router-control-transaction.lock")
+            ))
+            self.assertEqual(
+                read_watchdog_journal(directory, "journal.json", expected_uid=uid)["state"],
+                "ARMED",
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
