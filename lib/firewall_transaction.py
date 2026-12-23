@@ -28,7 +28,7 @@ from lib.firewall_transaction_lock import (
 from lib.firewall_watchdog_store import (
     WatchdogJournalStoreError,
     read_watchdog_journal,
-    write_watchdog_journal,
+    _write_watchdog_journal_with_transaction_lock_held,
 )
 
 DEFAULT_JOURNAL_FILENAME = "active.json"
@@ -142,7 +142,7 @@ def _prepare_firewall_transaction_locked(
         ):
             raise FirewallTransactionError("Kontrolní čtení snapshotu nesouhlasí.")
 
-        write_watchdog_journal(
+        _write_watchdog_journal_with_transaction_lock_held(
             watchdog_directory, DEFAULT_JOURNAL_FILENAME, journal,
             expected_uid=expected_uid,
         )
