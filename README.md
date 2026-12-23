@@ -1,6 +1,10 @@
-# router-control v0.5.1
+# router-control v0.5.28
 
 Textové administrační rozhraní pro Debian/Linux router.
+
+## Plán vývoje
+
+Hlavní plán verzí a funkcí je veden v [docs/ROADMAP.md](docs/ROADMAP.md). Obsahuje aktuální stav, cíle etap 0.5.x až 1.0.0 i plán po 1.0. Budoucí funkce nejsou považovány za implementované, dokud nejsou dokončené a ověřené.
 
 ## Architektura
 
