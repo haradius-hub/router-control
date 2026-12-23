@@ -234,3 +234,11 @@ grep -q 'def capture_owned_table_fingerprint' "$ROOT_DIR/lib/firewall_zones_fing
 grep -q 'nft", "-j", "list", "ruleset' "$ROOT_DIR/tests/test_firewall_zones_fingerprint_capture.py"
 grep -q 'FirewallFingerprintError' "$ROOT_DIR/tests/test_firewall_zones_fingerprint.py"
 [[ -f "$ROOT_DIR/docs/FIREWALL_ROLLBACK_WORKER_CONTRACT.md" ]]
+
+[[ -f "$ROOT_DIR/lib/firewall_transaction_lock.py" ]]
+[[ -f "$ROOT_DIR/tests/test_firewall_transaction_lock.py" ]]
+[[ -f "$ROOT_DIR/docs/FIREWALL_TRANSACTION_LOCK.md" ]]
+grep -q 'def firewall_transaction_lock' "$ROOT_DIR/lib/firewall_transaction_lock.py"
+grep -q 'LOCK_EX | fcntl.LOCK_NB' "$ROOT_DIR/lib/firewall_transaction_lock.py"
+grep -q 'test_second_process_observes_contention' "$ROOT_DIR/tests/test_firewall_transaction_lock.py"
+grep -q 'not yet integrated' "$ROOT_DIR/docs/FIREWALL_TRANSACTION_LOCK.md"
