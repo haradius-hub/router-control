@@ -121,7 +121,7 @@ def _validate_snapshot(snapshot: Any) -> None:
     }
     if not isinstance(snapshot, dict) or set(snapshot) != expected:
         raise FirewallSnapshotError("Snapshot nemá očekávaná pole.")
-    if snapshot["schema"] != SNAPSHOT_SCHEMA:
+    if type(snapshot["schema"]) is not int or snapshot["schema"] != SNAPSHOT_SCHEMA:
         raise FirewallSnapshotError("Nepodporovaná verze snapshotu.")
     if snapshot["family"] != TABLE_FAMILY or snapshot["table"] != TABLE_NAME:
         raise FirewallSnapshotError("Snapshot odkazuje na nepovolený nftables objekt.")
@@ -155,6 +155,15 @@ def _validate_snapshot(snapshot: Any) -> None:
                 raise FirewallSnapshotError("Snapshot obsahuje cizí tabulku.")
         elif obj.get("family") != TABLE_FAMILY or obj.get("table") != TABLE_NAME:
             raise FirewallSnapshotError("Snapshot obsahuje objekt mimo cílovou tabulku.")
+
+
+def validate_firewall_snapshot(snapshot: Any) -> None:
+    """Validate snapshot schema and target scope through the public module API.
+
+    Raises FirewallSnapshotError when any field or contained object is invalid.
+    This function is read-only and returns no authorization to restore or apply.
+    """
+    _validate_snapshot(snapshot)
 
 
 def encode_snapshot(snapshot: dict[str, Any]) -> bytes:
@@ -283,6 +292,7 @@ def read_snapshot(
         return decode_snapshot(data)
     finally:
         os.close(directory_fd)
+
 
 def verify_snapshot_matches_ruleset(
     snapshot: dict[str, Any],
