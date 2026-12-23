@@ -257,6 +257,10 @@ grep -q 'test_transition_refuses_when_transaction_lock_is_held_before_journal_lo
 grep -q 'test_checker_refuses_to_evaluate_while_transaction_lock_is_held' "$ROOT_DIR/tests/test_firewall_watchdog_check.py"
 
 
+[[ -f "$ROOT_DIR/lib/firewall_zones_restore.py" ]]
+[[ -f "$ROOT_DIR/tests/test_firewall_zones_restore.py" ]]
+grep -q "def canonicalize_restorable_snapshot" "$ROOT_DIR/lib/firewall_zones_restore.py"
+grep -q "Unknown" "$ROOT_DIR/tests/test_firewall_zones_restore.py" || grep -q "unknown_object_type_is_rejected" "$ROOT_DIR/tests/test_firewall_zones_restore.py"
 [[ -f "$ROOT_DIR/lib/firewall_rollback_plan.py" ]]
 [[ -f "$ROOT_DIR/tests/test_firewall_rollback_plan.py" ]]
 [[ -f "$ROOT_DIR/docs/FIREWALL_ROLLBACK_PLANNER.md" ]]
