@@ -9,6 +9,10 @@ import math
 import time
 from typing import Any
 
+from lib.firewall_transaction_lock import (
+    FirewallTransactionLockError,
+    firewall_transaction_lock,
+)
 from lib.firewall_watchdog import WatchdogJournalError, evaluate_watchdog_journal
 from lib.firewall_watchdog_store import WatchdogJournalStoreError, read_watchdog_journal
 
@@ -67,12 +71,17 @@ def check_watchdog_journal(
     report. No exception from journal parsing or OS reads escapes this API.
     """
     try:
-        journal = read_watchdog_journal(directory, filename, expected_uid=expected_uid)
-        boot_id = _read_current_boot_id() if current_boot_id is None else current_boot_id
-        timestamp = _read_current_time() if now is None else now
-        return evaluate_watchdog_journal(
-            journal, current_boot_id=boot_id, now=timestamp
-        )
+        with firewall_transaction_lock(directory, expected_uid=expected_uid):
+            journal = read_watchdog_journal(
+                directory, filename, expected_uid=expected_uid
+            )
+            boot_id = _read_current_boot_id() if current_boot_id is None else current_boot_id
+            timestamp = _read_current_time() if now is None else now
+            return evaluate_watchdog_journal(
+                journal, current_boot_id=boot_id, now=timestamp
+            )
+    except FirewallTransactionLockError:
+        return _locked_report("transaction_lock_unavailable")
     except (WatchdogJournalStoreError, WatchdogJournalError):
         return _locked_report("journal_invalid")
     except (OSError, TypeError, ValueError, OverflowError):

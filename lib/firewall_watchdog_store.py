@@ -15,6 +15,10 @@ import stat
 import uuid
 from typing import Any
 
+from lib.firewall_transaction_lock import (
+    FirewallTransactionLockError,
+    firewall_transaction_lock,
+)
 from lib.firewall_watchdog import (
     WatchdogJournalError,
     validate_watchdog_journal,
@@ -270,7 +274,7 @@ def _read_watchdog_journal_at(
     return decode_watchdog_journal(data)
 
 
-def update_watchdog_journal(
+def _update_watchdog_journal_with_transaction_lock_held(
     directory: str,
     filename: str,
     *,
@@ -424,3 +428,47 @@ def update_watchdog_journal(
         if lock_fd >= 0:
             os.close(lock_fd)
         os.close(directory_fd)
+
+
+def update_watchdog_journal(
+    directory: str,
+    filename: str,
+    *,
+    expected_transaction_id: str,
+    expected_state: str,
+    new_state: str,
+    reason: str,
+    now: float,
+    fingerprint: dict[str, Any] | None = None,
+    expected_uid: int = 0,
+) -> dict[str, Any]:
+    """Acquire transaction lock before the per-journal lock.
+
+    A coordinator already holding the transaction lock must use the private
+    locked helper to avoid re-entering flock through another file descriptor.
+    """
+    if os.geteuid() != expected_uid:
+        raise WatchdogJournalStoreError(
+            "Journal smí měnit pouze očekávaný privilegovaný účet."
+        )
+    _validate_filename(filename)
+    if not isinstance(expected_transaction_id, str) or not expected_transaction_id:
+        raise WatchdogJournalStoreError("Chybí očekávané ID transakce.")
+    transition_reasons = _ALLOWED_TRANSITIONS.get((expected_state, new_state))
+    if transition_reasons is None or reason not in transition_reasons:
+        raise WatchdogJournalStoreError("Nepovolený přechod watchdog journalu.")
+    if isinstance(now, bool) or not isinstance(now, (int, float)):
+        raise WatchdogJournalStoreError("Neplatný čas přechodu.")
+    try:
+        with firewall_transaction_lock(directory, expected_uid=expected_uid):
+            return _update_watchdog_journal_with_transaction_lock_held(
+                directory, filename,
+                expected_transaction_id=expected_transaction_id,
+                expected_state=expected_state, new_state=new_state,
+                reason=reason, now=now, fingerprint=fingerprint,
+                expected_uid=expected_uid,
+            )
+    except FirewallTransactionLockError as exc:
+        raise WatchdogJournalStoreError(
+            "Přechod journalu byl odmítnut: transakční zámek není dostupný."
+        ) from exc

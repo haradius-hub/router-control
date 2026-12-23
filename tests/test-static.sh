@@ -247,3 +247,10 @@ grep -q 'with firewall_transaction_lock' "$ROOT_DIR/lib/firewall_transaction.py"
 grep -q 'test_prepare_refuses_to_write_when_transaction_lock_is_held' "$ROOT_DIR/tests/test_firewall_transaction.py"
 grep -q 'test_live_verification_refuses_to_capture_when_transaction_lock_is_held' "$ROOT_DIR/tests/test_firewall_transaction.py"
 grep -q '## Current integration' "$ROOT_DIR/docs/FIREWALL_TRANSACTION_LOCK.md"
+
+[[ -f "$ROOT_DIR/lib/firewall_transaction_lock.py" ]]
+grep -q 'with firewall_transaction_lock(directory, expected_uid=expected_uid)' "$ROOT_DIR/lib/firewall_watchdog_store.py"
+grep -q '_update_watchdog_journal_with_transaction_lock_held' "$ROOT_DIR/lib/firewall_watchdog_store.py"
+grep -q 'transaction_lock_unavailable' "$ROOT_DIR/lib/firewall_watchdog_check.py"
+grep -q 'test_transition_refuses_when_transaction_lock_is_held_before_journal_lock' "$ROOT_DIR/tests/test_firewall_watchdog_store.py"
+grep -q 'test_checker_refuses_to_evaluate_while_transaction_lock_is_held' "$ROOT_DIR/tests/test_firewall_watchdog_check.py"

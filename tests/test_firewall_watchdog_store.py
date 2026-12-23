@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+from lib.firewall_transaction_lock import firewall_transaction_lock
 from lib.firewall_watchdog_store import (
     WatchdogJournalStoreError,
     decode_watchdog_journal,
@@ -360,6 +361,44 @@ class FirewallWatchdogStoreTests(unittest.TestCase):
             finally:
                 os.close(lock_fd)
 
+
+    def test_transition_refuses_when_transaction_lock_is_held_before_journal_lock(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as directory:
+            self._create_transition_fixture(directory, uid)
+            with mock.patch("os.geteuid", return_value=uid):
+                with firewall_transaction_lock(directory, expected_uid=uid):
+                    with self.assertRaises(WatchdogJournalStoreError):
+                        update_watchdog_journal(
+                            directory, "journal.json",
+                            expected_transaction_id="tx-store-001",
+                            expected_state="PREPARED", new_state="ARMED",
+                            reason="armed", now=1001.0,
+                            fingerprint={"schema": 1, "family": "inet", "table": "router_control_zones",
+                                         "sha256": "d" * 64, "object_count": 2,
+                                         "application_allowed": False, "nftables_mutated": False},
+                            expected_uid=uid,
+                        )
+            self.assertFalse(os.path.exists(os.path.join(directory, "journal.json.lock")))
+            self.assertEqual(read_watchdog_journal(directory, "journal.json", expected_uid=uid)["state"], "PREPARED")
+
+    def test_successful_transition_creates_both_persistent_lock_files(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as directory:
+            self._create_transition_fixture(directory, uid)
+            with mock.patch("os.geteuid", return_value=uid):
+                update_watchdog_journal(
+                    directory, "journal.json", expected_transaction_id="tx-store-001",
+                    expected_state="PREPARED", new_state="ARMED", reason="armed", now=1001.0,
+                    fingerprint={"schema": 1, "family": "inet", "table": "router_control_zones",
+                                 "sha256": "e" * 64, "object_count": 2,
+                                 "application_allowed": False, "nftables_mutated": False},
+                    expected_uid=uid,
+                )
+            for name in (".router-control-transaction.lock", "journal.json.lock"):
+                path = os.path.join(directory, name)
+                self.assertTrue(os.path.isfile(path))
+                self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+from lib.firewall_transaction_lock import firewall_transaction_lock
 from lib.firewall_watchdog import WatchdogJournalError
 from lib.firewall_watchdog_check import check_watchdog_journal, main
 from lib.firewall_watchdog_store import write_watchdog_journal
@@ -171,6 +172,21 @@ class FirewallWatchdogCheckTests(unittest.TestCase):
         with mock.patch("lib.firewall_watchdog_check.check_watchdog_journal",
                         return_value=report), mock.patch("builtins.print"):
             self.assertEqual(main([]), 3)
+
+    def test_checker_refuses_to_evaluate_while_transaction_lock_is_held(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as directory:
+            self._write(directory, uid)
+            with mock.patch("os.geteuid", return_value=uid):
+                with firewall_transaction_lock(directory, expected_uid=uid):
+                    with mock.patch("lib.firewall_watchdog_check.read_watchdog_journal") as read_journal:
+                        result = check_watchdog_journal(directory, "journal.json", current_boot_id=BOOT, now=1050, expected_uid=uid)
+                        read_journal.assert_not_called()
+            self.assertEqual(result["state"], "FAILED_LOCKED")
+            self.assertEqual(result["reason"], "transaction_lock_unavailable")
+            self.assertEqual(result["action"], "STOP_AND_REQUIRE_ADMIN")
+            self.assertFalse(result["journal_changed"])
+            self.assertFalse(result["nftables_mutated"])
 
 if __name__ == "__main__":
     unittest.main()

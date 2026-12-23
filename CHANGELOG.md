@@ -1,3 +1,12 @@
+## 0.5.25
+
+- Watchdog journal state transitions nyní získávají společný transakční zámek před samostatným zámkem journalu.
+- Zámek zůstává držen přes kontrolu očekávaného stavu, atomickou náhradu journalu a synchronizaci adresáře; při obsazení transakčního zámku se journal nezmění.
+- Read-only watchdog checker získává stejný transakční zámek ještě před načtením journalu; při souběžné transakci vrací FAILED_LOCKED a nerozhoduje podle zastaralého stavu.
+- Přidán interní vstup pro koordinátor, který již transakční zámek drží; veřejná funkce jej znovu nezískává přes druhý file descriptor.
+- Doplněny testy blokace přechodu a odmítnutí vyhodnocení checkerem při obsazeném zámku.
+- Firewall apply, post-apply evidence, watchdog arm a rollback worker zůstávají neimplementované; síť se nemění.
+
 ## 0.5.24
 
 - Společný transakční zámek je nyní zapojen do přípravy firewallové transakce a read-only ověření připraveného stavu.
