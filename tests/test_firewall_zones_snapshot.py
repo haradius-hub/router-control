@@ -58,6 +58,30 @@ class FirewallSnapshotTests(unittest.TestCase):
         with self.assertRaises(FirewallSnapshotError):
             build_firewall_snapshot({"nftables": ["bad"]})
 
+    def test_unknown_object_inside_owned_table_is_rejected(self):
+        ruleset = owned_ruleset()
+        ruleset["nftables"].append({
+            "verdict_map": {
+                "family": "inet",
+                "table": "router_control_zones",
+                "name": "unexpected",
+            }
+        })
+        with self.assertRaises(FirewallSnapshotError):
+            build_firewall_snapshot(ruleset, transaction_id="tx-unknown")
+
+    def test_unknown_object_outside_owned_table_is_not_snapshotted(self):
+        ruleset = owned_ruleset()
+        ruleset["nftables"].append({
+            "verdict_map": {
+                "family": "inet",
+                "table": "foreign_table",
+                "name": "external",
+            }
+        })
+        snapshot = build_firewall_snapshot(ruleset, transaction_id="tx-foreign-unknown")
+        self.assertEqual(len(snapshot["objects"]), 3)
+
     def test_round_trip_and_checksum(self):
         snapshot = build_firewall_snapshot(owned_ruleset(), transaction_id="tx-3")
         encoded = encode_snapshot(snapshot)
