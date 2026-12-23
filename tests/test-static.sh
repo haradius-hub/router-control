@@ -241,7 +241,7 @@ grep -q 'FirewallFingerprintError' "$ROOT_DIR/tests/test_firewall_zones_fingerpr
 grep -q 'def firewall_transaction_lock' "$ROOT_DIR/lib/firewall_transaction_lock.py"
 grep -q 'LOCK_EX | fcntl.LOCK_NB' "$ROOT_DIR/lib/firewall_transaction_lock.py"
 grep -q 'test_second_process_observes_contention' "$ROOT_DIR/tests/test_firewall_transaction_lock.py"
-grep -q 'not yet integrated' "$ROOT_DIR/docs/FIREWALL_TRANSACTION_LOCK.md"
+grep -q 'integrated into transaction preparation' "$ROOT_DIR/docs/FIREWALL_TRANSACTION_LOCK.md"
 
 grep -q 'with firewall_transaction_lock' "$ROOT_DIR/lib/firewall_transaction.py"
 grep -q 'test_prepare_refuses_to_write_when_transaction_lock_is_held' "$ROOT_DIR/tests/test_firewall_transaction.py"
