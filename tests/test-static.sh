@@ -265,3 +265,7 @@ grep -q 'def validate_firewall_snapshot' "$ROOT_DIR/lib/firewall_zones_snapshot.
 grep -q 'validate_firewall_snapshot(snapshot)' "$ROOT_DIR/lib/firewall_rollback_plan.py"
 grep -q 'application_allowed' "$ROOT_DIR/lib/firewall_rollback_plan.py"
 grep -q 'Obnova dříve existující tabulky' "$ROOT_DIR/lib/firewall_rollback_plan.py"
+
+[[ -f "$ROOT_DIR/docs/UPDATE_SECURITY_MODEL.md" ]]
+grep -q "Release manifest musí být kryptograficky podepsán" "$ROOT_DIR/docs/UPDATE_SECURITY_MODEL.md"
+grep -q "automatická instalace" "$ROOT_DIR/docs/UPDATE_SECURITY_MODEL.md"
