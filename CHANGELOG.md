@@ -1,3 +1,10 @@
+## 0.5.27
+
+- Veřejné API watchdog journalu již nepovoluje přechod PREPARED → ARMED pouhým předáním fingerprint slovníku.
+- ARMED bude možné nastavit až budoucím transakčním koordinátorem po ověření čerstvého live fingerprintu a nezávislé připravenosti rollback workeru.
+- Interní locked přechod zůstává dostupný pro koordinátor, který již drží transakční zámek; testy oddělují veřejné odmítnutí od interního CAS přechodu.
+- Watchdog worker, jeho readiness ověření a firewall apply stále nejsou implementovány.
+ 
 ## 0.5.26
 
 - Vytvoření watchdog journalu nyní stejně jako jeho stavové přechody vyžaduje společný transakční zámek.
