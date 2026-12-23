@@ -253,8 +253,10 @@ def canonicalize_restorable_snapshot(snapshot: Any) -> bytes:
         _fail("Druhé pravidlo musí zahodit pouze invalid conntrack stav.")
     if normalized_rules[-1]["expr"] != [{"drop": None}]:
         _fail("Poslední pravidlo musí být výchozí drop.")
-    for rule in normalized_rules[2:-1]:
-        if any(
+    for index, rule in enumerate(normalized_rules):
+        if rule["expr"] == [{"drop": None}] and index != len(normalized_rules) - 1:
+            _fail("Výchozí drop smí být pouze posledním pravidlem.")
+        if index >= 2 and index < len(normalized_rules) - 1 and any(
             isinstance(item, dict) and "match" in item
             and isinstance(item["match"], dict)
             and item["match"].get("left") == {"ct": {"key": "state"}}
