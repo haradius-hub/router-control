@@ -140,6 +140,25 @@ class FirewallZonesRestoreAllowlistTests(unittest.TestCase):
         with self.assertRaises(FirewallRestoreFormatError):
             canonicalize_restorable_snapshot(source)
 
+    def test_unhashable_l4_protocol_value_is_rejected_cleanly(self):
+        source = snapshot()
+        source["objects"][6]["rule"]["expr"][2]["match"]["right"] = ["icmp"]
+        with self.assertRaises(FirewallRestoreFormatError):
+            canonicalize_restorable_snapshot(source)
+
+    def test_duplicate_conntrack_baseline_rule_is_rejected(self):
+        source = snapshot()
+        duplicate = dict(source["objects"][2])
+        source["objects"].insert(3, duplicate)
+        with self.assertRaises(FirewallRestoreFormatError):
+            canonicalize_restorable_snapshot(source)
+
+    def test_same_input_and_output_interface_is_rejected(self):
+        source = snapshot()
+        source["objects"][4]["rule"]["expr"][1]["match"]["right"] = "enp1s0"
+        with self.assertRaises(FirewallRestoreFormatError):
+            canonicalize_restorable_snapshot(source)
+
     def test_foreign_table_marker_is_rejected(self):
         source = snapshot()
         source["objects"][0]["table"]["comment"] = "foreign"
