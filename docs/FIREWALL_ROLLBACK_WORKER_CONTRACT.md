@@ -63,7 +63,20 @@ from its internal caller, so live-source provenance is not yet enforced at
 the storage boundary; a future transaction coordinator must call the capture
 helper itself and pass its result directly while holding the transaction's
 serialization lock. No caller may accept fingerprint fields from a UI or
-untrusted request. It must be
+untrusted request.
+
+The transaction layer now exposes `verify_prepared_transaction_live_state()`.
+It reloads the PREPARED journal and its exact snapshot from secured storage,
+checks transaction/boot/snapshot bindings, captures the live owned table
+internally, and compares its digest with the saved snapshot. It is a
+read-only pre-apply stale-state gate: it does not persist fingerprint
+evidence, change journal state, arm the watchdog, or authorize application.
+It rejects absent prior owned-table state because no owned-table digest can
+be compared. This helper is not a post-apply proof and does not close the
+future apply/capture race. Any future apply coordinator must hold one
+transaction-wide serialization lock across final preflight, apply, fresh
+post-apply capture, evidence persistence and watchdog arming; the current
+journal lock alone does not yet provide that full transaction boundary. It must be
 bound to the same transaction and snapshot. It must not be a value supplied
 by the web UI or copied from an untrusted request.
 
