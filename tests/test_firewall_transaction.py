@@ -7,7 +7,10 @@ from lib.firewall_watchdog_store import WatchdogJournalStoreError
 from lib.firewall_transaction import (
     FirewallTransactionError,
     prepare_firewall_transaction,
+    verify_prepared_transaction_live_state,
 )
+from lib.firewall_zones_fingerprint import fingerprint_owned_table
+from lib.firewall_zones_ownership import OWNER_MARKER
 
 BOOT = "12345678-1234-5678-1234-567812345678"
 TX = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
@@ -179,3 +182,95 @@ class FirewallTransactionPreparationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PreparedTransactionLiveVerificationTests(unittest.TestCase):
+    def _prepared_owned_transaction(self, root, uid):
+        snapshots = os.path.join(root, "snapshots")
+        watchdog = os.path.join(root, "watchdog")
+        os.mkdir(snapshots, 0o700)
+        os.mkdir(watchdog, 0o700)
+        ruleset = {"nftables": [
+            {"table": {"family": "inet", "name": "router_control_zones",
+                       "comment": OWNER_MARKER}},
+            {"chain": {"family": "inet", "table": "router_control_zones",
+                       "name": "zone_forward"}},
+        ]}
+        with mock.patch("os.geteuid", return_value=uid):
+            prepared = prepare_firewall_transaction(
+                ruleset, snapshots, watchdog, boot_id=BOOT, now=1000.0,
+                transaction_id=TX, expected_uid=uid,
+            )
+        return snapshots, watchdog, ruleset, prepared
+
+    def test_live_capture_matches_prepared_snapshot_without_persisting_or_arming(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog, ruleset, prepared = self._prepared_owned_transaction(root, uid)
+            fingerprint = fingerprint_owned_table(ruleset)
+            with mock.patch("os.geteuid", return_value=uid), mock.patch(
+                "lib.firewall_transaction.capture_owned_table_fingerprint",
+                return_value=fingerprint,
+            ) as capture:
+                result = verify_prepared_transaction_live_state(
+                    snapshots, watchdog, transaction_id=TX, boot_id=BOOT,
+                    expected_uid=uid,
+                )
+            capture.assert_called_once_with()
+            self.assertTrue(result["live_state_matches_snapshot"])
+            self.assertFalse(result["fingerprint_persisted"])
+            self.assertFalse(result["post_apply_proof"])
+            self.assertFalse(result["application_allowed"])
+            self.assertFalse(result["watchdog_armed"])
+            self.assertFalse(result["nftables_mutated"])
+            self.assertEqual(result["snapshot_id"], prepared["snapshot_id"])
+
+    def test_changed_live_table_blocks_verification(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog, ruleset, _ = self._prepared_owned_transaction(root, uid)
+            changed = dict(fingerprint_owned_table(ruleset))
+            changed["sha256"] = "f" * 64
+            with mock.patch("os.geteuid", return_value=uid), mock.patch(
+                "lib.firewall_transaction.capture_owned_table_fingerprint",
+                return_value=changed,
+            ):
+                with self.assertRaises(FirewallTransactionError):
+                    verify_prepared_transaction_live_state(
+                        snapshots, watchdog, transaction_id=TX, boot_id=BOOT,
+                        expected_uid=uid,
+                    )
+
+    def test_capture_failure_blocks_verification(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog, _, _ = self._prepared_owned_transaction(root, uid)
+            with mock.patch("os.geteuid", return_value=uid), mock.patch(
+                "lib.firewall_transaction.capture_owned_table_fingerprint",
+                side_effect=RuntimeError("simulated nft failure"),
+            ):
+                with self.assertRaises(RuntimeError):
+                    verify_prepared_transaction_live_state(
+                        snapshots, watchdog, transaction_id=TX, boot_id=BOOT,
+                        expected_uid=uid,
+                    )
+
+    def test_wrong_transaction_and_boot_are_rejected(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog, ruleset, _ = self._prepared_owned_transaction(root, uid)
+            with mock.patch("os.geteuid", return_value=uid), mock.patch(
+                "lib.firewall_transaction.capture_owned_table_fingerprint",
+                return_value=fingerprint_owned_table(ruleset),
+            ):
+                with self.assertRaises(FirewallTransactionError):
+                    verify_prepared_transaction_live_state(
+                        snapshots, watchdog, transaction_id="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                        boot_id=BOOT, expected_uid=uid,
+                    )
+                with self.assertRaises(FirewallTransactionError):
+                    verify_prepared_transaction_live_state(
+                        snapshots, watchdog, transaction_id=TX,
+                        boot_id="87654321-4321-8765-4321-876543218765",
+                        expected_uid=uid,
+                    )
