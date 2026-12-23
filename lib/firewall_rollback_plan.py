@@ -64,8 +64,12 @@ def build_firewall_rollback_plan(
         or fingerprint_evidence.get("schema") != 1
         or type(fingerprint_evidence.get("journal_schema")) is not int
         or fingerprint_evidence.get("family") != TABLE_FAMILY
-        or fingerprint_evidence.get("family") != TABLE_FAMILY
         or fingerprint_evidence.get("table") != TABLE_NAME
+        or not isinstance(fingerprint_evidence.get("sha256"), str)
+        or len(fingerprint_evidence.get("sha256", "")) != 64
+        or any(ch not in "0123456789abcdef" for ch in fingerprint_evidence.get("sha256", ""))
+        or type(fingerprint_evidence.get("object_count")) is not int
+        or fingerprint_evidence.get("object_count") < 1
         or fingerprint_evidence.get("transaction_id") != transaction_id
         or fingerprint_evidence.get("snapshot_id") != snapshot_id
         or fingerprint_evidence.get("boot_id") != boot_id
