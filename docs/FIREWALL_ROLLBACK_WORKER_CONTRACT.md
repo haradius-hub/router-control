@@ -52,7 +52,18 @@ not match. The transition API accepts fingerprint data only for
 `PREPARED` → `ARMED`. The current implementation does not itself execute or
 authorize nftables apply; it also cannot prove that a supplied fingerprint
 was captured from a live post-apply ruleset. That proof remains a required
-worker/integration gate. It must be
+worker/integration gate.
+
+A read-only capture helper now obtains a fresh complete ruleset using the
+fixed argument vector `nft -j list ruleset` (no shell), applies a timeout and
+4 MiB output limit, rejects malformed or duplicate-key JSON, and fingerprints
+only the exactly owned target table. The helper does not persist evidence or
+arm the journal. The journal transition still accepts a fingerprint structure
+from its internal caller, so live-source provenance is not yet enforced at
+the storage boundary; a future transaction coordinator must call the capture
+helper itself and pass its result directly while holding the transaction's
+serialization lock. No caller may accept fingerprint fields from a UI or
+untrusted request. It must be
 bound to the same transaction and snapshot. It must not be a value supplied
 by the web UI or copied from an untrusted request.
 
