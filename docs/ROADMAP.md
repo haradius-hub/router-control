@@ -19,8 +19,12 @@ implementované, dokud nejsou výslovně označené jako hotové a ověřené.
 ### 0.5.x – firewall a bezpečné transakce (probíhá)
 
 - Dokončit striktní allowlist podporovaných nftables objektů a výrazů.
-- Zavést kanonickou serializaci a round-trip testy pouze pro podporovanou
-  podmnožinu; žádná obecná konverze nedůvěryhodného JSON do nft syntaxe.
+- První read-only canonicalizer a unit testy úzkého allowlistu pro tabulku,
+  regular chain a výrazy generované zónovou politikou jsou implementované.
+  Nejde o restore; ověření proti skutečnému nftables JSON na minimální
+  podporované verzi Debianu/nftables a disposable network namespace zůstává otevřené.
+- Rozšířit kanonickou serializaci a round-trip testy pouze po ověření skutečných
+  výstupů; žádná obecná konverze nedůvěryhodného JSON do nft syntaxe.
 - Ověřit atomickou dávku pro přesně vlastněnou tabulku
   `inet router_control_zones` a kompatibilitu s minimální podporovanou verzí
   nftables.
