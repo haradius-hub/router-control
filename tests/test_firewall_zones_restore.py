@@ -26,7 +26,7 @@ def snapshot():
             "family": "inet", "table": "router_control_zones",
             "chain": "zone_forward", "handle": 9,
             "expr": [
-                match({"ct": {"key": "state"}}, "in", ["established", "related"]),
+                match({"ct": {"key": "state"}}, "in", {"set": ["established", "related"]}),
                 {"accept": None},
             ],
         }},
@@ -34,7 +34,7 @@ def snapshot():
             "family": "inet", "table": "router_control_zones",
             "chain": "zone_forward", "handle": 10,
             "expr": [
-                match({"ct": {"key": "state"}}, "in", ["invalid"]),
+                match({"ct": {"key": "state"}}, "in", {"set": ["invalid"]}),
                 {"drop": None},
             ],
         }},
@@ -101,6 +101,14 @@ class FirewallZonesRestoreAllowlistTests(unittest.TestCase):
             canonicalize_restorable_snapshot(source),
             canonicalize_restorable_snapshot(source),
         )
+
+    def test_unwrapped_conntrack_state_list_is_rejected(self):
+        source = snapshot()
+        source["objects"][2]["rule"]["expr"][0]["match"]["right"] = [
+            "established", "related"
+        ]
+        with self.assertRaises(FirewallRestoreFormatError):
+            canonicalize_restorable_snapshot(source)
 
     def test_unknown_object_type_is_rejected(self):
         source = snapshot()
