@@ -1,3 +1,11 @@
+## 0.5.23
+
+- Přidán samostatný kernelový transakční zámek pro budoucí serializaci firewallových operací.
+- Zámek používá flock, kontroluje vlastníka a práva adresáře i souboru, odmítá symlinky a hardlinky a ověřuje identitu inode.
+- Podporuje neblokující získání a omezený timeout; zánik procesu uvolní kernelový zámek automaticky.
+- Přidány multiprocess testy souběhu, timeoutu, uvolnění po ukončení procesu a odmítnutí nebezpečných cest.
+- Zámek zatím není zapojen do koordinátoru celé transakce. Firewall apply, watchdog arm ani rollback zůstávají zakázány.
+
 ## 0.5.22
 
 - Přidána read-only kontrola připravené transakce proti živému nftables rulesetu.
