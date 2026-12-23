@@ -242,3 +242,8 @@ grep -q 'def firewall_transaction_lock' "$ROOT_DIR/lib/firewall_transaction_lock
 grep -q 'LOCK_EX | fcntl.LOCK_NB' "$ROOT_DIR/lib/firewall_transaction_lock.py"
 grep -q 'test_second_process_observes_contention' "$ROOT_DIR/tests/test_firewall_transaction_lock.py"
 grep -q 'not yet integrated' "$ROOT_DIR/docs/FIREWALL_TRANSACTION_LOCK.md"
+
+grep -q 'with firewall_transaction_lock' "$ROOT_DIR/lib/firewall_transaction.py"
+grep -q 'test_prepare_refuses_to_write_when_transaction_lock_is_held' "$ROOT_DIR/tests/test_firewall_transaction.py"
+grep -q 'test_live_verification_refuses_to_capture_when_transaction_lock_is_held' "$ROOT_DIR/tests/test_firewall_transaction.py"
+grep -q '## Current integration' "$ROOT_DIR/docs/FIREWALL_TRANSACTION_LOCK.md"
