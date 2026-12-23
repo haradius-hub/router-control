@@ -1,3 +1,11 @@
+## 0.5.22
+
+- Přidána read-only kontrola připravené transakce proti živému nftables rulesetu.
+- Kontrola znovu načte PREPARED journal a snapshot ze zabezpečeného úložiště, ověří jejich vazby na transakci a boot ID a interně získá fingerprint vlastněné tabulky.
+- Změna spravované tabulky, nesoulad identity nebo chyba capture znamená odmítnutí pokračování.
+- Kontrola nic neukládá, nearmuje watchdog, nepovoluje aplikaci a není důkazem stavu po aplikaci.
+- Doplněny testy shody, změněného rulesetu a chybných vazeb; aktualizován bezpečnostní kontrakt.
+
 ## 0.5.21
 
 - Přidán read-only capture helper, který získává čerstvý nftables JSON pevným příkazem `nft -j list ruleset` bez shellu a bez mutačních operací.
