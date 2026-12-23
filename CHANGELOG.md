@@ -1,3 +1,10 @@
+## 0.5.26
+
+- Vytvoření watchdog journalu nyní stejně jako jeho stavové přechody vyžaduje společný transakční zámek.
+- Interní koordinátor, který zámek již drží, používá oddělenou locked funkci; nevzniká reentrantní flock přes další file descriptor.
+- Testy ověřují odmítnutí vytvoření journalu při obsazeném zámku a sdílení zámku mezi vytvořením a přechodem.
+- Tím je serializována i create-only cesta; fingerprint provenance, firewall apply, watchdog arm a rollback worker zůstávají neimplementované.
+
 ## 0.5.25
 
 - Watchdog journal state transitions nyní získávají společný transakční zámek před samostatným zámkem journalu.
