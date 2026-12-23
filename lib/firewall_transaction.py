@@ -15,6 +15,11 @@ from lib.firewall_zones_snapshot import (
     read_snapshot,
     write_snapshot,
 )
+from lib.firewall_zones_fingerprint import (
+    FirewallFingerprintError,
+    capture_owned_table_fingerprint,
+    fingerprint_owned_table,
+)
 from lib.firewall_watchdog_store import (
     WatchdogJournalStoreError,
     read_watchdog_journal,
@@ -166,4 +171,91 @@ def prepare_firewall_transaction(
         "snapshot_verified": True,
         "journal_verified": True,
         "reason": "watchdog_rollback_worker_not_implemented",
+    }
+
+
+def verify_prepared_transaction_live_state(
+    snapshot_directory: str,
+    watchdog_directory: str,
+    *,
+    transaction_id: str,
+    boot_id: str,
+    expected_uid: int = 0,
+) -> dict[str, Any]:
+    """Verify that a PREPARED transaction still matches the live owned table.
+
+    The fingerprint is captured internally from nftables; callers cannot supply
+    digest fields. This is a read-only pre-apply stale-state check only. It
+    neither persists fingerprint evidence nor arms the watchdog.
+    """
+    txid = _validate_transaction_id(transaction_id)
+    current_boot = _validate_boot_id(boot_id)
+    if type(expected_uid) is not int or expected_uid < 0:
+        raise FirewallTransactionError("Neplatné UID úložiště.")
+
+    try:
+        journal = read_watchdog_journal(
+            watchdog_directory, DEFAULT_JOURNAL_FILENAME,
+            expected_uid=expected_uid,
+        )
+        if (
+            journal.get("state") != "PREPARED"
+            or journal.get("transaction_id") != txid
+            or journal.get("boot_id") != current_boot
+        ):
+            raise FirewallTransactionError(
+                "Journal neodpovídá očekávané připravené transakci."
+            )
+        snapshot_id = journal.get("snapshot_id")
+        if snapshot_id != f"snapshot-{txid}.json":
+            raise FirewallTransactionError(
+                "Journal odkazuje na neočekávaný snapshot."
+            )
+        snapshot = read_snapshot(
+            snapshot_directory, snapshot_id, expected_uid=expected_uid
+        )
+        if (
+            snapshot.get("transaction_id") != txid
+            or snapshot.get("family") != "inet"
+            or snapshot.get("table") != "router_control_zones"
+        ):
+            raise FirewallTransactionError(
+                "Snapshot není svázán s připravenou transakcí."
+            )
+        if snapshot.get("prior_state") != "owned":
+            raise FirewallTransactionError(
+                "Snapshot neobsahuje dříve vlastněnou tabulku; live fingerprint nelze porovnat."
+            )
+
+        snapshot_fingerprint = fingerprint_owned_table({
+            "nftables": snapshot["objects"]
+        })
+        live_fingerprint = capture_owned_table_fingerprint()
+        if (
+            live_fingerprint["sha256"] != snapshot_fingerprint["sha256"]
+            or live_fingerprint["object_count"] != snapshot_fingerprint["object_count"]
+        ):
+            raise FirewallTransactionError(
+                "Spravovaná nftables tabulka se od pořízení snapshotu změnila."
+            )
+    except (
+        FirewallSnapshotError, WatchdogJournalStoreError,
+        FirewallFingerprintError,
+    ) as exc:
+        raise FirewallTransactionError(
+            "Read-only kontrola připravené transakce selhala; pokračování je zakázáno."
+        ) from exc
+
+    return {
+        "transaction_id": txid,
+        "snapshot_id": snapshot_id,
+        "state": "PREPARED",
+        "live_state_matches_snapshot": True,
+        "fingerprint": live_fingerprint,
+        "fingerprint_persisted": False,
+        "post_apply_proof": False,
+        "application_allowed": False,
+        "watchdog_armed": False,
+        "nftables_mutated": False,
+        "reason": "pre_apply_state_verified_only",
     }
