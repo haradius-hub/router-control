@@ -23,6 +23,14 @@ implementované, dokud nejsou výslovně označené jako hotové a ověřené.
   regular chain a výrazy generované zónovou politikou jsou implementované.
   Nejde o restore; ověření proti skutečnému nftables JSON na minimální
   podporované verzi Debianu/nftables a disposable network namespace zůstává otevřené.
+- Byla zjištěna kompatibilitní překážka vlastnického markeru: Debian 12
+  distribuuje nftables 1.0.6 a jeho JSON schema pro objekt `table` neuvádí
+  pole `comment`, zatímco `rule` pole `comment` podporuje. Současný inspector
+  proto nesmí být považován za ověřený pro Debian 12. Před pokračováním k
+  restore workeru je nutné schválit a otestovat marker dostupný v JSON výstupu
+  (předběžný kandidát: vyhrazený komentář na povinném baseline pravidle), nebo
+  výslovně zvýšit minimální požadovanou verzi nftables. Podrobnosti:
+  [NFTABLES_JSON_COMPATIBILITY.md](NFTABLES_JSON_COMPATIBILITY.md).
 - Rozšířit kanonickou serializaci a round-trip testy pouze po ověření skutečných
   výstupů; žádná obecná konverze nedůvěryhodného JSON do nft syntaxe.
 - Ověřit atomickou dávku pro přesně vlastněnou tabulku
