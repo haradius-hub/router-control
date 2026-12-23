@@ -106,6 +106,9 @@ def _validate_rule(rule: Any) -> dict[str, Any]:
     expr = rule["expr"]
     if not isinstance(expr, list) or not 1 <= len(expr) <= 4:
         _fail("Pravidlo má nepodporovaný počet výrazů.")
+    if expr == [{"drop": None}]:
+        return {"family": TABLE_FAMILY, "table": TABLE_NAME,
+                "chain": "zone_forward", "expr": expr}
 
     if len(expr) == 2 and isinstance(expr[0], dict) and "match" in expr[0]:
         kind = _validate_match(expr[0])
@@ -118,8 +121,11 @@ def _validate_rule(rule: Any) -> dict[str, Any]:
             _fail("Invalid conntrack pravidlo musí končit drop.")
         if kind not in {"ct_state:established,related", "ct_state:invalid"}:
             _fail("Samostatný match není podporovaný typ pravidla.")
-        return {"family": TABLE_FAMILY, "table": TABLE_NAME,
-                "chain": "zone_forward", "expr": expr}
+        normalized = {"family": TABLE_FAMILY, "table": TABLE_NAME,
+                      "chain": "zone_forward", "expr": expr}
+        if "comment" in rule:
+            normalized["comment"] = rule["comment"]
+        return normalized
 
     if len(expr) not in (3, 4):
         _fail("Zónové pravidlo musí mít dvě rozhraní, volitelný match a verdict.")
@@ -208,7 +214,7 @@ def canonicalize_restorable_snapshot(snapshot: Any) -> bytes:
             chain_count += 1
             phase = 2
         elif kind == "rule":
-            if phase != 2:
+            if phase not in (2, 3):
                 _fail("Pravidlo se vyskytuje před podporovaným chainem.")
             canonical.append({"rule": _validate_rule(obj)})
             rule_count += 1
