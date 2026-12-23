@@ -221,6 +221,9 @@ grep -q 'ROLLBACK_REQUIRED' "$ROOT_DIR/lib/firewall_watchdog_check.py"
 grep -q 'def prepare_firewall_transaction' "$ROOT_DIR/lib/firewall_transaction.py"
 grep -q 'application_allowed' "$ROOT_DIR/lib/firewall_transaction.py"
 grep -q 'watchdog_rollback_worker_not_implemented' "$ROOT_DIR/lib/firewall_transaction.py"
+grep -q 'def verify_prepared_transaction_live_state' "$ROOT_DIR/lib/firewall_transaction.py"
+grep -q 'test_live_capture_matches_prepared_snapshot' "$ROOT_DIR/tests/test_firewall_transaction.py"
+grep -q 'post_apply_proof' "$ROOT_DIR/lib/firewall_transaction.py"
 
  
 [[ -f "$ROOT_DIR/lib/firewall_zones_fingerprint.py" ]]
