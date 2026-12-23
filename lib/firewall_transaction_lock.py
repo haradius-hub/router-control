@@ -99,7 +99,6 @@ def firewall_transaction_lock(
                 f"Nelze bezpečně otevřít transakční zámek: {exc}"
             ) from exc
 
-        os.fchmod(lock_fd, 0o600)
         lock_info = os.fstat(lock_fd)
         if (
             not stat.S_ISREG(lock_info.st_mode)
