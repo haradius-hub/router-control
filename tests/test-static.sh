@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+trap 'rc=$?; printf "Statický test selhal (exit %s): %s\\n" "$rc" "$BASH_COMMAND" >&2' ERR
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 core=(system backup network dhcp firewall security diagnostics maintenance)
 extra=(interfaces ssh backup_verify sysctl)
