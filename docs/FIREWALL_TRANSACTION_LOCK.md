@@ -1,7 +1,7 @@
 # Firewall transaction lock
 
-**Status: isolated infrastructure primitive. It is not yet integrated into the
-firewall transaction coordinator and does not authorize firewall application.**
+**Status: integrated into transaction preparation and read-only PREPARED-state
+verification only. It does not authorize firewall application.**
 
 The module `lib/firewall_transaction_lock.py` provides one persistent lock
 file in the secured watchdog state directory. Exclusivity is provided by the
@@ -25,20 +25,38 @@ The lock file is intentionally persistent. It is not a stale-lock indicator;
 kernel lock ownership is authoritative. Do not delete or replace the file
 while the service is running.
 
-## Integration boundary
+## Current integration
 
-This primitive is currently standalone. Existing journal transitions still
-use their own journal lock. No claim is made that preparation, confirmation,
-watchdog decisions, nftables application, post-apply capture, evidence
-persistence and rollback are serialized together.
+Both public coordinator entry points acquire the same transaction lock in the
+watchdog state directory:
 
-Before any firewall apply capability is introduced, the transaction
-coordinator must acquire this same transaction lock before its final
-preflight and hold it continuously through apply, fresh post-apply capture,
-durable evidence persistence and watchdog arming. All confirmation, checker
-and rollback paths that can affect the same transaction must use the same
-lock. Lock ordering must be documented and tested; nested acquisition of the
-same flock through a second file descriptor must not be introduced.
+- `prepare_firewall_transaction()` holds it across snapshot creation,
+  snapshot read-back, PREPARED journal creation and journal read-back.
+- `verify_prepared_transaction_live_state()` holds it across journal and
+  snapshot reads and the fresh read-only nftables fingerprint capture.
+
+Invalid input is rejected before the lock file is created. Lock contention or
+unsafe lock metadata fails closed and is surfaced as
+`FirewallTransactionError`. Integration tests verify that preparation does
+not write a snapshot/journal while the lock is held and that live verification
+does not run nftables capture while the lock is held.
+
+## Remaining integration boundary
+
+This is not yet transaction-wide serialization. Existing journal state
+transitions, watchdog checks, future nftables application, post-apply capture,
+evidence persistence and rollback do not yet all acquire this lock. The
+existing journal lock remains separate.
+
+Before any firewall apply capability is introduced, the coordinator must
+acquire this same transaction lock before final preflight and hold it
+continuously through apply, fresh post-apply capture, durable evidence
+persistence and watchdog arming. Confirmation, checker and rollback paths
+that can affect the same transaction must also use the same lock. Establish
+and test one lock order: transaction lock first, journal lock second. No path
+may acquire the transaction lock while already holding the journal lock, and
+nested acquisition of the transaction lock through another file descriptor
+must not be introduced.
 
 Unit tests use temporary directories and separate processes. They do not
 apply nftables rules or alter host networking. FUTRO acceptance remains a
