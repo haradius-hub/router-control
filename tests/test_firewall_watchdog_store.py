@@ -13,6 +13,7 @@ from lib.firewall_watchdog_store import (
     read_watchdog_journal,
     write_watchdog_journal,
     update_watchdog_journal,
+    _update_watchdog_journal_with_transaction_lock_held,
 )
 
 BOOT = "12345678-1234-5678-1234-567812345678"
@@ -185,7 +186,8 @@ class FirewallWatchdogStoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             self._create_transition_fixture(directory, uid)
             with mock.patch("os.geteuid", return_value=uid):
-                updated = update_watchdog_journal(
+                with firewall_transaction_lock(directory, expected_uid=uid):
+                    updated = _update_watchdog_journal_with_transaction_lock_held(
                     directory, "journal.json",
                     expected_transaction_id="tx-store-001",
                     expected_state="PREPARED",
@@ -285,8 +287,9 @@ class FirewallWatchdogStoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             self._create_transition_fixture(directory, uid)
             with mock.patch("os.geteuid", return_value=uid):
-                update_watchdog_journal(
-                    directory, "journal.json",
+                with firewall_transaction_lock(directory, expected_uid=uid):
+                    _update_watchdog_journal_with_transaction_lock_held(
+                        directory, "journal.json",
                     expected_transaction_id="tx-store-001",
                     expected_state="PREPARED", new_state="ARMED",
                     reason="armed", now=1001.0,
@@ -387,7 +390,8 @@ class FirewallWatchdogStoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             self._create_transition_fixture(directory, uid)
             with mock.patch("os.geteuid", return_value=uid):
-                update_watchdog_journal(
+                with firewall_transaction_lock(directory, expected_uid=uid):
+                    _update_watchdog_journal_with_transaction_lock_held(
                     directory, "journal.json", expected_transaction_id="tx-store-001",
                     expected_state="PREPARED", new_state="ARMED", reason="armed", now=1001.0,
                     fingerprint={"schema": 1, "family": "inet", "table": "router_control_zones",
@@ -424,7 +428,8 @@ class FirewallWatchdogStoreTests(unittest.TestCase):
                 write_watchdog_journal(
                     directory, "journal.json", journal(), expected_uid=uid
                 )
-                update_watchdog_journal(
+                with firewall_transaction_lock(directory, expected_uid=uid):
+                    _update_watchdog_journal_with_transaction_lock_held(
                     directory, "journal.json",
                     expected_transaction_id="tx-store-001",
                     expected_state="PREPARED", new_state="ARMED",
