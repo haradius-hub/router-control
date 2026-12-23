@@ -2,6 +2,10 @@ import unittest
 
 from lib.firewall_zones_fingerprint import fingerprint_owned_table
 from lib.firewall_zones_ownership import OWNER_MARKER
+from lib.firewall_zones_snapshot import (
+    FirewallSnapshotError,
+    validate_firewall_snapshot,
+)
 from lib.firewall_rollback_plan import (
     FirewallRollbackPlanError,
     build_firewall_rollback_plan,
@@ -46,6 +50,21 @@ def snapshot(prior_state="absent"):
 
 
 class FirewallRollbackPlanTests(unittest.TestCase):
+    def test_public_snapshot_validator_accepts_valid_snapshot(self):
+        self.assertIsNone(validate_firewall_snapshot(snapshot()))
+
+    def test_public_snapshot_validator_rejects_unexpected_fields(self):
+        invalid = snapshot()
+        invalid["untrusted"] = True
+        with self.assertRaises(FirewallSnapshotError):
+            validate_firewall_snapshot(invalid)
+
+    def test_snapshot_schema_rejects_boolean_instead_of_integer(self):
+        invalid = snapshot()
+        invalid["schema"] = True
+        with self.assertRaises(FirewallSnapshotError):
+            validate_firewall_snapshot(invalid)
+
     def test_absent_prior_state_produces_read_only_scoped_plan(self):
         plan = build_firewall_rollback_plan(
             snapshot(), current_ruleset(), evidence(),
