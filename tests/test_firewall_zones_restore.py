@@ -165,6 +165,17 @@ class FirewallZonesRestoreAllowlistTests(unittest.TestCase):
         with self.assertRaises(FirewallRestoreFormatError):
             canonicalize_restorable_snapshot(source)
 
+    def test_non_terminal_unconditional_drop_is_rejected(self):
+        source = snapshot()
+        source["objects"].insert(4, {"rule": {
+            "family": "inet",
+            "table": "router_control_zones",
+            "chain": "zone_forward",
+            "expr": [{"drop": None}],
+        }})
+        with self.assertRaises(FirewallRestoreFormatError):
+            canonicalize_restorable_snapshot(source)
+
     def test_absent_prior_state_is_not_restorable_snapshot(self):
         source = snapshot()
         source["prior_state"] = "absent"
