@@ -61,7 +61,7 @@ def main() -> int:
 
     ownership = inspect_table_ownership(ruleset)
     if ownership.get("status") != "owned" or ownership.get("owned") is not True:
-        raise AssertionError(f"nftables 1.0.6 JSON did not preserve ownership marker: {ownership}")
+        raise AssertionError(\n            "nftables 1.0.6 JSON did not preserve ownership marker: "\n            f"{ownership}; first target rules={target_rules[:3]!r}"\n        )
 
     target_rules = [
         item["rule"]
