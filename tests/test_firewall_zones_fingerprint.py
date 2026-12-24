@@ -10,10 +10,16 @@ from lib.firewall_zones_ownership import OWNER_MARKER
 def ruleset():
     return {"nftables": [
         {"metainfo": {"version": "1.0.9"}},
-        {"table": {"family": "inet", "name": "router_control_zones",
-                   "comment": OWNER_MARKER}},
+        {"table": {"family": "inet", "name": "router_control_zones"}},
         {"chain": {"family": "inet", "table": "router_control_zones",
                    "name": "zone_forward"}},
+        {"rule": {"family": "inet", "table": "router_control_zones",
+                  "chain": "zone_forward", "comment": OWNER_MARKER,
+                  "expr": [
+                      {"match": {"left": {"ct": {"key": "state"}}, "op": "in",
+                                 "right": {"set": ["established", "related"]}}},
+                      {"accept": None},
+                  ]}},
         {"rule": {"family": "inet", "table": "router_control_zones",
                   "chain": "zone_forward", "expr": [{"drop": None}]}},
         {"table": {"family": "inet", "name": "filter"}},
@@ -30,7 +36,7 @@ class FirewallFingerprintTests(unittest.TestCase):
 
     def test_target_table_change_changes_fingerprint(self):
         changed = ruleset()
-        changed["nftables"][3]["rule"]["expr"] = [{"accept": None}]
+        changed["nftables"][4]["rule"]["expr"] = [{"accept": None}]
         self.assertNotEqual(
             fingerprint_owned_table(ruleset())["sha256"],
             fingerprint_owned_table(changed)["sha256"],
@@ -56,7 +62,7 @@ class FirewallFingerprintTests(unittest.TestCase):
 
     def test_missing_or_foreign_marker_is_rejected(self):
         changed = ruleset()
-        changed["nftables"][1]["table"]["comment"] = "foreign"
+        changed["nftables"][3]["rule"]["comment"] = "foreign"
         with self.assertRaises(FirewallFingerprintError):
             fingerprint_owned_table(changed)
 
