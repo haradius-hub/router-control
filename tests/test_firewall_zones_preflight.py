@@ -137,7 +137,7 @@ class FirewallZonesPreflightTests(unittest.TestCase):
                           "chain": "zone_forward", "comment": "router-control;owner=router-control;schema=99",
                           "expr": [
                               {"match": {"left": {"ct": {"key": "state"}}, "op": "in",
-                                         "right": {"set": ["established", "related"]}}},
+                                         "right": ["established", "related"]}},
                               {"accept": None},
                           ]}},
             ]},
@@ -191,7 +191,7 @@ class FirewallZonesPreflightTests(unittest.TestCase):
                           "chain": "zone_forward", "comment": OWNER_MARKER,
                           "expr": [
                               {"match": {"left": {"ct": {"key": "state"}}, "op": "in",
-                                         "right": {"set": ["established", "related"]}}},
+                                         "right": ["established", "related"]}},
                               {"accept": None},
                           ]}},
             ]},
