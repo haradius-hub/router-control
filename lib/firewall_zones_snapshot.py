@@ -92,14 +92,12 @@ def build_firewall_snapshot(
             if matched:
                 objects.append(entry)
 
-        if not objects or not any(
-            isinstance(item.get("table"), dict)
-            and item["table"].get("family") == TABLE_FAMILY
-            and item["table"].get("name") == TABLE_NAME
-            and item["table"].get("comment") == OWNER_MARKER
-            for item in objects
-        ):
-            raise FirewallSnapshotError("V snapshotu chybí přesně označená cílová tabulka.")
+        try:
+            snapshot_ownership = inspect_table_ownership({"nftables": objects})
+        except OwnershipInspectionError as exc:
+            raise FirewallSnapshotError(f"Vlastnictví snapshotu nelze ověřit: {exc}") from exc
+        if snapshot_ownership["status"] != "owned":
+            raise FirewallSnapshotError("Snapshot neobsahuje přesný první baseline marker.")
 
     txid = transaction_id or str(uuid.uuid4())
     if not isinstance(txid, str) or not txid or len(txid) > 128:
@@ -143,14 +141,12 @@ def _validate_snapshot(snapshot: Any) -> None:
     if snapshot["prior_state"] == "absent" and snapshot["objects"]:
         raise FirewallSnapshotError("Snapshot stavu absent nesmí obsahovat objekty.")
     if snapshot["prior_state"] == "owned":
-        if not snapshot["objects"] or not any(
-            isinstance(item, dict) and isinstance(item.get("table"), dict)
-            and item["table"].get("family") == TABLE_FAMILY
-            and item["table"].get("name") == TABLE_NAME
-            and item["table"].get("comment") == OWNER_MARKER
-            for item in snapshot["objects"]
-        ):
-            raise FirewallSnapshotError("Snapshot owned nemá ověřitelný vlastnický marker.")
+        try:
+            snapshot_ownership = inspect_table_ownership({"nftables": snapshot["objects"]})
+        except OwnershipInspectionError as exc:
+            raise FirewallSnapshotError(f"Vlastnický baseline snapshotu není platný: {exc}") from exc
+        if snapshot_ownership["status"] != "owned":
+            raise FirewallSnapshotError("Snapshot owned nemá přesný první baseline marker.")
     for item in snapshot["objects"]:
         if not isinstance(item, dict) or len(item) != 1:
             raise FirewallSnapshotError("Snapshot obsahuje neplatný objekt.")
