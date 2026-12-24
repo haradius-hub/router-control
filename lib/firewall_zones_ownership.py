@@ -98,7 +98,9 @@ def inspect_table_ownership(ruleset: dict[str, Any]) -> dict[str, Any]:
     if len(marker_rules) > 1 or len(marker_like) > 1:
         raise OwnershipInspectionError("Vlastnický marker je duplicitní nebo nejednoznačný.")
     if not chain_rules or not _is_baseline_rule(chain_rules[0]):
-        status = ("unknown_marker" if marker_like else\n                  "foreign" if chain_rules and chain_rules[0].get("comment") else\n                  "unknown_unmarked")
+        status = ("unknown_marker" if marker_like else
+                  "foreign" if chain_rules and chain_rules[0].get("comment") else
+                  "unknown_unmarked")
         return {
             "status": status, "owned": False, "safe_to_create_later": False,
             "reason": "První pravidlo chainu neodpovídá přesnému vlastnickému baseline markeru.",
