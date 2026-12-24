@@ -202,7 +202,7 @@ class PreparedTransactionLiveVerificationTests(unittest.TestCase):
                       "chain": "zone_forward", "comment": OWNER_MARKER,
                       "expr": [
                           {"match": {"left": {"ct": {"key": "state"}}, "op": "in",
-                                     "right": {"set": ["established", "related"]}}},
+                                     "right": ["established", "related"]}},
                           {"accept": None},
                       ]}},
         ]}
@@ -304,7 +304,7 @@ class FirewallTransactionLockIntegrationTests(unittest.TestCase):
                       "chain": "zone_forward", "comment": OWNER_MARKER,
                       "expr": [
                           {"match": {"left": {"ct": {"key": "state"}}, "op": "in",
-                                     "right": {"set": ["established", "related"]}}},
+                                     "right": ["established", "related"]}},
                           {"accept": None},
                       ]}},
         ]}
