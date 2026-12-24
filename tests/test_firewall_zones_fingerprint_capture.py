@@ -19,7 +19,7 @@ def ruleset():
                   "chain": "zone_forward", "comment": OWNER_MARKER,
                   "expr": [
                       {"match": {"left": {"ct": {"key": "state"}}, "op": "in",
-                                 "right": {"set": ["established", "related"]}}},
+                                 "right": ["established", "related"]}},
                       {"accept": None},
                   ]}},
         {"table": {"family": "inet", "name": "filter"}},
