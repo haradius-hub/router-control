@@ -41,7 +41,7 @@ def main() -> int:
         raise RuntimeError("Integration test must run as root inside a disposable network namespace.")
 
     version = run(["nft", "--version"]).strip()
-    if not re.search(r"v1\\.0\\.6(?:\\s|$)", version):
+    if not re.search(r"v1\.0\.6(?:\s|$)", version):
         raise RuntimeError(f"Expected Debian Bookworm nftables 1.0.6, got: {version}")
 
     policy = {
