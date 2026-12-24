@@ -34,7 +34,7 @@ def snapshot():
             "family": "inet", "table": "router_control_zones",
             "chain": "zone_forward", "handle": 10,
             "expr": [
-                match({"ct": {"key": "state"}}, "in", ["invalid"]),
+                match({"ct": {"key": "state"}}, "in", "invalid"),
                 {"drop": None},
             ],
         }},
