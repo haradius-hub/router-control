@@ -228,7 +228,7 @@ class FirewallZonesRestoreAllowlistTests(unittest.TestCase):
 
     def test_foreign_table_marker_is_rejected(self):
         source = snapshot()
-        source["objects"][0]["table"]["comment"] = "foreign"
+        source["objects"][2]["rule"]["comment"] = "foreign"
         with self.assertRaises(FirewallRestoreFormatError):
             canonicalize_restorable_snapshot(source)
 
