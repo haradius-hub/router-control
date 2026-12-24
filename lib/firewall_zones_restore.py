@@ -21,7 +21,7 @@ _ALLOWED_STATES = {
     ("established", "related"): "accept",
     ("invalid",): "drop",
 }
-_ALLOWED_L4PROTO = {"icmp", "ipv6-icmp"}
+_ALLOWED_L4PROTO = {"icmp", "icmpv6", "ipv6-icmp"}
 _ALLOWED_TRANSPORT = {"tcp", "udp"}
 
 
