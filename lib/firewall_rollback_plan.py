@@ -1,9 +1,7 @@
-"""Read-only, fail-closed planner for the first firewall rollback case.
+"""Read-only, fail-closed planner for exact owned-table rollback operations.
 
-The planner authorizes no mutation and emits no nftables command. It supports
-only removal of the exact router-control-owned table when the verified prior
-snapshot says that table was absent. Restoring an existing table is deliberately
-unsupported until a strict expression allowlist and atomic batch are tested.
+The planner emits no executable command and authorizes no mutation. It may
+return a strict atomic batch as data for a future independently verified worker.
 """
 from __future__ import annotations
 
@@ -23,6 +21,12 @@ from lib.firewall_zones_ownership import (
 from lib.firewall_zones_snapshot import (
     FirewallSnapshotError,
     validate_firewall_snapshot,
+)
+
+
+from lib.firewall_zones_restore_batch import (
+    FirewallRestoreBatchError,
+    build_atomic_restore_batch,
 )
 
 
