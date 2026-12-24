@@ -142,7 +142,7 @@ class FirewallSnapshotTests(unittest.TestCase):
     def test_changed_owned_rule_makes_snapshot_stale(self):
         snapshot = build_firewall_snapshot(owned_ruleset(), transaction_id="tx-rule")
         current = owned_ruleset()
-        current["nftables"][3]["rule"]["expr"] = [{"accept": None}]
+        current["nftables"][4]["rule"]["expr"] = [{"accept": None}]
         result = verify_snapshot_matches_ruleset(snapshot, current)
         self.assertFalse(result["matches"])
         self.assertTrue(result["stale"])
