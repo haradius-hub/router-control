@@ -200,14 +200,12 @@ def canonicalize_restorable_snapshot(snapshot: Any) -> bytes:
                 _fail("Tabulka musí být prvním objektem snapshotu.")
             if not _exact_keys(obj, {"family", "name"}, {"handle"}):
                 _fail("Tabulka obsahuje nepovolená nebo chybějící pole.")
-            if (obj["family"], obj["name"], obj["comment"]) != (
-                TABLE_FAMILY, TABLE_NAME, OWNER_MARKER
-            ):
-                _fail("Tabulka nemá přesnou identitu a vlastnický marker.")
+            if (obj["family"], obj["name"]) != (TABLE_FAMILY, TABLE_NAME):
+                _fail("Tabulka nemá přesnou identitu.")
             if "handle" in obj and (type(obj["handle"]) is not int or obj["handle"] < 0):
                 _fail("Handle tabulky má neplatný typ nebo hodnotu.")
             canonical.append({"table": {
-                "family": TABLE_FAMILY, "name": TABLE_NAME, "comment": OWNER_MARKER
+                "family": TABLE_FAMILY, "name": TABLE_NAME
             }})
             table_count += 1
             phase = 1
