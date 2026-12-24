@@ -100,7 +100,7 @@ def render_zones(data: dict[str, Any]) -> str:
             base+=f" {proto}"
             if r.get("ports"): base+=" dport { "+", ".join(str(p) for p in sorted(r["ports"]))+" }"
         elif proto=="icmp": base+=" meta l4proto icmp"
-        elif proto=="icmpv6": base+=" meta l4proto ipv6-icmp"
+        elif proto=="icmpv6": base+=" meta l4proto icmpv6"
         lines.append("        "+base+" accept"+(f' comment "{r["description"].replace(chr(34), "")}"' if r.get("description") else ""))
     lines += ["        # default deny when called by a managed dispatcher","        drop","    }","}"]
     return "\n".join(lines)+"\n"
