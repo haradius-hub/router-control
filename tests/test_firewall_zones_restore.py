@@ -54,7 +54,7 @@ def snapshot():
             "expr": [
                 match({"meta": {"key": "iifname"}}, "==", "enp1s0"),
                 match({"meta": {"key": "oifname"}}, "==", "enp2s0"),
-                match({"payload": {"protocol": "tcp", "field": "dport"}}, "in", [80, 443]),
+                match({"payload": {"protocol": "tcp", "field": "dport"}}, "==", {"set": [80, 443]}),
                 {"accept": None},
             ],
         }},
@@ -132,19 +132,19 @@ class FirewallZonesRestoreAllowlistTests(unittest.TestCase):
 
     def test_boolean_port_is_not_accepted_as_integer(self):
         source = snapshot()
-        source["objects"][5]["rule"]["expr"][2]["match"]["right"] = [True]
+        source["objects"][5]["rule"]["expr"][2]["match"]["right"] = {"set": [True]}
         with self.assertRaises(FirewallRestoreFormatError):
             canonicalize_restorable_snapshot(source)
 
     def test_duplicate_ports_are_rejected(self):
         source = snapshot()
-        source["objects"][5]["rule"]["expr"][2]["match"]["right"] = [443, 443]
+        source["objects"][5]["rule"]["expr"][2]["match"]["right"] = {"set": [443, 443]}
         with self.assertRaises(FirewallRestoreFormatError):
             canonicalize_restorable_snapshot(source)
 
-    def test_legacy_wrapped_port_set_is_rejected(self):
+    def test_direct_port_list_is_rejected(self):
         source = snapshot()
-        source["objects"][5]["rule"]["expr"][2]["match"]["right"] = {"set": [80, 443]}
+        source["objects"][5]["rule"]["expr"][2]["match"]["right"] = [80, 443]
         with self.assertRaises(FirewallRestoreFormatError):
             canonicalize_restorable_snapshot(source)
 
@@ -198,7 +198,7 @@ class FirewallZonesRestoreAllowlistTests(unittest.TestCase):
         source["objects"][4], source["objects"][5] = second, first
         decoded = json.loads(canonicalize_restorable_snapshot(source))
         rules = [item["rule"] for item in decoded["objects"] if "rule" in item]
-        self.assertEqual(rules[2]["expr"][2]["match"]["right"], [80, 443])
+        self.assertEqual(rules[2]["expr"][2]["match"]["right"], {"set": [80, 443]})
         self.assertEqual(rules[3].get("comment"), "LAN to WAN")
 
     def test_hooked_chain_is_rejected(self):
