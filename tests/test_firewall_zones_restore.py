@@ -102,11 +102,11 @@ class FirewallZonesRestoreAllowlistTests(unittest.TestCase):
             canonicalize_restorable_snapshot(source),
         )
 
-    def test_unwrapped_conntrack_state_list_is_rejected(self):
+    def test_legacy_wrapped_conntrack_set_is_rejected(self):
         source = snapshot()
-        source["objects"][2]["rule"]["expr"][0]["match"]["right"] = [
-            "established", "related"
-        ]
+        source["objects"][2]["rule"]["expr"][0]["match"]["right"] = {
+            "set": ["established", "related"]
+        }
         with self.assertRaises(FirewallRestoreFormatError):
             canonicalize_restorable_snapshot(source)
 
@@ -142,9 +142,9 @@ class FirewallZonesRestoreAllowlistTests(unittest.TestCase):
         with self.assertRaises(FirewallRestoreFormatError):
             canonicalize_restorable_snapshot(source)
 
-    def test_unwrapped_port_list_is_rejected(self):
+    def test_legacy_wrapped_port_set_is_rejected(self):
         source = snapshot()
-        source["objects"][5]["rule"]["expr"][2]["match"]["right"] = [80, 443]
+        source["objects"][5]["rule"]["expr"][2]["match"]["right"] = {"set": [80, 443]}
         with self.assertRaises(FirewallRestoreFormatError):
             canonicalize_restorable_snapshot(source)
 
