@@ -1,20 +1,29 @@
 # Kompatibilita nftables JSON a vlastnický marker
 
-## Zjištěný stav
+## Rozhodnutí
 
-Projekt získává aktuální stav přes `nft -j list ruleset`. Vlastnický inspector
-v současnosti očekává přesný textový marker v poli `comment` objektu `table`.
+Byla schválena varianta A: vlastnický marker je umístěn na přesném prvním
+baseline pravidle neaktivního chainu `inet router_control_zones/zone_forward`.
+Komentář objektu `table` se pro identifikaci vlastnictví nepoužívá.
 
-To není bezpečné předpokládat pro Debian 12:
+Marker:
 
-- Debian Bookworm publikuje balíček nftables `1.0.6-2+deb12u2`.
-- Dokumentace `libnftables-json(5)` pro Bookworm popisuje objekt `table`
-  pouze poli `family`, `name` a `handle`; pole `comment` v jeho výstupním
-  schématu uvedeno není.
-- Stejná dokumentace u objektu `rule` výslovně uvádí volitelné pole
-  `comment`.
-- Textová syntaxe nftables sice umožňuje komentář tabulky, ale samotná možnost
-  komentář vytvořit nedokazuje, že jej konkrétní verze vrátí v JSON výstupu.
+```text
+router-control;owner=router-control;schema=1
+```
+
+První pravidlo musí mít přesně tento výraz:
+
+```text
+ct state established,related accept comment "router-control;owner=router-control;schema=1"
+```
+
+## Důvod kompatibility
+
+Debian Bookworm publikuje nftables 1.0.6. Jeho dokumentace JSON schématu
+neuvádí pole `comment` u objektu `table`, zatímco objekt `rule` volitelné
+pole `comment` výslovně podporuje. Samotná možnost vytvořit komentář
+tabulky v textové syntaxi nedokazuje, že jej konkrétní verze vrátí v JSON.
 
 Zdroje:
 
@@ -25,43 +34,44 @@ Zdroje:
 - Debian Bookworm – syntaxe tabulky:
   https://manpages.debian.org/bookworm/nftables/nftables.8.en.html
 
-## Dopad na router-control
+## Přesná pravidla uznání vlastnictví
 
-Aktuální implementace `lib/firewall_zones_ownership.py` čte
-`table.comment`. Pokud jej daná verze ve výstupu JSON neposkytne, tabulka
-bude vyhodnocena jako neoznačená a snapshot ji odmítne. To je bezpečné
-fail-closed chování, ale znamená to, že vlastnictví a navazující obnova nejsou
-pro tuto platformu funkčně ověřené.
+Read-only inspector uzná tabulku jako vlastněnou pouze tehdy, když:
 
-Stejná kompatibilita musí být ověřena v celém řetězci:
+1. existuje právě jedna tabulka s rodinou `inet` a názvem
+   `router_control_zones`;
+2. existuje právě jeden chain `zone_forward` v této tabulce;
+3. chain je regular chain bez hooku, typu base chain, policy nebo device binding;
+4. první pravidlo chainu má přesnou rodinu, tabulku a název chainu;
+5. první pravidlo obsahuje přesný conntrack výraz
+   `established,related` následovaný verdictem `accept`;
+6. první pravidlo obsahuje přesný marker v poli `rule.comment`;
+7. marker se v cílové tabulce nevyskytuje na žádném dalším pravidle.
 
-- kontrola vlastnictví;
-- tvorba a validace snapshotu;
-- canonicalizer a restore allowlist;
-- fingerprint a rollback planner;
-- budoucí restore worker.
+Komentář tabulky není důkazem vlastnictví. Samotný marker na jiném pravidle,
+ve špatném pořadí nebo s jiným výrazem nestačí. Neznámá či nejednoznačná
+struktura se odmítá (fail-closed).
 
-## Možné řešení – zatím bez změny implementace
+## Stav implementace
 
-Předběžně preferovaná varianta je přenést identifikační marker z objektu
-`table` na komentář povinného baseline pravidla v neaktivním chainu.
-JSON schema pravidla pole `comment` podporuje. Marker by musel být přesně
-navázán na rodinu, tabulku, chain, pořadí a očekávaný výraz pravidla; pouhá
-shoda textu komentáře nesmí sama o sobě autorizovat změnu.
+- Renderer vkládá marker na první baseline pravidlo.
+- Ownership inspector ověřuje přesnou identitu tabulky, chainu, pořadí,
+  výrazu a komentáře.
+- Snapshot a fingerprint používají stejný ownership inspector.
+- Restore allowlist očekává marker na prvním baseline pravidle a nevyžaduje
+  `table.comment`.
+- Test fixtures byly převedeny na nový formát.
+- Žádný firewall apply ani rollback worker tímto rozhodnutím nevzniká ani
+  není povolen.
 
-Alternativou je zvýšit minimální požadovanou verzi nftables na verzi, u které
-bude zahrnutí table comment do JSON výstupu doloženo a prakticky ověřeno.
-To by mohlo vyloučit výchozí balíček Debianu 12.
+## Zbývající ověření
 
-Žádná z variant zatím není schválena ani implementována. Před změnou
-vlastnického modelu je nutné rozhodnutí zadavatele a test proti skutečnému
-výstupu `nft -j list ruleset` na podporované platformě.
-
-## Další ověření
-
-1. Získat skutečný JSON výstup pro přesně rendererem generované pravidla.
-2. Ověřit, zda table comment v JSON výstupu skutečně chybí na nftables 1.0.6.
-3. Ověřit, že komentář baseline pravidla je ve výstupu zachován.
-4. Připravit integrační testy v disposable network namespace; testy nesmí
+1. Nechat projít CI a zkontrolovat všechny testy snapshotu, fingerprintu,
+   canonicalizeru a rollback planneru.
+2. Ověřit skutečný výstup `nft -j list ruleset` na nftables 1.0.6 pro
+   přesně vykreslený baseline pravidlový komentář a výraz.
+3. Připravit integrační testy v disposable network namespace; testy nesmí
    zasahovat do hostitelského firewallu.
-5. Dokud tyto body nejsou splněny, nepovolovat restore ani rollback worker.
+4. Teprve po těchto kontrolách pokračovat k atomickému restore batch.
+   Restore worker a watchdog zůstávají blokované, dokud neprojdou všechny
+   samostatné bezpečnostní brány.
