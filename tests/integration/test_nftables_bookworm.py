@@ -72,6 +72,10 @@ def main() -> int:
 
     ownership = inspect_table_ownership(ruleset)
     if ownership.get("status") != "owned" or ownership.get("owned") is not True:
+        raise AssertionError(
+            "nftables 1.0.6 JSON did not preserve ownership marker: "
+            f"{ownership}; first target rules={target_rules[:3]!r}"
+        )
     if not target_rules or target_rules[0].get("comment") != OWNER_MARKER:
         raise AssertionError("The first baseline rule comment was not returned exactly by nft -j.")
     expected_expr = [
