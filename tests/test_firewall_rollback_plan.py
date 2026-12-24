@@ -56,6 +56,12 @@ def snapshot(prior_state="absent"):
                           {"accept": None},
                       ]}},
             {"rule": {"family": "inet", "table": "router_control_zones",
+                      "chain": "zone_forward", "expr": [
+                          {"match": {"left": {"ct": {"key": "state"}}, "op": "in",
+                                     "right": "invalid"}},
+                          {"drop": None},
+                      ]}},
+            {"rule": {"family": "inet", "table": "router_control_zones",
                       "chain": "zone_forward", "expr": [{"drop": None}]}},
         ]
     return {
