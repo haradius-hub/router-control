@@ -20,10 +20,16 @@ from lib.firewall_zones_snapshot import (
 def owned_ruleset():
     return {"nftables": [
         {"metainfo": {"version": "1.0.9", "release_name": "test"}},
-        {"table": {"family": "inet", "name": "router_control_zones",
-                   "comment": OWNER_MARKER}},
+        {"table": {"family": "inet", "name": "router_control_zones"}},
         {"chain": {"family": "inet", "table": "router_control_zones",
                    "name": "zone_forward"}},
+        {"rule": {"family": "inet", "table": "router_control_zones",
+                  "chain": "zone_forward", "comment": OWNER_MARKER,
+                  "expr": [
+                      {"match": {"left": {"ct": {"key": "state"}}, "op": "in",
+                                 "right": {"set": ["established", "related"]}}},
+                      {"accept": None},
+                  ]}},
         {"rule": {"family": "inet", "table": "router_control_zones",
                   "chain": "zone_forward", "expr": [{"drop": None}]}},
         {"table": {"family": "inet", "name": "filter"}},
@@ -40,7 +46,7 @@ class FirewallSnapshotTests(unittest.TestCase):
     def test_owned_table_snapshot_contains_only_target_objects(self):
         snapshot = build_firewall_snapshot(owned_ruleset(), transaction_id="tx-2")
         self.assertEqual(snapshot["prior_state"], "owned")
-        self.assertEqual(len(snapshot["objects"]), 3)
+        self.assertEqual(len(snapshot["objects"]), 4)
         self.assertTrue(all(
             next(iter(item.values())).get("table", "router_control_zones") == "router_control_zones"
             or "table" in item
@@ -152,7 +158,7 @@ class FirewallSnapshotTests(unittest.TestCase):
     def test_lost_ownership_marker_is_rejected(self):
         snapshot = build_firewall_snapshot(owned_ruleset(), transaction_id="tx-marker")
         current = owned_ruleset()
-        current["nftables"][1]["table"]["comment"] = "foreign owner"
+        current["nftables"][3]["rule"]["comment"] = "foreign owner"
         with self.assertRaises(FirewallSnapshotError):
             verify_snapshot_matches_ruleset(snapshot, current)
 
