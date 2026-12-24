@@ -20,3 +20,20 @@ jobs:
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
       - name: Build release archive
         run: bash ./build-release.sh "$RUNNER_TEMP/router-control-release"
+
+  nftables-bookworm-json:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Debian Bookworm nftables JSON in an isolated network namespace
+        run: |
+          docker run --rm --privileged \
+            -v "$GITHUB_WORKSPACE:/workspace:ro" \
+            -w /workspace \
+            debian:bookworm-slim \
+            bash -euxo pipefail -c '
+              apt-get update
+              apt-get install -y --no-install-recommends nftables python3 util-linux
+              nft --version
+              unshare --net --mount-proc python3 tests/integration/test_nftables_bookworm.py
+            '
