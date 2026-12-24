@@ -52,13 +52,16 @@ def _validate_match(expr: Any) -> str:
         _fail("Levá strana match není podporovaný výraz.")
 
     if left == {"ct": {"key": "state"}}:
-        if (
-            op != "in" or not isinstance(right, list) or not right
-        ):
-            _fail("Conntrack state musí používat neprázdné JSON pole a operátor in.")
-        if any(not isinstance(item, str) for item in right):
+        if op != "in":
+            _fail("Conntrack state musí používat operátor in.")
+        if isinstance(right, str):
+            states = (right,)
+        elif isinstance(right, list) and right:
+            states = tuple(right)
+        else:
+            _fail("Conntrack state musí být řetězec nebo neprázdné JSON pole.")
+        if any(not isinstance(item, str) for item in states):
             _fail("Conntrack state obsahuje neplatnou hodnotu.")
-        states = tuple(right)
         if states not in _ALLOWED_STATES:
             _fail("Conntrack state není součástí počáteční allowlist.")
         return "ct_state:" + ",".join(states)
@@ -261,7 +264,7 @@ def canonicalize_restorable_snapshot(snapshot: Any) -> bytes:
         {"match": {
             "left": {"ct": {"key": "state"}},
             "op": "in",
-            "right": ["invalid"],
+            "right": "invalid",
         }},
         {"drop": None},
     ]
