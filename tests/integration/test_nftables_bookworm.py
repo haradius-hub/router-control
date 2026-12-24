@@ -59,10 +59,6 @@ def main() -> int:
     output = run(["nft", "-j", "list", "ruleset"])
     ruleset = json.loads(output)
 
-    ownership = inspect_table_ownership(ruleset)
-    if ownership.get("status") != "owned" or ownership.get("owned") is not True:
-        raise AssertionError(\n            "nftables 1.0.6 JSON did not preserve ownership marker: "\n            f"{ownership}; first target rules={target_rules[:3]!r}"\n        )
-
     target_rules = [
         item["rule"]
         for item in ruleset["nftables"]
@@ -73,6 +69,9 @@ def main() -> int:
         and item["rule"].get("table") == "router_control_zones"
         and item["rule"].get("chain") == "zone_forward"
     ]
+
+    ownership = inspect_table_ownership(ruleset)
+    if ownership.get("status") != "owned" or ownership.get("owned") is not True:
     if not target_rules or target_rules[0].get("comment") != OWNER_MARKER:
         raise AssertionError("The first baseline rule comment was not returned exactly by nft -j.")
     expected_expr = [
