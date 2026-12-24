@@ -12,10 +12,16 @@ from lib.firewall_zones_ownership import OWNER_MARKER
 
 def ruleset():
     return {"nftables": [
-        {"table": {"family": "inet", "name": "router_control_zones",
-                   "comment": OWNER_MARKER}},
+        {"table": {"family": "inet", "name": "router_control_zones"}},
         {"chain": {"family": "inet", "table": "router_control_zones",
                    "name": "zone_forward"}},
+        {"rule": {"family": "inet", "table": "router_control_zones",
+                  "chain": "zone_forward", "comment": OWNER_MARKER,
+                  "expr": [
+                      {"match": {"left": {"ct": {"key": "state"}}, "op": "in",
+                                 "right": {"set": ["established", "related"]}}},
+                      {"accept": None},
+                  ]}},
         {"table": {"family": "inet", "name": "filter"}},
     ]}
 
@@ -69,7 +75,7 @@ class LiveFirewallFingerprintCaptureTests(unittest.TestCase):
 
     def test_foreign_or_missing_marker_is_rejected(self):
         changed = ruleset()
-        changed["nftables"][0]["table"]["comment"] = "foreign"
+        changed["nftables"][2]["rule"]["comment"] = "foreign"
         with self.assertRaises(FirewallFingerprintError):
             capture_owned_table_fingerprint(runner=runner_for(changed))
 
