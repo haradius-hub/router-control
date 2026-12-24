@@ -155,6 +155,15 @@ class FirewallZonesRestoreAllowlistTests(unittest.TestCase):
         )
         self.assertTrue(canonicalize_restorable_snapshot(source))
 
+    def test_numeric_icmp_l4proto_values_from_nftables_json_are_supported(self):
+        for protocol_number in (1, 58):
+            with self.subTest(protocol_number=protocol_number):
+                source = snapshot()
+                source["objects"][4]["rule"]["expr"].insert(
+                    2, match({"meta": {"key": "l4proto"}}, "==", protocol_number)
+                )
+                self.assertTrue(canonicalize_restorable_snapshot(source))
+
     def test_tcp_and_udp_protocol_only_matches_are_supported(self):
         for protocol in ("tcp", "udp"):
             with self.subTest(protocol=protocol):
