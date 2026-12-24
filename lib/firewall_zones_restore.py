@@ -198,7 +198,7 @@ def canonicalize_restorable_snapshot(snapshot: Any) -> bytes:
         if kind == "table":
             if phase != 0:
                 _fail("Tabulka musí být prvním objektem snapshotu.")
-            if not _exact_keys(obj, {"family", "name", "comment"}, {"handle"}):
+            if not _exact_keys(obj, {"family", "name"}, {"handle"}):
                 _fail("Tabulka obsahuje nepovolená nebo chybějící pole.")
             if (obj["family"], obj["name"], obj["comment"]) != (
                 TABLE_FAMILY, TABLE_NAME, OWNER_MARKER
@@ -261,6 +261,10 @@ def canonicalize_restorable_snapshot(snapshot: Any) -> bytes:
     ]
     if normalized_rules[0]["expr"] != expected_established:
         _fail("První pravidlo musí povolit pouze established/related.")
+    if normalized_rules[0].get("comment") != OWNER_MARKER:
+        _fail("První baseline pravidlo nemá přesný vlastnický marker.")
+    if any(rule.get("comment") == OWNER_MARKER for rule in normalized_rules[1:]):
+        _fail("Vlastnický marker se smí vyskytovat pouze na prvním baseline pravidle.")
     if normalized_rules[1]["expr"] != expected_invalid:
         _fail("Druhé pravidlo musí zahodit pouze invalid conntrack stav.")
     if normalized_rules[-1]["expr"] != [{"drop": None}]:
