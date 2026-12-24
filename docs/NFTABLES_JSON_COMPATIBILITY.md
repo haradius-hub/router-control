@@ -61,6 +61,9 @@ struktura se odmítá (fail-closed).
 - Restore allowlist očekává marker na prvním baseline pravidle a nevyžaduje
   `table.comment`.
 - Test fixtures byly převedeny na nový formát.
+- Integrační test na Debian Bookworm/nftables 1.0.6 nyní v CI úspěšně
+  ověřuje přesný baseline marker, conntrack JSON a TCP destination-port set
+  v izolovaném network namespace.
 - Žádný firewall apply ani rollback worker tímto rozhodnutím nevzniká ani
   není povolen.
 
@@ -75,12 +78,9 @@ skutečného výstupu; testy ověřují přesný operátor i datovou strukturu.
 
 ## Zbývající ověření
 
-1. Nechat projít CI a zkontrolovat všechny testy snapshotu, fingerprintu,
-   canonicalizeru a rollback planneru.
-2. Ověřit skutečný výstup `nft -j list ruleset` na nftables 1.0.6 pro
-   přesně vykreslený baseline pravidlový komentář a výraz.
-3. Připravit integrační testy v disposable network namespace; testy nesmí
-   zasahovat do hostitelského firewallu.
-4. Teprve po těchto kontrolách pokračovat k atomickému restore batch.
+1. Rozšířit integrační test na všechny skutečně generované expression tvary
+   (zejména ICMP/ICMPv6 a další podporované portové varianty) a ověřit
+   canonicalizer round-trip proti reálnému JSON.
+2. Teprve po těchto kontrolách pokračovat k atomickému restore batch.
    Restore worker a watchdog zůstávají blokované, dokud neprojdou všechny
    samostatné bezpečnostní brány.
