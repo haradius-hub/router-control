@@ -50,7 +50,15 @@ def main() -> int:
             {"name": "lan", "interface": "testlan0", "ipv4_network": "192.0.2.0/24"},
             {"name": "wan", "interface": "testwan0", "ipv4_network": "198.51.100.0/24"},
         ],
-        "rules": [],
+        "rules": [
+            {
+                "from": "lan",
+                "to": "wan",
+                "protocol": "tcp",
+                "ports": [80, 443],
+                "action": "allow",
+            }
+        ],
     }
     rendered = render_zones(policy)
 
@@ -88,6 +96,19 @@ def main() -> int:
     ]
     if target_rules[0].get("expr") != expected_expr:
         raise AssertionError(f"Unexpected baseline JSON expression: {target_rules[0].get('expr')}")
+
+    port_matches = [
+        item["match"]
+        for rule in target_rules
+        for item in rule.get("expr", [])
+        if isinstance(item, dict)
+        and isinstance(item.get("match"), dict)
+        and item["match"].get("left") == {
+            "payload": {"protocol": "tcp", "field": "dport"}
+        }
+    ]
+    if not port_matches or port_matches[0].get("right") != [80, 443]:
+        raise AssertionError(f"Unexpected TCP destination-port JSON: {port_matches!r}")
 
     print(f"PASS: {version}; exact rule.comment and baseline expression round-trip through nft -j list ruleset.")
     print("PASS: ownership inspector recognizes the table; no hook or host ruleset was changed.")
