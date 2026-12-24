@@ -13,7 +13,6 @@ import uuid
 from typing import Any
 
 from lib.firewall_zones_ownership import (
-    OWNER_MARKER,
     TABLE_FAMILY,
     TABLE_NAME,
     OwnershipInspectionError,
