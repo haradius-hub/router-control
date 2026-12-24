@@ -70,9 +70,10 @@ struktura se odmítá (fail-closed).
 ## Tvar JSON výrazů na nftables 1.0.6
 
 První skutečný výstup z Debian Bookworm CI ukázal dva odlišné tvary JSON:
-conntrack množina používá operátor `in` a přímé JSON pole
-`\"right\": [\"established\", \"related\"]`; TCP/UDP množina portů používá
-operátor `==` a objekt `\"right\": {\"set\": [80, 443]}`. Tyto tvary nejsou
+conntrack výraz používá operátor `in`: více stavů je přímé JSON pole
+`\"right\": [\"established\", \"related\"]`, jediný stav je skalární řetězec
+`\"right\": \"invalid\"`; TCP/UDP množina portů používá operátor `==` a objekt
+`\"right\": {\"set\": [80, 443]}`. Tyto tvary nejsou
 zaměnitelné. Výstup `meta l4proto` navíc vrací číselné IANA protokolové ID
 (1 pro ICMP a 58 pro ICMPv6), nikoli textový název. Renderer používá syntaxi
 `icmpv6`; ownership inspector a restore allowlist ověřují přesný operátor,
