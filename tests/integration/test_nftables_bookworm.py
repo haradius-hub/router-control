@@ -107,7 +107,7 @@ def main() -> int:
             "payload": {"protocol": "tcp", "field": "dport"}
         }
     ]
-    if not port_matches or port_matches[0].get("right") != [80, 443]:
+    if not port_matches or port_matches[0].get("op") != "==" or port_matches[0].get("right") != {"set": [80, 443]}:
         raise AssertionError(f"Unexpected TCP destination-port JSON: {port_matches!r}")
 
     print(f"PASS: {version}; exact rule.comment and baseline expression round-trip through nft -j list ruleset.")
