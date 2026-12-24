@@ -134,7 +134,7 @@ class FirewallSnapshotTests(unittest.TestCase):
     def test_changed_owned_chain_makes_snapshot_stale(self):
         snapshot = build_firewall_snapshot(owned_ruleset(), transaction_id="tx-changed")
         current = owned_ruleset()
-        current["nftables"][2]["chain"]["name"] = "changed_chain"
+        current["nftables"][2]["chain"]["handle"] = 99
         result = verify_snapshot_matches_ruleset(snapshot, current)
         self.assertFalse(result["matches"])
         self.assertTrue(result["stale"])
