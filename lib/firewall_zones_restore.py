@@ -79,11 +79,12 @@ def _validate_match(expr: Any) -> str:
     ):
         protocol = left["payload"]["protocol"]
         if (
-            op != "in" or not isinstance(right, list)
-            or not 1 <= len(right) <= 32
+            op != "==" or not _exact_keys(right, {"set"})
+            or not isinstance(right["set"], list)
+            or not 1 <= len(right["set"]) <= 32
         ):
-            _fail("Cílové porty musí používat neprázdné JSON pole a operátor in.")
-        ports = right
+            _fail("Cílové porty musí používat neprázdnou JSON set množinu a operátor ==.")
+        ports = right["set"]
         if any(type(port) is not int or not 1 <= port <= 65535 for port in ports):
             _fail("Cílový port musí být celé číslo 1–65535.")
         if len(set(ports)) != len(ports):
