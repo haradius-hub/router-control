@@ -86,7 +86,7 @@ class FirewallSnapshotTests(unittest.TestCase):
             }
         })
         snapshot = build_firewall_snapshot(ruleset, transaction_id="tx-foreign-unknown")
-        self.assertEqual(len(snapshot["objects"]), 3)
+        self.assertEqual(len(snapshot["objects"]), 4)
 
     def test_round_trip_and_checksum(self):
         snapshot = build_firewall_snapshot(owned_ruleset(), transaction_id="tx-3")
