@@ -62,8 +62,9 @@ struktura se odmítá (fail-closed).
   `table.comment`.
 - Test fixtures byly převedeny na nový formát.
 - Integrační test na Debian Bookworm/nftables 1.0.6 nyní v CI úspěšně
-  ověřuje přesný baseline marker, conntrack JSON a TCP destination-port set
-  v izolovaném network namespace.
+  ověřuje přesný baseline marker, conntrack JSON, TCP destination-port set,
+  ICMP/ICMPv6 a read-only snapshot/canonicalizer round-trip v izolovaném
+  network namespace.
 - Žádný firewall apply ani rollback worker tímto rozhodnutím nevzniká ani
   není povolen.
 
