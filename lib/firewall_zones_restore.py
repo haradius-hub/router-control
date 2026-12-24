@@ -53,13 +53,12 @@ def _validate_match(expr: Any) -> str:
 
     if left == {"ct": {"key": "state"}}:
         if (
-            op != "in" or not _exact_keys(right, {"set"})
-            or not isinstance(right["set"], list) or not right["set"]
+            op != "in" or not isinstance(right, list) or not right
         ):
-            _fail("Conntrack state musí používat neprázdnou JSON set množinu a operátor in.")
-        if any(not isinstance(item, str) for item in right["set"]):
+            _fail("Conntrack state musí používat neprázdné JSON pole a operátor in.")
+        if any(not isinstance(item, str) for item in right):
             _fail("Conntrack state obsahuje neplatnou hodnotu.")
-        states = tuple(right["set"])
+        states = tuple(right)
         if states not in _ALLOWED_STATES:
             _fail("Conntrack state není součástí počáteční allowlist.")
         return "ct_state:" + ",".join(states)
@@ -80,11 +79,11 @@ def _validate_match(expr: Any) -> str:
     ):
         protocol = left["payload"]["protocol"]
         if (
-            op != "in" or not _exact_keys(right, {"set"})
-            or not isinstance(right["set"], list) or not 1 <= len(right["set"]) <= 32
+            op != "in" or not isinstance(right, list)
+            or not 1 <= len(right) <= 32
         ):
-            _fail("Cílové porty musí používat neprázdnou JSON set množinu a operátor in.")
-        ports = right["set"]
+            _fail("Cílové porty musí používat neprázdné JSON pole a operátor in.")
+        ports = right
         if any(type(port) is not int or not 1 <= port <= 65535 for port in ports):
             _fail("Cílový port musí být celé číslo 1–65535.")
         if len(set(ports)) != len(ports):
@@ -245,7 +244,7 @@ def canonicalize_restorable_snapshot(snapshot: Any) -> bytes:
         {"match": {
             "left": {"ct": {"key": "state"}},
             "op": "in",
-            "right": {"set": ["established", "related"]},
+            "right": ["established", "related"],
         }},
         {"accept": None},
     ]
@@ -253,7 +252,7 @@ def canonicalize_restorable_snapshot(snapshot: Any) -> bytes:
         {"match": {
             "left": {"ct": {"key": "state"}},
             "op": "in",
-            "right": {"set": ["invalid"]},
+            "right": ["invalid"],
         }},
         {"drop": None},
     ]
