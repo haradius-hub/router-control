@@ -82,7 +82,7 @@ def main() -> int:
         {"match": {
             "left": {"ct": {"key": "state"}},
             "op": "in",
-            "right": {"set": ["established", "related"]},
+            "right": ["established", "related"],
         }},
         {"accept": None},
     ]
