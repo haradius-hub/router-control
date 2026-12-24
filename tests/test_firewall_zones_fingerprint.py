@@ -44,7 +44,7 @@ class FirewallFingerprintTests(unittest.TestCase):
 
     def test_unrelated_table_change_does_not_change_fingerprint(self):
         changed = ruleset()
-        changed["nftables"][4]["table"]["comment"] = "external change"
+        changed["nftables"][5]["table"]["comment"] = "external change"
         self.assertEqual(
             fingerprint_owned_table(ruleset())["sha256"],
             fingerprint_owned_table(changed)["sha256"],
