@@ -17,6 +17,8 @@ sys.path.insert(0, str(ROOT))
 
 from lib.firewall_zones import render_zones
 from lib.firewall_zones_ownership import OWNER_MARKER, inspect_table_ownership
+from lib.firewall_zones_snapshot import build_firewall_snapshot
+from lib.firewall_zones_restore import canonicalize_restorable_snapshot
 
 
 def run(command: list[str], *, input_text: str | None = None) -> str:
@@ -56,6 +58,18 @@ def main() -> int:
                 "to": "wan",
                 "protocol": "tcp",
                 "ports": [80, 443],
+                "action": "allow",
+            },
+            {
+                "from": "lan",
+                "to": "wan",
+                "protocol": "icmp",
+                "action": "allow",
+            },
+            {
+                "from": "wan",
+                "to": "lan",
+                "protocol": "icmpv6",
                 "action": "allow",
             }
         ],
@@ -109,6 +123,22 @@ def main() -> int:
     ]
     if not port_matches or port_matches[0].get("op") != "==" or port_matches[0].get("right") != {"set": [80, 443]}:
         raise AssertionError(f"Unexpected TCP destination-port JSON: {port_matches!r}")
+
+    l4proto_values = [
+        item["match"].get("right")
+        for rule in target_rules
+        for item in rule.get("expr", [])
+        if isinstance(item, dict)
+        and isinstance(item.get("match"), dict)
+        and item["match"].get("left") == {"meta": {"key": "l4proto"}}
+    ]
+    if not {"icmp", "ipv6-icmp"}.issubset(set(l4proto_values)):
+        raise AssertionError(f"ICMP/ICMPv6 JSON expressions missing: {l4proto_values!r}")
+
+    snapshot = build_firewall_snapshot(ruleset, transaction_id="bookworm-json-check")
+    canonical = canonicalize_restorable_snapshot(snapshot)
+    if not canonical:
+        raise AssertionError("Canonicalizer returned an empty payload for the actual nftables JSON.")
 
     print(f"PASS: {version}; exact rule.comment and baseline expression round-trip through nft -j list ruleset.")
     print("PASS: ownership inspector recognizes the table; no hook or host ruleset was changed.")
