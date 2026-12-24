@@ -77,8 +77,10 @@ conntrack výraz používá operátor `in`: více stavů je přímé JSON pole
 `\"right\": {\"set\": [80, 443]}`. Tyto tvary nejsou
 zaměnitelné. Výstup `meta l4proto` navíc vrací číselné IANA protokolové ID
 (1 pro ICMP a 58 pro ICMPv6), nikoli textový název. Renderer používá syntaxi
-`icmpv6`; ownership inspector a restore allowlist ověřují přesný operátor,
-datovou strukturu a povolené číselné hodnoty.
+`icmpv6`; restore allowlist proto přijímá pouze číselné hodnoty 1 a 58.
+Číselné hodnoty TCP/UDP (6 a 17) se nepovolují, protože renderer je pro tyto
+protokoly zapisuje textově a není důvod rozšiřovat restore allowlist nad
+skutečně generované JSON výrazy. Testy ověřují odmítnutí nepodporovaných ID.
 
 ## Zbývající ověření
 
