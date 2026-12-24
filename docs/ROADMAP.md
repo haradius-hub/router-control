@@ -6,7 +6,7 @@ implementované, dokud nejsou výslovně označené jako hotové a ověřené.
 
 ## Aktuální stav
 
-- Aktuální vývojová verze: **0.5.28**.
+- Aktuální vývojová verze: **0.5.29**.
 - Aktivní větev: `refactor/two-layer-architecture`.
 - Vývoj nyní pokračuje v bezpečném dokončení transakčního modelu firewallu.
 - Firewall apply a skutečný rollback worker zatím nejsou povoleny ani
@@ -65,10 +65,15 @@ a bezpečné řízení již existujících komponent.
   další varianty a teprve poté připravit atomický restore batch.
 - Rozšířit kanonickou serializaci a round-trip testy pouze po ověření skutečných
   výstupů; žádná obecná konverze nedůvěryhodného JSON do nft syntaxe.
-- Ověřit atomickou dávku pro přesně vlastněnou tabulku
-  `inet router_control_zones` a kompatibilitu s minimální podporovanou verzí
-  nftables.
-- Dokončit read-only restore planner, následně izolovaný rollback worker,
+- Atomický restore batch pro přesně vlastněnou tabulku
+  `inet router_control_zones` je implementován pro úzký allowlist. CI jej
+  skutečně aplikuje v izolovaném network namespace na Debian Bookworm/nftables
+  1.0.6 a ověřuje kanonický round-trip. Další nftables verze je nutné samostatně
+  kvalifikovat.
+- Read-only rollback planner nyní umí připravit oba prior stavy: odstranění
+  tabulky, která dříve neexistovala, nebo atomickou obnovu dříve vlastněné
+  tabulky. Stále nevykonává příkazy a nepovoluje mutaci.
+- Zbývá izolovaný rollback worker,
   crash recovery, idempotenci, souběh a testy v disposable network namespace.
 - Teprve po nezávislém ověření workeru zvažovat zapojení do transakčního
   koordinátoru. Žádné `flush ruleset`, změny cizích tabulek ani implicitní
