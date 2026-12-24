@@ -11,8 +11,9 @@ The planner supports two explicitly bounded prior states:
 
 Both paths require a valid snapshot bound to the transaction, snapshot ID and
 boot ID, plus post-apply fingerprint evidence matching a fresh current ruleset
-and the exact ownership marker. The owned-table batch is returned as data;
-the planner does not execute it, expose a shell command, or authorize mutation.
+and the exact ownership marker. The planner does not emit nftables commands for
+execution: the owned-table batch is returned as inert data, never executed by
+the planner, and does not authorize mutation.
 
 ## Restore format
 
