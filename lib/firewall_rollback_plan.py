@@ -91,11 +91,39 @@ def build_firewall_rollback_plan(
     ):
         raise FirewallRollbackPlanError("Cílová tabulka se od post-apply evidence změnila.")
 
+    if snapshot["prior_state"] == "owned":
+        try:
+            restore_batch = build_atomic_restore_batch(snapshot)
+        except FirewallRestoreBatchError as exc:
+            raise FirewallRollbackPlanError(
+                f"Snapshot nelze převést na bezpečnou atomickou obnovu: {exc}"
+            ) from exc
+        return {
+            "schema": 1,
+            "transaction_id": transaction_id,
+            "snapshot_id": snapshot_id,
+            "family": TABLE_FAMILY,
+            "table": TABLE_NAME,
+            "owner_marker": OWNER_MARKER,
+            "prior_state": "owned",
+            "operation": "restore_exact_owned_table",
+            "expected_current_sha256": live["sha256"],
+            "expected_current_object_count": live["object_count"],
+            "nftables_batch": restore_batch,
+            "nftables_command": None,
+            "application_allowed": False,
+            "rollback_allowed": False,
+            "applied": False,
+            "mutated": False,
+            "limitations": [
+                "Jde pouze o read-only plán; dávka nebyla spuštěna.",
+                "Worker musí znovu ověřit marker a fingerprint pod transakčním zámkem.",
+                "Dávka nahrazuje výhradně inet router_control_zones v jedné nft transakci.",
+                "Post-restore stav musí být znovu načten a kanonicky ověřen.",
+            ],
+        }
     if snapshot["prior_state"] != "absent":
-        raise FirewallRollbackPlanError(
-            "Obnova dříve existující tabulky zatím není podporována: "
-            "chybí ověřený allowlist nftables výrazů a atomický restore batch."
-        )
+        raise FirewallRollbackPlanError("Snapshot má nepodporovaný předchozí stav.")
 
     return {
         "schema": 1,
