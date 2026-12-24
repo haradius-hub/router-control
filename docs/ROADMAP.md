@@ -49,22 +49,18 @@ a bezpečné řízení již existujících komponent.
 
 - Dokončit striktní allowlist podporovaných nftables objektů a výrazů.
 - První read-only canonicalizer a unit testy úzkého allowlistu pro tabulku,
-  regular chain a výrazy generované zónovou politikou jsou implementované.
-  Nejde o restore; ověření proti skutečnému nftables JSON na minimální
-  podporované verzi Debianu/nftables a disposable network namespace zůstává otevřené.
-- Byla zjištěna kompatibilitní překážka vlastnického markeru: Debian 12
-  distribuuje nftables 1.0.6 a jeho JSON schema pro objekt `table` neuvádí
-  pole `comment`, zatímco `rule` pole `comment` podporuje. Byla schválena
-  varianta A: marker je na přesném prvním baseline pravidle neaktivního chainu.
-  Renderer, ownership inspector, snapshot, fingerprint a restore allowlist
-  byly převedeny na tento model. Stále zbývá ověřit skutečný JSON výstup na
-  nftables 1.0.6 a integrační test v izolovaném network namespace; do té doby
-  restore worker zůstává blokovaný. Podrobnosti:
-  [NFTABLES_JSON_COMPATIBILITY.md](NFTABLES_JSON_COMPATIBILITY.md).
-- Připravit reprodukovatelný integrační test na Debian Bookworm/nftables 1.0.6
-  v disposable network namespace. Test musí ověřit přesný výstup
-  `nft -j list ruleset`, marker na prvním pravidle a JSON tvar conntrack
-  výrazu; nesmí zasáhnout hostitelský firewall.
+  regular chain a podporované výrazy jsou implementované. Nejde o restore.
+- Byla schválena varianta A vlastnického markeru na přesném prvním baseline
+  pravidle neaktivního chainu. Renderer, ownership inspector, snapshot,
+  fingerprint a restore allowlist používají tento model.
+- Integrační test na Debian Bookworm/nftables 1.0.6 nyní v CI úspěšně ověřuje
+  přesný `rule.comment`, conntrack JSON pole a TCP destination-port set v
+  izolovaném network namespace. Test nezasahuje hostitelský firewall.
+  Ověřené různé tvary JSON (conntrack pole versus portový `set` objekt)
+  jsou popsány v [NFTABLES_JSON_COMPATIBILITY.md](NFTABLES_JSON_COMPATIBILITY.md).
+  Restore worker zůstává blokovaný.
+- Zbývá rozšířit integrační test na další skutečně generované výrazy
+  (zejména ICMP/ICMPv6), a ověřit canonicalizer round-trip proti reálnému JSON.
 - Rozšířit kanonickou serializaci a round-trip testy pouze po ověření skutečných
   výstupů; žádná obecná konverze nedůvěryhodného JSON do nft syntaxe.
 - Ověřit atomickou dávku pro přesně vlastněnou tabulku
