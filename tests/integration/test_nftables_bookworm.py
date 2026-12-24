@@ -19,6 +19,7 @@ from lib.firewall_zones import render_zones
 from lib.firewall_zones_ownership import OWNER_MARKER, inspect_table_ownership
 from lib.firewall_zones_snapshot import build_firewall_snapshot
 from lib.firewall_zones_restore import canonicalize_restorable_snapshot
+from lib.firewall_zones_restore_batch import build_atomic_restore_batch
 
 
 def run(command: list[str], *, input_text: str | None = None) -> str:
@@ -140,7 +141,25 @@ def main() -> int:
     if not canonical:
         raise AssertionError("Canonicalizer returned an empty payload for the actual nftables JSON.")
 
+    # Replace the exact owned table in one nft -f transaction. This is still
+    # isolated to this disposable network namespace and has no base-chain hook.
+    batch = build_atomic_restore_batch(snapshot)
+    if "flush ruleset" in batch or "inet filter" in batch:
+        raise AssertionError("Restore batch escaped the router-control table scope.")
+    run(["nft", "-f", "-"], input_text=batch)
+    restored = json.loads(run(["nft", "-j", "list", "ruleset"]))
+    restored_snapshot = build_firewall_snapshot(
+        restored, transaction_id="bookworm-json-restored"
+    )
+    restored_canonical = canonicalize_restorable_snapshot(restored_snapshot)
+    if json.loads(canonical) != {
+        **json.loads(restored_canonical),
+        "schema": json.loads(canonical)["schema"],
+    }:
+        raise AssertionError("Atomic restore batch did not reproduce the canonical owned table.")
+
     print(f"PASS: {version}; exact rule.comment and baseline expression round-trip through nft -j list ruleset.")
+    print("PASS: strict restore batch atomically replaces only inet router_control_zones and reproduces its canonical snapshot.")
     print("PASS: ownership inspector recognizes the table; no hook or host ruleset was changed.")
     return 0
 
