@@ -14,10 +14,16 @@ from lib.firewall_rollback_plan import (
 
 def current_ruleset():
     return {"nftables": [
-        {"table": {"family": "inet", "name": "router_control_zones",
-                   "comment": OWNER_MARKER}},
+        {"table": {"family": "inet", "name": "router_control_zones"}},
         {"chain": {"family": "inet", "table": "router_control_zones",
                    "name": "zone_forward"}},
+        {"rule": {"family": "inet", "table": "router_control_zones",
+                  "chain": "zone_forward", "comment": OWNER_MARKER,
+                  "expr": [
+                      {"match": {"left": {"ct": {"key": "state"}}, "op": "in",
+                                 "right": {"set": ["established", "related"]}}},
+                      {"accept": None},
+                  ]}},
         {"rule": {"family": "inet", "table": "router_control_zones",
                   "chain": "zone_forward", "expr": [{"drop": None}]}},
         {"table": {"family": "inet", "name": "filter", "comment": "foreign"}},
@@ -39,8 +45,18 @@ def snapshot(prior_state="absent"):
     objects = []
     if prior_state == "owned":
         objects = [
-            {"table": {"family": "inet", "name": "router_control_zones",
-                       "comment": OWNER_MARKER}}
+            {"table": {"family": "inet", "name": "router_control_zones"}},
+            {"chain": {"family": "inet", "table": "router_control_zones",
+                       "name": "zone_forward"}},
+            {"rule": {"family": "inet", "table": "router_control_zones",
+                      "chain": "zone_forward", "comment": OWNER_MARKER,
+                      "expr": [
+                          {"match": {"left": {"ct": {"key": "state"}}, "op": "in",
+                                     "right": {"set": ["established", "related"]}}},
+                          {"accept": None},
+                      ]}},
+            {"rule": {"family": "inet", "table": "router_control_zones",
+                      "chain": "zone_forward", "expr": [{"drop": None}]}},
         ]
     return {
         "schema": 1, "transaction_id": "tx-001", "captured_at": "",
@@ -88,7 +104,7 @@ class FirewallRollbackPlanTests(unittest.TestCase):
 
     def test_foreign_table_is_not_touched_or_accepted(self):
         ruleset = current_ruleset()
-        ruleset["nftables"][0]["table"]["comment"] = "foreign"
+        ruleset["nftables"][3]["rule"]["comment"] = "foreign"
         with self.assertRaises(FirewallRollbackPlanError):
             build_firewall_rollback_plan(
                 snapshot(), ruleset, evidence(),
@@ -99,7 +115,7 @@ class FirewallRollbackPlanTests(unittest.TestCase):
     def test_live_table_change_invalidates_evidence(self):
         ruleset = current_ruleset()
         proof = evidence(ruleset)
-        ruleset["nftables"][2]["rule"]["expr"] = [{"accept": None}]
+        ruleset["nftables"][4]["rule"]["expr"] = [{"accept": None}]
         with self.assertRaises(FirewallRollbackPlanError):
             build_firewall_rollback_plan(
                 snapshot(), ruleset, proof,
