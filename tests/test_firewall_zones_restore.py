@@ -16,7 +16,7 @@ def snapshot():
     objects = [
         {"table": {
             "family": "inet", "name": "router_control_zones",
-            "comment": OWNER_MARKER, "handle": 7,
+            "handle": 7,
         }},
         {"chain": {
             "family": "inet", "table": "router_control_zones",
@@ -24,7 +24,7 @@ def snapshot():
         }},
         {"rule": {
             "family": "inet", "table": "router_control_zones",
-            "chain": "zone_forward", "handle": 9,
+            "chain": "zone_forward", "handle": 9, "comment": OWNER_MARKER,
             "expr": [
                 match({"ct": {"key": "state"}}, "in", {"set": ["established", "related"]}),
                 {"accept": None},
