@@ -73,8 +73,10 @@ První skutečný výstup z Debian Bookworm CI ukázal dva odlišné tvary JSON:
 conntrack množina používá operátor `in` a přímé JSON pole
 `\"right\": [\"established\", \"related\"]`; TCP/UDP množina portů používá
 operátor `==` a objekt `\"right\": {\"set\": [80, 443]}`. Tyto tvary nejsou
-zaměnitelné. Ownership inspector a restore allowlist byly upraveny podle
-skutečného výstupu; testy ověřují přesný operátor i datovou strukturu.
+zaměnitelné. Výstup `meta l4proto` navíc vrací číselné IANA protokolové ID
+(1 pro ICMP a 58 pro ICMPv6), nikoli textový název. Renderer používá syntaxi
+`icmpv6`; ownership inspector a restore allowlist ověřují přesný operátor,
+datovou strukturu a povolené číselné hodnoty.
 
 ## Zbývající ověření
 
