@@ -1,5 +1,6 @@
 import unittest
-from lib.firewall_zones import validate_zones, render_zones\nfrom lib.firewall_zones_ownership import OWNER_MARKER
+from lib.firewall_zones import validate_zones, render_zones
+from lib.firewall_zones_ownership import OWNER_MARKER
 
 def sample():
     return {"schema_version":1,"zones":[
@@ -19,7 +20,8 @@ class FirewallZonesTests(unittest.TestCase):
         self.assertTrue(validate_zones(p))
     def test_default_deny_and_allow_rules(self):
         out=render_zones(sample())
-        self.assertIn("chain zone_forward",out); self.assertIn("        # default deny",out)\n        self.assertIn(OWNER_MARKER, out)
+        self.assertIn("chain zone_forward",out); self.assertIn("        # default deny",out)
+        self.assertIn(OWNER_MARKER, out)
         self.assertIn("        drop",out)
         self.assertNotIn("hook forward",out); self.assertNotIn("policy drop",out)
         self.assertIn('iifname "enp2s0" oifname "enp1s0" tcp dport { 80, 443 } accept',out)
