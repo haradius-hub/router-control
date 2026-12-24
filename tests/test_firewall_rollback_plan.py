@@ -115,7 +115,7 @@ class FirewallRollbackPlanTests(unittest.TestCase):
     def test_live_table_change_invalidates_evidence(self):
         ruleset = current_ruleset()
         proof = evidence(ruleset)
-        ruleset["nftables"][4]["rule"]["expr"] = [{"accept": None}]
+        ruleset["nftables"][3]["rule"]["expr"] = [{"accept": None}]
         with self.assertRaises(FirewallRollbackPlanError):
             build_firewall_rollback_plan(
                 snapshot(), ruleset, proof,
