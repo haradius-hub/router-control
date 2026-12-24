@@ -64,6 +64,15 @@ struktura se odmítá (fail-closed).
 - Žádný firewall apply ani rollback worker tímto rozhodnutím nevzniká ani
   není povolen.
 
+## Tvar JSON výrazů na nftables 1.0.6
+
+První skutečný výstup z Debian Bookworm CI ukázal, že nftables 1.0.6 vrací
+pravou stranu conntrack množiny přímo jako JSON pole, například
+`\"right\": [\"established\", \"related\"]`, nikoli jako obalový objekt
+`{\"set\": [...]}`. Stejný tvar pole používáme pro seznam TCP/UDP portů.
+Ownership inspector a restore allowlist byly upraveny podle tohoto skutečného
+výstupu; testy záměrně odmítají neodpovídající obalový tvar.
+
 ## Zbývající ověření
 
 1. Nechat projít CI a zkontrolovat všechny testy snapshotu, fingerprintu,
