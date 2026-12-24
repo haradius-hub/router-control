@@ -66,12 +66,12 @@ struktura se odmítá (fail-closed).
 
 ## Tvar JSON výrazů na nftables 1.0.6
 
-První skutečný výstup z Debian Bookworm CI ukázal, že nftables 1.0.6 vrací
-pravou stranu conntrack množiny přímo jako JSON pole, například
-`\"right\": [\"established\", \"related\"]`, nikoli jako obalový objekt
-`{\"set\": [...]}`. Stejný tvar pole používáme pro seznam TCP/UDP portů.
-Ownership inspector a restore allowlist byly upraveny podle tohoto skutečného
-výstupu; testy záměrně odmítají neodpovídající obalový tvar.
+První skutečný výstup z Debian Bookworm CI ukázal dva odlišné tvary JSON:
+conntrack množina používá operátor `in` a přímé JSON pole
+`\"right\": [\"established\", \"related\"]`; TCP/UDP množina portů používá
+operátor `==` a objekt `\"right\": {\"set\": [80, 443]}`. Tyto tvary nejsou
+zaměnitelné. Ownership inspector a restore allowlist byly upraveny podle
+skutečného výstupu; testy ověřují přesný operátor i datovou strukturu.
 
 ## Zbývající ověření
 
