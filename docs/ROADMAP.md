@@ -59,8 +59,10 @@ a bezpečné řízení již existujících komponent.
   Ověřené různé tvary JSON (conntrack pole versus portový `set` objekt)
   jsou popsány v [NFTABLES_JSON_COMPATIBILITY.md](NFTABLES_JSON_COMPATIBILITY.md).
   Restore worker zůstává blokovaný.
-- Zbývá rozšířit integrační test na další skutečně generované výrazy
-  (zejména ICMP/ICMPv6), a ověřit canonicalizer round-trip proti reálnému JSON.
+- Integrační test byl dále rozšířen: ověřuje také TCP portový set, ICMP,
+  ICMPv6 a round-trip přes read-only snapshot/canonicalizer nad skutečným
+  JSON výstupem nftables 1.0.6. CI pro tento rozsah prošlo. Zbývá ověřit
+  další varianty a teprve poté připravit atomický restore batch.
 - Rozšířit kanonickou serializaci a round-trip testy pouze po ověření skutečných
   výstupů; žádná obecná konverze nedůvěryhodného JSON do nft syntaxe.
 - Ověřit atomickou dávku pro přesně vlastněnou tabulku
