@@ -69,8 +69,16 @@ def _validate_match(expr: Any) -> str:
         return "iifname" if left == {"meta": {"key": "iifname"}} else "oifname"
 
     if left == {"meta": {"key": "l4proto"}}:
-        if op != "==" or not isinstance(right, str) or right not in (_ALLOWED_L4PROTO | _ALLOWED_TRANSPORT):
-            _fail("L4 protokol není v allowlistu.")
+        if op != "==":
+            _fail("L4 protokol musí používat přesnou shodu.")
+        if isinstance(right, str):
+            if right not in (_ALLOWED_L4PROTO | _ALLOWED_TRANSPORT):
+                _fail("L4 protokol není v allowlistu.")
+        elif type(right) is int:
+            if right not in {1, 6, 17, 58}:
+                _fail("Číselný L4 protokol není v allowlistu.")
+        else:
+            _fail("L4 protokol má nepodporovaný JSON typ.")
         return "l4proto"
 
     if left in (
