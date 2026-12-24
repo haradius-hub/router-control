@@ -94,10 +94,28 @@ class FirewallRollbackPlanTests(unittest.TestCase):
         self.assertFalse(plan["rollback_allowed"])
         self.assertFalse(plan["mutated"])
 
-    def test_owned_prior_state_is_rejected_until_expression_allowlist_exists(self):
+    def test_owned_prior_state_produces_scoped_atomic_restore_batch(self):
+        plan = build_firewall_rollback_plan(
+            snapshot("owned"), current_ruleset(), evidence(),
+            transaction_id="tx-001", snapshot_id="snap-001",
+            boot_id="00000000-0000-4000-8000-000000000001",
+        )
+        self.assertEqual(plan["operation"], "restore_exact_owned_table")
+        self.assertIn("delete table inet router_control_zones", plan["nftables_batch"])
+        self.assertIn("add table inet router_control_zones", plan["nftables_batch"])
+        self.assertNotIn("flush ruleset", plan["nftables_batch"])
+        self.assertNotIn("inet filter", plan["nftables_batch"])
+        self.assertIsNone(plan["nftables_command"])
+        self.assertFalse(plan["application_allowed"])
+        self.assertFalse(plan["rollback_allowed"])
+        self.assertFalse(plan["mutated"])
+
+    def test_owned_prior_state_with_unsupported_expression_is_rejected(self):
+        prior = snapshot("owned")
+        prior["objects"][2]["rule"]["expr"] = [{"counter": None}, {"accept": None}]
         with self.assertRaises(FirewallRollbackPlanError):
             build_firewall_rollback_plan(
-                snapshot("owned"), current_ruleset(), evidence(),
+                prior, current_ruleset(), evidence(),
                 transaction_id="tx-001", snapshot_id="snap-001",
                 boot_id="00000000-0000-4000-8000-000000000001",
             )
