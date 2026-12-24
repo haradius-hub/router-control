@@ -132,7 +132,7 @@ def main() -> int:
         and isinstance(item.get("match"), dict)
         and item["match"].get("left") == {"meta": {"key": "l4proto"}}
     ]
-    if not {"icmp", "ipv6-icmp"}.issubset(set(l4proto_values)):
+    if "icmp" not in l4proto_values or not ({"icmpv6", "ipv6-icmp"} & set(l4proto_values)):
         raise AssertionError(f"ICMP/ICMPv6 JSON expressions missing: {l4proto_values!r}")
 
     snapshot = build_firewall_snapshot(ruleset, transaction_id="bookworm-json-check")
