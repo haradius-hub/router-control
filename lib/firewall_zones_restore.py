@@ -78,7 +78,7 @@ def _validate_match(expr: Any) -> str:
             if right not in (_ALLOWED_L4PROTO | _ALLOWED_TRANSPORT):
                 _fail("L4 protokol není v allowlistu.")
         elif type(right) is int:
-            if right not in {1, 6, 17, 58}:
+            if right not in {1, 58}:
                 _fail("Číselný L4 protokol není v allowlistu.")
         else:
             _fail("L4 protokol má nepodporovaný JSON typ.")
