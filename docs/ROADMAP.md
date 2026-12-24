@@ -14,6 +14,28 @@ implementované, dokud nejsou výslovně označené jako hotové a ověřené.
 - Nasazení a provozní testy na cílovém FUTRO S930 jsou samostatnou akceptační
   etapou; úspěšné CI samo o sobě neznamená ověření na hardwaru.
 
+## Architektonický směr
+
+router-control je administrační a bezpečnostní nadstavba nad standardními
+linuxovými nástroji a službami, nikoli náhrada jejich síťových/datových rovin.
+Má sjednocovat konfiguraci, validaci, diagnostiku, oprávnění, audit, zálohování
+a bezpečné řízení již existujících komponent.
+
+- Preferovat standardní Debian/Linux balíčky a jejich nativní konfigurační
+  formáty a rozhraní (např. nftables, iproute2, dnsmasq, systemd, WireGuard).
+- Před použitím ověřit dostupnost, verzi a podporované schopnosti nástroje.
+- Chybějící závislost jasně označit; případnou instalaci nabídnout jako
+  samostatný, explicitně potvrzený krok. Žádné tiché instalace.
+- Nezavádět druhou implementaci funkce, kterou spolehlivě poskytuje systémový
+  nástroj. router-control má nástroje bezpečně koordinovat, nikoli s nimi
+  soupeřit.
+- Zachovat oddělené vlastnictví konfigurací a firewallových objektů; cizí
+  konfigurace a pravidla nikdy nepřebírat ani nepřepisovat bez explicitního
+  návrhu a schválení.
+- Selhání volitelné komponenty nesmí narušit základní směrování paketů.
+- GUI, terminálové menu i budoucí API musí používat stejnou validační,
+  autorizační a provozní logiku.
+
 ## Plán verzí
 
 ### 0.5.x – firewall a bezpečné transakce (probíhá)
@@ -32,6 +54,10 @@ implementované, dokud nejsou výslovně označené jako hotové a ověřené.
   nftables 1.0.6 a integrační test v izolovaném network namespace; do té doby
   restore worker zůstává blokovaný. Podrobnosti:
   [NFTABLES_JSON_COMPATIBILITY.md](NFTABLES_JSON_COMPATIBILITY.md).
+- Připravit reprodukovatelný integrační test na Debian Bookworm/nftables 1.0.6
+  v disposable network namespace. Test musí ověřit přesný výstup
+  `nft -j list ruleset`, marker na prvním pravidle a JSON tvar conntrack
+  výrazu; nesmí zasáhnout hostitelský firewall.
 - Rozšířit kanonickou serializaci a round-trip testy pouze po ověření skutečných
   výstupů; žádná obecná konverze nedůvěryhodného JSON do nft syntaxe.
 - Ověřit atomickou dávku pro přesně vlastněnou tabulku
