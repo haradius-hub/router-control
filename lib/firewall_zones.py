@@ -3,6 +3,8 @@ from __future__ import annotations
 import argparse, ipaddress, json, re
 from typing import Any
 
+from lib.firewall_zones_ownership import OWNER_MARKER
+
 NAME_RE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 IFACE_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,15}$")
 PROTOCOLS = {"tcp", "udp"}
@@ -89,7 +91,7 @@ def render_zones(data: dict[str, Any]) -> str:
       "# GENERATED FILE: NOT APPLIED. Default deny; review before deployment.",
       "# Inert regular chain: no hook until a separately reviewed dispatcher calls it.",
       "table inet router_control_zones {","    chain zone_forward {",
-      "        ct state established,related accept","        ct state invalid drop"]
+      "        ct state established,related accept comment \\"" + OWNER_MARKER + "\\"","        ct state invalid drop"]
     for r in data["rules"]:
         src,dst=by_name[r["from"]],by_name[r["to"]]
         base=f'iifname "{src["interface"]}" oifname "{dst["interface"]}"'
