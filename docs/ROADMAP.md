@@ -16,6 +16,13 @@ implementované, dokud nejsou výslovně označené jako hotové a ověřené.
 
 ## Architektonický směr
 
+router-control musí podporovat více backendů pro stejnou oblast, pokud je
+Linux nabízí a lze je bezpečně integrovat. Správce si volí preferovanou
+technologii; projekt nesmí jednu možnost prosazovat jako jedinou. Detekce
+existující konfigurace je read-only, instalace chybějících nástrojů i migrace
+backendu vyžadují samostatné potvrzení. Společný model, adaptéry a jejich
+stav jsou popsány v [BACKEND_SELECTION.md](BACKEND_SELECTION.md).
+
 router-control je administrační a bezpečnostní nadstavba nad standardními
 linuxovými nástroji a službami, nikoli náhrada jejich síťových/datových rovin.
 Má sjednocovat konfiguraci, validaci, diagnostiku, oprávnění, audit, zálohování
