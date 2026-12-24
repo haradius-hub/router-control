@@ -59,20 +59,24 @@ a bezpečné řízení již existujících komponent.
   Ověřené různé tvary JSON (conntrack pole versus portový `set` objekt)
   jsou popsány v [NFTABLES_JSON_COMPATIBILITY.md](NFTABLES_JSON_COMPATIBILITY.md).
   Restore worker zůstává blokovaný.
-- Integrační test byl dále rozšířen: ověřuje také TCP portový set, ICMP,
-  ICMPv6 a round-trip přes read-only snapshot/canonicalizer nad skutečným
-  JSON výstupem nftables 1.0.6. CI pro tento rozsah prošlo. Zbývá ověřit
-  další varianty a teprve poté připravit atomický restore batch.
-- Rozšířit kanonickou serializaci a round-trip testy pouze po ověření skutečných
-  výstupů; žádná obecná konverze nedůvěryhodného JSON do nft syntaxe.
-- Atomický restore batch pro přesně vlastněnou tabulku
-  `inet router_control_zones` je implementován pro úzký allowlist. CI jej
-  skutečně aplikuje v izolovaném network namespace na Debian Bookworm/nftables
-  1.0.6 a ověřuje kanonický round-trip. Další nftables verze je nutné samostatně
+- Integrační test v izolovaném network namespace na Debian Bookworm /
+  nftables 1.0.6 ověřuje skutečný JSON výstup rendereru pro ownership marker,
+  conntrack, TCP portový set, ICMP a ICMPv6. Následně vytváří snapshot,
+  sestaví úzký atomický restore batch, aplikuje jej pouze v izolovaném
+  namespace a ověří kanonický round-trip vlastněné tabulky.
+- Striktní canonicalizer a restore batch jsou implementované pouze pro
+  podporovaný allowlist. Batch umí nahradit výhradně
+  `inet router_control_zones` v jedné nft transakci; nevykonává se mimo
+  explicitní testovací prostředí. Další nftables verze je nutné samostatně
   kvalifikovat.
-- Read-only rollback planner nyní umí připravit oba prior stavy: odstranění
-  tabulky, která dříve neexistovala, nebo atomickou obnovu dříve vlastněné
-  tabulky. Stále nevykonává příkazy a nepovoluje mutaci.
+- Read-only rollback planner umí připravit oba předchozí stavy: odstranění
+  tabulky, která před transakcí neexistovala, nebo atomickou obnovu dříve
+  vlastněné tabulky. Vrací pouze inertní data; nic nespouští a nepovoluje
+  mutaci.
+- Zbývá nezávislý rollback worker: bezpečné spuštění batch/odstranění pod
+  společným transakčním zámkem, opakované ověření vlastnictví a fingerprintu,
+  ověření výsledku, trvalý záznam průběhu, crash recovery, idempotence,
+  souběh, omezené provedení a systemd integrace.
 - Zbývá izolovaný rollback worker,
   crash recovery, idempotenci, souběh a testy v disposable network namespace.
 - Teprve po nezávislém ověření workeru zvažovat zapojení do transakčního
