@@ -130,8 +130,16 @@ class FirewallZonesPreflightTests(unittest.TestCase):
         runner = fake_runner(
             links=[{"ifname": "enp1s0"}, {"ifname": "enp2s0"}],
             ruleset={"nftables": [
-                {"table": {"family": "inet", "name": "router_control_zones",
-                           "comment": "router-control;owner=router-control;schema=99"}}
+                {"table": {"family": "inet", "name": "router_control_zones"}},
+                {"chain": {"family": "inet", "table": "router_control_zones",
+                           "name": "zone_forward"}},
+                {"rule": {"family": "inet", "table": "router_control_zones",
+                          "chain": "zone_forward", "comment": "router-control;owner=router-control;schema=99",
+                          "expr": [
+                              {"match": {"left": {"ct": {"key": "state"}}, "op": "in",
+                                         "right": {"set": ["established", "related"]}}},
+                              {"accept": None},
+                          ]}},
             ]},
         )
         result = inspect_zone_environment(policy(), runner=runner)
@@ -142,8 +150,12 @@ class FirewallZonesPreflightTests(unittest.TestCase):
         runner = fake_runner(
             links=[{"ifname": "enp1s0"}, {"ifname": "enp2s0"}],
             ruleset={"nftables": [
-                {"table": {"family": "inet", "name": "router_control_zones",
-                           "comment": "managed by another firewall"}}
+                {"table": {"family": "inet", "name": "router_control_zones"}},
+                {"chain": {"family": "inet", "table": "router_control_zones",
+                           "name": "zone_forward"}},
+                {"rule": {"family": "inet", "table": "router_control_zones",
+                          "chain": "zone_forward", "comment": "managed by another firewall",
+                          "expr": [{"drop": None}]}},
             ]},
         )
         result = inspect_zone_environment(policy(), runner=runner)
@@ -172,8 +184,16 @@ class FirewallZonesPreflightTests(unittest.TestCase):
         runner = fake_runner(
             links=[{"ifname": "enp1s0"}, {"ifname": "enp2s0"}],
             ruleset={"nftables": [
-                {"table": {"family": "inet", "name": "router_control_zones",
-                           "comment": OWNER_MARKER}}
+                {"table": {"family": "inet", "name": "router_control_zones"}},
+                {"chain": {"family": "inet", "table": "router_control_zones",
+                           "name": "zone_forward"}},
+                {"rule": {"family": "inet", "table": "router_control_zones",
+                          "chain": "zone_forward", "comment": OWNER_MARKER,
+                          "expr": [
+                              {"match": {"left": {"ct": {"key": "state"}}, "op": "in",
+                                         "right": {"set": ["established", "related"]}}},
+                              {"accept": None},
+                          ]}},
             ]},
         )
         result = inspect_zone_environment(policy(), runner=runner)
