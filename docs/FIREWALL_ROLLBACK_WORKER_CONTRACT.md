@@ -207,11 +207,14 @@ Runtime validation on FUTRO remains a separate required acceptance gate.
 1. Extend the journal contract and add strict validation tests (storage groundwork now exists; integration proof remains open).
 2. Define and test canonical target-table fingerprinting (read-only helper exists).
 3. Define the supported nftables object/expression allowlist and atomic batch
-   semantics for the minimum supported nftables versions.
-4. Implement a dry-run restore planner that emits no system changes.
+   semantics for the tested Debian Bookworm/nftables 1.0.6 subset (implemented
+   and exercised in a disposable network namespace; other versions remain to be
+   qualified).
+4. Implement the read-only restore planner for absent and owned prior states
+   (implemented; owned plans contain a strict atomic batch but authorize no apply).
 5. Implement the isolated worker behind tests and a disabled-by-default
    systemd unit.
-6. Test crash recovery, concurrency and namespace integration.
+6. Test crash recovery, concurrency, service identity and namespace integration.
 7. Only then consider broker integration and any firewall apply capability.
 
 Until all gates pass, `application_allowed` must remain false,
