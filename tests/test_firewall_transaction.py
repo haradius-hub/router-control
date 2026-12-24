@@ -195,10 +195,16 @@ class PreparedTransactionLiveVerificationTests(unittest.TestCase):
         os.mkdir(snapshots, 0o700)
         os.mkdir(watchdog, 0o700)
         ruleset = {"nftables": [
-            {"table": {"family": "inet", "name": "router_control_zones",
-                       "comment": OWNER_MARKER}},
+            {"table": {"family": "inet", "name": "router_control_zones"}},
             {"chain": {"family": "inet", "table": "router_control_zones",
                        "name": "zone_forward"}},
+            {"rule": {"family": "inet", "table": "router_control_zones",
+                      "chain": "zone_forward", "comment": OWNER_MARKER,
+                      "expr": [
+                          {"match": {"left": {"ct": {"key": "state"}}, "op": "in",
+                                     "right": {"set": ["established", "related"]}}},
+                          {"accept": None},
+                      ]}},
         ]}
         with mock.patch("os.geteuid", return_value=uid):
             prepared = prepare_firewall_transaction(
@@ -291,10 +297,16 @@ class FirewallTransactionLockIntegrationTests(unittest.TestCase):
     def _prepared_owned_transaction(self, root, uid):
         snapshots, watchdog = self._directories(root)
         ruleset = {"nftables": [
-            {"table": {"family": "inet", "name": "router_control_zones",
-                       "comment": OWNER_MARKER}},
+            {"table": {"family": "inet", "name": "router_control_zones"}},
             {"chain": {"family": "inet", "table": "router_control_zones",
                        "name": "zone_forward"}},
+            {"rule": {"family": "inet", "table": "router_control_zones",
+                      "chain": "zone_forward", "comment": OWNER_MARKER,
+                      "expr": [
+                          {"match": {"left": {"ct": {"key": "state"}}, "op": "in",
+                                     "right": {"set": ["established", "related"]}}},
+                          {"accept": None},
+                      ]}},
         ]}
         with mock.patch("os.geteuid", return_value=uid):
             prepare_firewall_transaction(
