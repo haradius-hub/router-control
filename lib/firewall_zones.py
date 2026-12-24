@@ -91,7 +91,7 @@ def render_zones(data: dict[str, Any]) -> str:
       "# GENERATED FILE: NOT APPLIED. Default deny; review before deployment.",
       "# Inert regular chain: no hook until a separately reviewed dispatcher calls it.",
       "table inet router_control_zones {","    chain zone_forward {",
-      "        ct state established,related accept comment \\"" + OWNER_MARKER + "\\"","        ct state invalid drop"]
+      "        ct state established,related accept comment \"" + OWNER_MARKER + "\"","        ct state invalid drop"]
     for r in data["rules"]:
         src,dst=by_name[r["from"]],by_name[r["to"]]
         base=f'iifname "{src["interface"]}" oifname "{dst["interface"]}"'
