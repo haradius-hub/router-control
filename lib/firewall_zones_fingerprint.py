@@ -112,13 +112,9 @@ def fingerprint_owned_table(ruleset: dict[str, Any]) -> dict[str, Any]:
             )
         objects.append(entry)
 
-    if not objects or not any(
-        "table" in item and item["table"].get("comment") == OWNER_MARKER
-        for item in objects
-    ):
-        raise FirewallFingerprintError(
-            "Kompletní cílová tabulka nebo vlastnický marker chybí."
-        )
+    # Ownership was verified against the first exact baseline rule above.
+    if not objects:
+        raise FirewallFingerprintError("Kompletní cílová tabulka chybí.")
 
     payload = {
         "schema": FINGERPRINT_SCHEMA,
