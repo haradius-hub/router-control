@@ -3,7 +3,7 @@ set -Eeuo pipefail
 trap 'rc=$?; printf "Statický test selhal (exit %s): %s\\n" "$rc" "$BASH_COMMAND" >&2' ERR
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 core=(system backup network dhcp firewall security diagnostics maintenance)
-extra=(interfaces ssh backup_verify sysctl)
+extra=(easter_eggs interfaces ssh backup_verify sysctl)
 for m in "${core[@]}"; do
     [[ -f "$ROOT_DIR/modules/$m.sh" ]] || { echo "Chybí základní modul: $m" >&2; exit 1; }
 done
@@ -94,6 +94,11 @@ grep -q 'Jan Hošek' "$ROOT_DIR/AUTHORS.md"
 grep -q 'THIRD_PARTY_NOTICES.md' "$ROOT_DIR/README.md"
 grep -q 'legal_info_menu()' "$ROOT_DIR/router-menu"
 grep -q '15) legal_info_menu ;;' "$ROOT_DIR/router-menu"
+[[ -f "$ROOT_DIR/lib/easter_eggs.py" ]]
+[[ -f "$ROOT_DIR/tests/test_easter_eggs.py" ]]
+[[ -f "$ROOT_DIR/docs/EASTER_EGGS.md" ]]
+grep -q "Svátky a Easter Eggy" "$ROOT_DIR/modules/extra/easter_eggs.sh"
+grep -q "Ručníkový den" "$ROOT_DIR/lib/easter_eggs.py"
 echo "Statické testy router-control: OK"
 
 [[ -f "$ROOT_DIR/lib/access_control.py" ]]
