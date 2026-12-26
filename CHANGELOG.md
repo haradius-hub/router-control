@@ -1,5 +1,12 @@
 ## Unreleased
 
+## 0.5.30
+
+- Přidán volitelný offline kalendář svátků a Easter Eggů do `modules/extra/`.
+- Kalendář zahrnuje české státní svátky, vypočítá Velikonoce, připomíná Ručníkový den 25. května a nabízí vánoční období do 6. ledna.
+- Easter Eggy se zobrazují pouze po ručním výběru, lze je vypnout a nemají síťové ani systémové vedlejší účinky.
+- Přidány jednotkové testy kalendáře.
+
 - Přidán centrální plán vývoje `docs/ROADMAP.md` s verzemi 0.5.x až 1.0.0 a etapou po 1.0.
 - Do roadmapy doplněn bezpečný aktualizátor router-control oddělený od aktualizací Debianu, včetně podpisu manifestu, integrity, staged install a rollbacku.
 - Přidán read-only canonicalizer snapshotu firewallu s úzkým allowlistem pro vlastněnou tabulku, regular chain a přesně vymezené match/verdict výrazy; odmítá hooky, cizí objekty i nepodporované výrazy.
