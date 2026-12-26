@@ -6,9 +6,10 @@ implementované, dokud nejsou výslovně označené jako hotové a ověřené.
 
 ## Aktuální stav
 
-- Aktuální vývojová verze: **0.5.29**.
+- Aktuální vývojová verze: **0.5.30**.
 - Aktivní větev: `refactor/two-layer-architecture`.
 - Vývoj nyní pokračuje v bezpečném dokončení transakčního modelu firewallu.
+- Ve verzi 0.5.30 je přidán volitelný offline kalendář Easter Eggů; jde o čistě kosmetický doplněk bez vlivu na síťové funkce.
 - Firewall apply a skutečný rollback worker zatím nejsou povoleny ani
   implementovány. Současný rollback planner je pouze read-only.
 - Nasazení a provozní testy na cílovém FUTRO S930 jsou samostatnou akceptační
