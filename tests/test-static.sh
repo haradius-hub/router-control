@@ -97,6 +97,12 @@ grep -q '15) legal_info_menu ;;' "$ROOT_DIR/router-menu"
 [[ -f "$ROOT_DIR/lib/easter_eggs.py" ]]
 [[ -f "$ROOT_DIR/tests/test_easter_eggs.py" ]]
 [[ -f "$ROOT_DIR/docs/EASTER_EGGS.md" ]]
+[[ -f "$ROOT_DIR/lib/extra_module_guard.py" ]]
+[[ -f "$ROOT_DIR/tests/test_extra_module_guard.py" ]]
+grep -q "extra_module_guard.py" "$ROOT_DIR/router-menu"
+grep -q "expected-uid 0" "$ROOT_DIR/router-menu"
+grep -q "verify_extra_module" "$ROOT_DIR/lib/extra_module_guard.py"
+grep -q "st_nlink != 1" "$ROOT_DIR/lib/extra_module_guard.py"
 [[ -f "$ROOT_DIR/docs/MODULE_TRUST_SECURITY.md" ]]
 grep -q "source" "$ROOT_DIR/docs/MODULE_TRUST_SECURITY.md"
 grep -q "root" "$ROOT_DIR/docs/MODULE_TRUST_SECURITY.md"
