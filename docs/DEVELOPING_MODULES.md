@@ -55,3 +55,5 @@ Modul je Bash soubor načítaný příkazem `source`, nikoli samostatný proces.
 ## Bezpečnostní upozornění
 
 Moduly se načítají pomocí Bash `source` s oprávněními procesu `router-menu` (v současnosti root). Kód doplňku má tedy stejná oprávnění jako celé menu. Do `modules/extra/` instalujte pouze důvěryhodný, zkontrolovaný kód. Možnost vypnutí modulu není bezpečnostní sandbox.
+
+**Důležité:** současný projekt nepodporuje bezpečné spouštění nedůvěryhodných ani komunitních doplňků. Hash souboru sám o sobě neprokazuje původ ani neškodnost. Podpis budoucího balíčku ověří původ a integritu, ale není sandbox. Shellové doplňky třetích stran se nesmějí načítat přes `source` do root procesu. Před jejich podporou musí vzniknout samostatný neprivilegovaný běhový proces a úzké rozhraní k brokeru. Podrobnosti jsou v [MODULE_TRUST_SECURITY.md](MODULE_TRUST_SECURITY.md).
