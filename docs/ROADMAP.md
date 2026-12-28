@@ -8,7 +8,7 @@ implementované, dokud nejsou výslovně označené jako hotové a ověřené.
 
 - Aktuální vývojová verze: **0.5.32**.
 - Aktivní větev: `refactor/two-layer-architecture`.
-- Vývoj nyní pokračuje v bezpečném dokončení transakčního modelu firewallu.
+- Vývoj pokračuje v bezpečném dokončení transakčního modelu firewallu a v ochraně důvěryhodnosti doplňků.
 - Ve verzi 0.5.30 je přidán volitelný offline kalendář Easter Eggů; jde o čistě kosmetický doplněk bez vlivu na síťové funkce.
 - Verze 0.5.31 přidala bezpečnostní model důvěryhodnosti a izolace doplňků.
 - Verze 0.5.32 přidává fail-closed filesystem kontrolu doplňků před jejich načtením do root procesu. Není to sandbox; shellové doplňky se stále vykonávají s právy root a třetí strany zůstávají nepodporované.
@@ -181,6 +181,16 @@ a bezpečné řízení již existujících komponent.
   není důvodem k označení projektu jako 1.0.
 
 ## Etapa po 1.0
+
+### Volitelný bezpečnostní auditor / penetrační testy
+
+- Kandidát na pozdější volitelný modul: pravidelný pasivní audit konfigurace routeru a vystavených služeb.
+- Následně možnost kontrolovaných aktivních testů výhradně proti explicitně schválenému vlastnímu cíli a v definovaném rozsahu (Rules of Engagement).
+- Aktivní testy poběží odděleně od administračního procesu, v izolovaném sandboxu s omezenou sítí, bez přístupu k tajemstvím a bez obecných root oprávnění.
+- Výchozí režim bude read-only / neinvazivní; exploitační testy, změny konfigurace a opravy budou vyžadovat samostatné potvrzení správce.
+- Výstupem bude auditní report s důkazy, závažností, dopadem, doporučením a možností opakovaného ověření opravy.
+- Decepticon a podobné nástroje jsou pouze kandidáti k vyhodnocení, nikoli schválená závislost. Nejprve se posoudí licence, bezpečnost sandboxu, spotřeba prostředků, síťová izolace a možnost provozu bez předání citlivých dat externím modelům.
+- Žádné automatické testování cizích systémů, veřejných adres ani sousedních zařízení bez výslovného oprávnění jejich vlastníka.
 
 - AI asistent s lokálním modelem v LAN (např. RPi5 nebo výkonnější server),
   vzdáleným API nebo hybridním režimem.
