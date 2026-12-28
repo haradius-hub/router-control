@@ -1,0 +1,100 @@
+# Bezpečnost doplňků a ochrana dodavatelského řetězce
+
+## Důvod
+
+Incident Anacronu (CVE-2026-159651) ukázal, že i běžný systémový balíček
+může obsahovat úmyslně vložená zadní vrátka. Postižené byly verze Anacronu
+2.3-46 až 2.3-53; Debian vydal opravenou verzi 2.3-53.1. Za určitých
+lokálních podmínek mohl škodlivý kód spustit payload s právy root.
+
+## Kritické omezení současného router-control
+
+Současný `router-menu` načítá `modules/extra/*.sh` pomocí Bash `source`.
+Menu běží jako root, takže načtený doplněk získá stejná oprávnění jako celé
+router-control. `DISABLED_MODULES` pouze vypíná načítání; není to sandbox.
+
+- SHA-256 dokládá shodu obsahu, nikoli jeho původ nebo bezpečnost.
+- Digitální podpis dokládá původ od držitele klíče a integritu, nikoli
+  neškodnost podepsaného kódu.
+- Root-owned soubory a práva chrání před částí lokálních útoků, nikoli před
+  kompromitovaným vývojářem, vydáním nebo podpisovým klíčem.
+- Současný systém nemá sandbox shellových doplňků ani ověřování jejich podpisů.
+
+**Do dokončení izolovaného běhového modelu nepodporovat neprověřené doplňky
+třetích stran, automatické stahování ani vzdálenou instalaci modulů.**
+
+## Cílová ochrana
+
+### Původ, integrita a instalace
+
+- Každý distribuovaný doplněk musí být součástí podepsaného release manifestu
+  s ID, verzí, kompatibilitou, seznamem souborů a SHA-256.
+- Manifest bude podepsán Ed25519 klíčem projektu. Veřejný ověřovací klíč musí
+  být součástí důvěryhodné instalace, ne stažen spolu s manifestem.
+- Před instalací i aktivací se ověří podpis, hash, úplnost, verze a kompatibilita.
+  Neznámý klíč, downgrade, pozměněný soubor nebo neplatný podpis znamená odmítnutí.
+- Musí existovat bezpečná rotace a revokace klíčů; důvěra nesmí záviset pouze
+  na manifestu podepsaném klíčem, který má být právě odvolán.
+- Instalace proběhne do staging adresáře a následně atomickým přepnutím.
+  Odmítnou se symlinky, hardlinky, speciální soubory, absolutní cesty,
+  path traversal, duplicitní a nemanifestované položky.
+- Adresáře a soubory musí mít ověřeného vlastníka a bezpečná oprávnění.
+  Všechny pokusy o instalaci, ověření, odmítnutí a aktivaci se auditují.
+
+### Izolace vykonávání – nejdůležitější ochrana
+
+Podepsaný Bash skript spuštěný přes `source` v root procesu stále může dělat
+vše, co může dělat router-control. Podpis tedy nenahrazuje sandbox.
+
+- Shellové doplňky třetích stran se nikdy nesmějí `source` do root procesu.
+- Cílový model spouští doplněk jako samostatný neprivilegovaný proces,
+  standardně pouze pro čtení.
+- Přístup k síti, souborům, procesům a systémovým prostředkům je zakázán,
+  pokud není konkrétně povolen.
+- Privilegované operace mohou probíhat jen přes existující broker s úzkým
+  allowlistem, ověřením identity modulu, RBAC, parametrů a potvrzení správce.
+  Žádný obecný root shell.
+- Využijí se mechanismy Debianu/systemd: samostatný UID, NoNewPrivileges,
+  ProtectSystem, PrivateTmp, omezení capabilities, adresových rodin a
+  systémových volání. Konkrétní profil musí projít testy.
+- Pokud izolaci nelze zajistit, modul se nespustí. Žádný fallback na root source.
+
+### Kontrola dodavatelského řetězce
+
+- Code review a automatické testy každého nového či změněného modulu.
+- CI kontroly nebezpečných konstrukcí, závislostí, oprávnění a deklarovaných
+  schopností. Statická analýza je pomocná, nikoli důkaz bezpečnosti.
+- SBOM, verze nástrojů, build metadata a ověřitelná provenance vydání.
+- Kde je to možné, reprodukovatelné buildy.
+- Závislosti pouze z důvěryhodných repozitářů; žádné tiché stahování binárek
+  z náhodných URL.
+- Možnost revokovat kompromitovaný modul bez jeho spuštění.
+
+## Etapy implementace
+
+1. **Nyní – návrh a omezení důvěry:** tento threat model; výslovně dokumentovat,
+   že source znamená plná root oprávnění; nepovolovat neprověřené ani vzdáleně
+   instalované doplňky.
+2. **Před rozšířením modulů:** kontrola vlastníka, oprávnění, typů souborů,
+   symlinků/hardlinků a bezpečných cest; lokální integritní manifest a testy.
+3. **Před doplňky třetích stran:** podepsaný manifest Ed25519, správa/rotace/
+   revokace klíčů, staging instalace, audit a negativní testy.
+4. **Před vzdáleným katalogem:** izolovaný neprivilegovaný proces a broker;
+   žádný cizí shellový kód v root procesu.
+5. **Před 1.0:** bezpečnostní review celého toku od získání zdroje po instalaci,
+   spuštění, aktualizaci a odebrání modulu. Prokázat, že kompromitovaný doplněk
+   nemůže měnit firewall, síť, tajemství ani systémové soubory mimo výslovně
+   autorizované operace.
+
+## Co ochrana nezaručuje
+
+Podpis, hash, code review, statická analýza ani sandbox nejsou samostatně
+absolutní zárukou. Podpis neprokazuje neškodnost; hash bez důvěryhodného
+podpisu neprokazuje původ. Zranitelnost kernelu nebo sandboxu může izolaci
+obejít. Proto se minimalizují oprávnění a udržuje celý Debian.
+
+## Stav
+
+Jde o návrh a plán, nikoli implementovanou ochranu. Současné
+`modules/extra/*.sh` se stále načítají přes Bash `source` v root procesu.
+Do dokončení odděleného běhového modelu nejsou doplňky třetích stran podporovány.
