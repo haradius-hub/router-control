@@ -6,7 +6,7 @@ implementované, dokud nejsou výslovně označené jako hotové a ověřené.
 
 ## Aktuální stav
 
-- Aktuální vývojová verze: **0.5.32**.
+- Aktuální vývojová verze: **0.5.33**.
 - Aktivní větev: `refactor/two-layer-architecture`.
 - Vývoj pokračuje v bezpečném dokončení transakčního modelu firewallu a v ochraně důvěryhodnosti doplňků.
 - Ve verzi 0.5.30 je přidán volitelný offline kalendář Easter Eggů; jde o čistě kosmetický doplněk bez vlivu na síťové funkce.
@@ -166,6 +166,7 @@ a bezpečné řízení již existujících komponent.
 - Výchozí režim bude read-only / neinvazivní; exploitační testy, změny konfigurace a opravy budou vyžadovat samostatné potvrzení správce.
 - Výstupem bude auditní report s důkazy, závažností, dopadem, doporučenou opravou a možností opakovaného ověření.
 - Decepticon a podobné nástroje jsou kandidáti k vyhodnocení, nikoli schválená závislost. Před použitím ověřit licenci, bezpečnost sandboxu, spotřebu prostředků, síťovou izolaci a práci s citlivými daty.
+- Rozsah, laboratorní pravidla, požadované důkazy a akceptační brána penetračního testu jsou závazně popsány v [SECURITY_TESTING.md](SECURITY_TESTING.md). Plný exploitační test je povolen v izolované laboratoři s testovacími daty; ne na produkčním routeru.
 - Žádné automatické testování cizích systémů, veřejných adres ani sousedních zařízení bez výslovného oprávnění jejich vlastníka.
 
 
