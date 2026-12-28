@@ -43,7 +43,7 @@ def verify_extra_module(root_dir: Path, module_path: Path, expected_uid: int = 0
     # Ancestors must not be replaceable by an untrusted user. The only
     # writable exception is a root-owned sticky directory such as /tmp.
     current = Path(root_dir.anchor)
-    for part in root_dir.parts[1:-0 or None]:
+    for part in root_dir.parts[1:-1]:
         current = current / part
         ancestor = _lstat(current)
         if not stat.S_ISDIR(ancestor.st_mode):
