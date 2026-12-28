@@ -6,11 +6,12 @@ implementované, dokud nejsou výslovně označené jako hotové a ověřené.
 
 ## Aktuální stav
 
-- Aktuální vývojová verze: **0.5.30**.
+- Aktuální vývojová verze: **0.5.32**.
 - Aktivní větev: `refactor/two-layer-architecture`.
 - Vývoj nyní pokračuje v bezpečném dokončení transakčního modelu firewallu.
 - Ve verzi 0.5.30 je přidán volitelný offline kalendář Easter Eggů; jde o čistě kosmetický doplněk bez vlivu na síťové funkce.
-- Verze 0.5.31 přidává bezpečnostní model důvěryhodnosti a izolace doplňků. Jde o návrh; současný loader stále načítá shellové doplňky jako root.
+- Verze 0.5.31 přidala bezpečnostní model důvěryhodnosti a izolace doplňků.
+- Verze 0.5.32 přidává fail-closed filesystem kontrolu doplňků před jejich načtením do root procesu. Není to sandbox; shellové doplňky se stále vykonávají s právy root a třetí strany zůstávají nepodporované.
 - Firewall apply a skutečný rollback worker zatím nejsou povoleny ani
   implementovány. Současný rollback planner je pouze read-only.
 - Nasazení a provozní testy na cílovém FUTRO S930 jsou samostatnou akceptační
