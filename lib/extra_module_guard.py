@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import stat
 import sys
 from pathlib import Path
@@ -35,15 +36,28 @@ def _reject_symlink_components(path: Path) -> None:
 
 def verify_extra_module(root_dir: Path, module_path: Path, expected_uid: int = 0) -> None:
     """Verify ownership, type, link count and permissions before Bash source."""
-    root_dir = Path(os.path.abspath(root_dir))
-    module_path = Path(os.path.abspath(module_path))
+    root_dir = Path(root_dir)
+    module_path = Path(module_path)
     _reject_symlink_components(root_dir)
     _reject_symlink_components(module_path)
+    # Ancestors must not be replaceable by an untrusted user. The only
+    # writable exception is a root-owned sticky directory such as /tmp.
+    current = Path(root_dir.anchor)
+    for part in root_dir.parts[1:-0 or None]:
+        current = current / part
+        ancestor = _lstat(current)
+        if not stat.S_ISDIR(ancestor.st_mode):
+            raise ModuleTrustError(f"Nadřazená cesta není adresář: {current}")
+        sticky_root_tmp = bool(ancestor.st_mode & stat.S_ISVTX) and ancestor.st_uid == 0
+        if ancestor.st_uid != expected_uid and not sticky_root_tmp:
+            raise ModuleTrustError(f"Nadřazený adresář nemá důvěryhodného vlastníka: {current}")
+        if ancestor.st_mode & 0o022 and not sticky_root_tmp:
+            raise ModuleTrustError(f"Nadřazený adresář je skupinově nebo veřejně zapisovatelný: {current}")
 
     expected_dir = root_dir / "modules" / "extra"
     if module_path.parent != expected_dir:
         raise ModuleTrustError("Modul musí být přímým potomkem modules/extra/.")
-    if module_path.suffix != ".sh" or not module_path.stem.replace("_", "").replace("-", "").isalnum():
+    if module_path.suffix != ".sh" or not re.fullmatch(r"[A-Za-z0-9_-]+", module_path.stem):
         raise ModuleTrustError("Neplatný název shellového modulu.")
 
     # Every directory below the trusted installation root must be owned by
