@@ -63,6 +63,20 @@ class ExtraModuleGuardTests(unittest.TestCase):
         with self.assertRaises(ModuleTrustError):
             verify_extra_module(self.root, self.module, self.uid)
 
+    def test_rejects_group_writable_ancestor_of_install_root(self):
+        os.chmod(self.temp.name, 0o770)
+        with self.assertRaises(ModuleTrustError):
+            verify_extra_module(self.root, self.module, self.uid)
+
+    def test_rejects_world_writable_ancestor_of_install_root(self):
+        os.chmod(self.temp.name, 0o707)
+        with self.assertRaises(ModuleTrustError):
+            verify_extra_module(self.root, self.module, self.uid)
+
+    def test_rejects_relative_paths(self):
+        with self.assertRaises(ModuleTrustError):
+            verify_extra_module(Path("relative-root"), Path("relative-root/modules/extra/example.sh"), self.uid)
+
     def test_rejects_wrong_owner(self):
         with self.assertRaises(ModuleTrustError):
             verify_extra_module(self.root, self.module, self.uid + 1)
