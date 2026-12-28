@@ -125,6 +125,14 @@
 
 # Změny
 
+## 0.5.32
+
+- Přidána fail-closed kontrola volitelných shellových modulů před jejich načtením přes root-level Bash `source`.
+- Kontrola odmítá symlinky, hardlinky, speciální soubory, nesprávného vlastníka, group/world-writable soubory a adresáře i cesty mimo `modules/extra/`.
+- Přidány negativní testy a zahrnutí helperu i testů do release archivu.
+- Jde o kontrolu integrity filesystemu, nikoli sandbox nebo důkaz neškodnosti kódu; neprověřené doplňky třetích stran zůstávají nepodporované.
+
+
 ## 0.5.28
 
 - Přidán read-only plánovač rollbacku firewallu pro případ, kdy před transakcí cílová tabulka neexistovala.
