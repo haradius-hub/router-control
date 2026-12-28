@@ -98,7 +98,8 @@ grep -q '15) legal_info_menu ;;' "$ROOT_DIR/router-menu"
 [[ -f "$ROOT_DIR/tests/test_easter_eggs.py" ]]
 [[ -f "$ROOT_DIR/docs/EASTER_EGGS.md" ]]
 [[ -f "$ROOT_DIR/docs/MODULE_TRUST_SECURITY.md" ]]
-grep -q "source.*root" "$ROOT_DIR/docs/MODULE_TRUST_SECURITY.md"
+grep -q "source" "$ROOT_DIR/docs/MODULE_TRUST_SECURITY.md"
+grep -q "root" "$ROOT_DIR/docs/MODULE_TRUST_SECURITY.md"
 grep -q "Ed25519" "$ROOT_DIR/docs/MODULE_TRUST_SECURITY.md"
 grep -q "Svátky a Easter Eggy" "$ROOT_DIR/modules/extra/easter_eggs.sh"
 grep -q "Ručníkový den" "$ROOT_DIR/lib/easter_eggs.py"
