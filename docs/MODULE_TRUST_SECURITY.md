@@ -72,11 +72,14 @@ vše, co může dělat router-control. Podpis tedy nenahrazuje sandbox.
 
 ## Etapy implementace
 
-1. **Nyní – návrh a omezení důvěry:** tento threat model; výslovně dokumentovat,
-   že source znamená plná root oprávnění; nepovolovat neprověřené ani vzdáleně
-   instalované doplňky.
-2. **Před rozšířením modulů:** kontrola vlastníka, oprávnění, typů souborů,
-   symlinků/hardlinků a bezpečných cest; lokální integritní manifest a testy.
+1. **Dokumentace a omezení důvěry – hotovo:** threat model výslovně uvádí,
+   že source znamená plná root oprávnění; neprověřené ani vzdáleně instalované
+   doplňky nejsou podporovány.
+2. **První kontrola loaderu – implementováno, čeká na CI:** před každým
+   root-level source se kontroluje běžný soubor, vlastník UID 0, zákaz
+   group/world write, hardlinků a symlinků, bezpečnost adresářů a umístění
+   přímo v modules/extra/. Kontrola při problému doplněk odmítne (fail closed).
+   Nejde o sandbox ani ověření obsahu; soubory musí být nadále důvěryhodné.
 3. **Před doplňky třetích stran:** podepsaný manifest Ed25519, správa/rotace/
    revokace klíčů, staging instalace, audit a negativní testy.
 4. **Před vzdáleným katalogem:** izolovaný neprivilegovaný proces a broker;
@@ -95,6 +98,10 @@ obejít. Proto se minimalizují oprávnění a udržuje celý Debian.
 
 ## Stav
 
-Jde o návrh a plán, nikoli implementovanou ochranu. Současné
-`modules/extra/*.sh` se stále načítají přes Bash `source` v root procesu.
-Do dokončení odděleného běhového modelu nejsou doplňky třetích stran podporovány.
+První kontrola filesystemu před načtením je implementována v
+`lib/extra_module_guard.py` a používá se loaderem. Doplňky se však stále
+načítají přes Bash `source` v root procesu: kontrola neověřuje neškodnost
+kódu a není sandbox. Neprověřené doplňky třetích stran proto zůstávají
+nepodporované. Shell nedokáže odstranit veškeré TOCTOU riziko; praktická
+ochrana závisí také na root-owned adresářích a souborech bez zápisu pro
+skupinu/ostatní. Další krok je lokální integrity manifest a testy loaderu.
