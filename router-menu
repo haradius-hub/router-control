@@ -33,6 +33,10 @@ load_extra_modules() {
     for file in "${files[@]}"; do
         name=$(basename "$file" .sh)
         is_module_disabled "$name" && continue
+        guard_output=$(python3 "$SCRIPT_DIR/lib/extra_module_guard.py" --root-dir "$SCRIPT_DIR" --module "$file" --expected-uid 0 2>&1) || {
+            echo "Odmítnut nedůvěryhodný doplněk $file: $guard_output" >&2
+            continue
+        }
         source "$file" || echo "Varování: nelze načíst doplněk $file" >&2
     done
 }
