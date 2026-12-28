@@ -296,3 +296,8 @@ grep -q "Správa volitelných modulů" "$ROOT_DIR/docs/ROADMAP.md"
 [[ -f "$ROOT_DIR/docs/UPDATE_SECURITY_MODEL.md" ]]
 grep -q "Release manifest musí být kryptograficky podepsán" "$ROOT_DIR/docs/UPDATE_SECURITY_MODEL.md"
 grep -q "automatická instalace" "$ROOT_DIR/docs/UPDATE_SECURITY_MODEL.md"
+
+[[ -f "$ROOT_DIR/docs/SECURITY_TESTING.md" ]]
+grep -q 'Rules of Engagement' "$ROOT_DIR/docs/SECURITY_TESTING.md"
+grep -q 'Plný penetrační test v laboratoři' "$ROOT_DIR/docs/SECURITY_TESTING.md"
+grep -q 'akceptační brána před 1.0' "$ROOT_DIR/docs/SECURITY_TESTING.md"
