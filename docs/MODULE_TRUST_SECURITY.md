@@ -75,12 +75,12 @@ vše, co může dělat router-control. Podpis tedy nenahrazuje sandbox.
 1. **Dokumentace a omezení důvěry – hotovo:** threat model výslovně uvádí,
    že source znamená plná root oprávnění; neprověřené ani vzdáleně instalované
    doplňky nejsou podporovány.
-2. **První kontrola loaderu – implementováno, čeká na CI:** před každým
+2. **První kontrola loaderu – implementováno, CI úspěšné:** před každým
    root-level source se kontroluje běžný soubor, vlastník UID 0, zákaz
    group/world write, hardlinků a symlinků, bezpečnost adresářů a umístění
    přímo v modules/extra/. Kontrola při problému doplněk odmítne (fail closed).
    Nejde o sandbox ani ověření obsahu; soubory musí být nadále důvěryhodné.
-3. **Před doplňky třetích stran:** podepsaný manifest Ed25519, správa/rotace/
+3. **Další krok před doplňky třetích stran:** podepsaný manifest Ed25519, správa/rotace/
    revokace klíčů, staging instalace, audit a negativní testy.
 4. **Před vzdáleným katalogem:** izolovaný neprivilegovaný proces a broker;
    žádný cizí shellový kód v root procesu.
