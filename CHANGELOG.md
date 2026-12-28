@@ -1,5 +1,12 @@
 ## Unreleased
 
+## 0.5.33
+
+- Přidán plán bezpečnostního testování a penetračního auditu v `docs/SECURITY_TESTING.md`.
+- Definován laboratorní režim pro plnohodnotné exploitační testy, Rules of Engagement, izolaci, pravidla pro agentní nástroje a povinný formát nálezů.
+- Plný rozsah testování je povolen na obnovitelné izolované kopii s testovacími daty; produkční router a domácí síť nejsou cílem exploitačních testů.
+- Doplněna předvydávací bezpečnostní akceptační brána před 1.0.
+
 ## 0.5.31
 
 - Přidán bezpečnostní model důvěryhodnosti doplňků a ochrany dodavatelského řetězce (`docs/MODULE_TRUST_SECURITY.md`).
