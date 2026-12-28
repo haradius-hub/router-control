@@ -158,6 +158,17 @@ a bezpečné řízení již existujících komponent.
 
 ### 0.9.x – integrace a příprava vydání 1.0
 
+### Volitelný bezpečnostní auditor / penetrační testy
+
+- Před vydáním 1.0 zařadit bezpečnostní akceptační test hotového router-control a jeho výchozí konfigurace.
+- Nejprve pasivní audit konfigurace, závislostí a vystavených služeb; následně kontrolované aktivní testy výhradně proti explicitně schválenému vlastnímu cíli a v definovaném rozsahu (Rules of Engagement).
+- Aktivní testy poběží odděleně od administračního procesu, ideálně na samostatném testovacím stroji nebo v izolovaném sandboxu; nikdy přímo jako root modul na routeru.
+- Výchozí režim bude read-only / neinvazivní; exploitační testy, změny konfigurace a opravy budou vyžadovat samostatné potvrzení správce.
+- Výstupem bude auditní report s důkazy, závažností, dopadem, doporučenou opravou a možností opakovaného ověření.
+- Decepticon a podobné nástroje jsou kandidáti k vyhodnocení, nikoli schválená závislost. Před použitím ověřit licenci, bezpečnost sandboxu, spotřebu prostředků, síťovou izolaci a práci s citlivými daty.
+- Žádné automatické testování cizích systémů, veřejných adres ani sousedních zařízení bez výslovného oprávnění jejich vlastníka.
+
+
 - Integrovat moduly přes společné konfigurační a autorizační rozhraní.
 - Dokončit RBAC a broker pro všechny podporované změnové operace.
 - Regresní, integrační, bezpečnostní a recovery testy; testy po restartu
@@ -181,16 +192,6 @@ a bezpečné řízení již existujících komponent.
   není důvodem k označení projektu jako 1.0.
 
 ## Etapa po 1.0
-
-### Volitelný bezpečnostní auditor / penetrační testy
-
-- Kandidát na pozdější volitelný modul: pravidelný pasivní audit konfigurace routeru a vystavených služeb.
-- Následně možnost kontrolovaných aktivních testů výhradně proti explicitně schválenému vlastnímu cíli a v definovaném rozsahu (Rules of Engagement).
-- Aktivní testy poběží odděleně od administračního procesu, v izolovaném sandboxu s omezenou sítí, bez přístupu k tajemstvím a bez obecných root oprávnění.
-- Výchozí režim bude read-only / neinvazivní; exploitační testy, změny konfigurace a opravy budou vyžadovat samostatné potvrzení správce.
-- Výstupem bude auditní report s důkazy, závažností, dopadem, doporučením a možností opakovaného ověření opravy.
-- Decepticon a podobné nástroje jsou pouze kandidáti k vyhodnocení, nikoli schválená závislost. Nejprve se posoudí licence, bezpečnost sandboxu, spotřeba prostředků, síťová izolace a možnost provozu bez předání citlivých dat externím modelům.
-- Žádné automatické testování cizích systémů, veřejných adres ani sousedních zařízení bez výslovného oprávnění jejich vlastníka.
 
 - AI asistent s lokálním modelem v LAN (např. RPi5 nebo výkonnější server),
   vzdáleným API nebo hybridním režimem.
