@@ -10,6 +10,7 @@ implementované, dokud nejsou výslovně označené jako hotové a ověřené.
 - Aktivní větev: `refactor/two-layer-architecture`.
 - Vývoj nyní pokračuje v bezpečném dokončení transakčního modelu firewallu.
 - Ve verzi 0.5.30 je přidán volitelný offline kalendář Easter Eggů; jde o čistě kosmetický doplněk bez vlivu na síťové funkce.
+- Verze 0.5.31 přidává bezpečnostní model důvěryhodnosti a izolace doplňků. Jde o návrh; současný loader stále načítá shellové doplňky jako root.
 - Firewall apply a skutečný rollback worker zatím nejsou povoleny ani
   implementovány. Současný rollback planner je pouze read-only.
 - Nasazení a provozní testy na cílovém FUTRO S930 jsou samostatnou akceptační
@@ -86,6 +87,27 @@ a bezpečné řízení již existujících komponent.
 - Firewall se nesmí stát aktivním dříve, než projdou bezpečnostní brány a
   akceptační testy.
 
+### Bezpečnost doplňků a dodavatelského řetězce – průřezová priorita
+
+- Aktuální `router-menu` načítá `modules/extra/*.sh` pomocí Bash `source`
+  uvnitř procesu běžícího jako root. Každý načtený doplněk tak získá stejná
+  oprávnění jako celé menu; `DISABLED_MODULES` není sandbox.
+- Do dokončení izolovaného běhového modelu nepodporovat neprověřené doplňky
+  třetích stran, automatické stahování ani vzdálenou instalaci modulů.
+- Před rozšířením modulů doplnit kontrolu vlastníka, oprávnění, typů souborů,
+  symlinků/hardlinků a bezpečných cest; lokální integritní manifest a testy.
+- Před povolením doplňků třetích stran zavést podepsaný release manifest
+  (Ed25519), důvěryhodný veřejný klíč, kontrolu hashů a kompatibility,
+  revokaci/rotaci klíčů, staging instalaci a auditní log.
+- Podpis a hash ověřují původ/integritu, nikoli neškodnost kódu. Cizí shellové
+  doplňky se proto nesmějí načítat přes `source` v root procesu.
+- Cílový model: samostatný neprivilegovaný proces, výchozí read-only,
+  systémová izolace a pouze úzké oprávněné požadavky přes broker/RBAC.
+  Žádný obecný root shell ani tichý fallback při selhání izolace.
+- Doplnit code review, CI bezpečnostní kontroly, SBOM, build provenance,
+  negativní testy kompromitovaného modulu a testy revokace.
+- Podrobnosti jsou v [MODULE_TRUST_SECURITY.md](MODULE_TRUST_SECURITY.md).
+
 ### 0.6.x – DHCP a DNS
 
 - Dokončit správu DHCPv4 a DNS přes dnsmasq.
@@ -107,6 +129,11 @@ a bezpečné řízení již existujících komponent.
   a nesmí přepisovat pravidla router-control ani ohrozit routování.
 
 ### 0.8.x – monitoring, zálohování a údržba
+
+- Pokračovat v bezpečném aktualizátoru a dodavatelském řetězci: podepsané
+  release, SBOM, provenance, rotace/revokace klíčů a bezpečný recovery postup.
+- Vzdálený katalog doplňků zůstává blokován do dokončení izolovaného modelu
+  popsaného v `MODULE_TRUST_SECURITY.md`.
 
 - Rozšířit diagnostiku, monitoring, přehledy a notifikace (lokální události,
   následně e-mail/webhook).
