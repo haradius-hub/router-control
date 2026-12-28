@@ -1,5 +1,13 @@
 ## Unreleased
 
+## 0.5.31
+
+- Přidán bezpečnostní model důvěryhodnosti doplňků a ochrany dodavatelského řetězce (`docs/MODULE_TRUST_SECURITY.md`).
+- Zdokumentováno kritické omezení současného loaderu: shellové doplňky se načítají přes `source` do root procesu; vypnutí modulu není sandbox.
+- Roadmapa nyní požaduje kontrolu integrity a oprávnění, podepsané manifesty Ed25519, správu/revokaci klíčů, audit, SBOM a izolovaný neprivilegovaný běh přes omezený broker.
+- Do dokončení izolace se nepodporují neprověřené doplňky třetích stran ani vzdálené/automatické instalace.
+- Jde o návrh a dokumentační milník; runtime ochrana doplňků zatím není implementována.
+
 ## 0.5.30
 
 - Přidán volitelný offline kalendář svátků a Easter Eggů do `modules/extra/`.
