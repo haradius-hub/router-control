@@ -13,10 +13,9 @@ MAX_NFT_BATCH_BYTES = 256 * 1024
 MAX_NFT_OUTPUT_BYTES = 64 * 1024
 DEFAULT_NFT_CHECK_TIMEOUT = 10
 _TARGET = "inet router_control_zones"
-_ALLOWED_LINE = re.compile(
-    r"^(?:add|delete) (?:table|chain|rule|set|map|element) "
-    r"inet router_control_zones(?:\s|$)"
-)
+_TABLE = "inet router_control_zones"
+_CHAIN = "add chain inet router_control_zones zone_forward"
+_RULE_PREFIX = "add rule inet router_control_zones zone_forward "
 
 
 class FirewallNftCheckError(RuntimeError):
@@ -53,11 +52,21 @@ def check_rollback_batch(
     lines = normalized.splitlines()
     if not lines or len(lines) > 2048:
         raise FirewallNftCheckError("Dávka obsahuje nepovolený počet řádků.")
-    for line in lines:
-        if not _ALLOWED_LINE.fullmatch(line.strip()):
-            raise FirewallNftCheckError(
-                "Každý příkaz musí být úzce omezen na inet router_control_zones."
-            )
+    # Accept only the exact table-replacement shape emitted by the internal
+    # restore batch builder. In particular, do not allow arbitrary set/map/
+    # element operations or a second chain/table hidden in later lines.
+    if (
+        lines[0].strip() != f"delete table {_TABLE}"
+        or len(lines) < 3
+        or lines[1].strip() != f"add table {_TABLE}"
+        or lines[2].strip() != _CHAIN
+        or any(not line.startswith(_RULE_PREFIX) for line in lines[3:])
+    ):
+        raise FirewallNftCheckError(
+            "Dávka neodpovídá přesnému schématu obnovy vlastněné tabulky."
+        )
+    if any(not line.strip() for line in lines):
+        raise FirewallNftCheckError("Dávka obsahuje prázdný příkaz.")
     normalized += "\n"
 
     try:
