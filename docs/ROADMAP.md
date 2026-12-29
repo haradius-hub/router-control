@@ -6,12 +6,12 @@ implementované, dokud nejsou výslovně označené jako hotové a ověřené.
 
 ## Aktuální stav
 
-- Aktuální vývojová verze: **0.5.33**.
+- Aktuální vývojová verze: **0.5.34**.
 - Aktivní větev: `refactor/two-layer-architecture`.
 - Vývoj pokračuje v bezpečném dokončení transakčního modelu firewallu a v ochraně důvěryhodnosti doplňků.
 - Ve verzi 0.5.30 je přidán volitelný offline kalendář Easter Eggů; jde o čistě kosmetický doplněk bez vlivu na síťové funkce.
 - Verze 0.5.31 přidala bezpečnostní model důvěryhodnosti a izolace doplňků.
-- Verze 0.5.32 přidává fail-closed filesystem kontrolu doplňků před jejich načtením do root procesu. Není to sandbox; shellové doplňky se stále vykonávají s právy root a třetí strany zůstávají nepodporované.
+- Verze 0.5.32 přidala fail-closed filesystem kontrolu doplňků. Verze 0.5.34 přidává lokální SHA-256 manifest ověřovaný před načtením; není podepsaný a není sandboxem. Shellové doplňky se stále vykonávají s právy root a třetí strany zůstávají nepodporované.
 - Firewall apply a skutečný rollback worker zatím nejsou povoleny ani
   implementovány. Současný rollback planner je pouze read-only.
 - Nasazení a provozní testy na cílovém FUTRO S930 jsou samostatnou akceptační
@@ -95,9 +95,10 @@ a bezpečné řízení již existujících komponent.
   oprávnění jako celé menu; `DISABLED_MODULES` není sandbox.
 - Do dokončení izolovaného běhového modelu nepodporovat neprověřené doplňky
   třetích stran, automatické stahování ani vzdálenou instalaci modulů.
-- Před rozšířením modulů doplnit kontrolu vlastníka, oprávnění, typů souborů,
-  symlinků/hardlinků a bezpečných cest; lokální integritní manifest a testy.
-- Před povolením doplňků třetích stran zavést podepsaný release manifest
+- Implementována kontrola vlastníka, oprávnění, typů souborů, symlinků/hardlinků,
+  bezpečných cest a lokální SHA-256 manifest všech doplňků v `config/extra-modules.sha256`.
+  Loader odmítá změněné, chybějící i nemanifestované soubory; manifest není podpis.
+- Další krok: před povolením doplňků třetích stran zavést podepsaný release manifest
   (Ed25519), důvěryhodný veřejný klíč, kontrolu hashů a kompatibility,
   revokaci/rotaci klíčů, staging instalaci a auditní log.
 - Podpis a hash ověřují původ/integritu, nikoli neškodnost kódu. Cizí shellové
