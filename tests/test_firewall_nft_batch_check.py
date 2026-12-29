@@ -60,17 +60,17 @@ class FirewallNftBatchCheckTests(unittest.TestCase):
     def test_rejects_non_restore_operations_inside_owned_table(self):
         runner = mock.Mock()
         invalid_batches = (
-            "add table inet router_control_zones\\n",
-            "delete table inet router_control_zones\\n"
-            "add table inet router_control_zones\\n"
-            "add set inet router_control_zones bad { type ipv4_addr; }\\n",
-            "delete table inet router_control_zones\\n"
-            "add table inet router_control_zones\\n"
-            "add chain inet router_control_zones other\\n",
-            "delete table inet router_control_zones\\n"
-            "add table inet router_control_zones\\n"
-            "add chain inet router_control_zones zone_forward\\n"
-            "flush table inet router_control_zones\\n",
+            "add table inet router_control_zones\n",
+            "delete table inet router_control_zones\n"
+            "add table inet router_control_zones\n"
+            "add set inet router_control_zones bad { type ipv4_addr; }\n",
+            "delete table inet router_control_zones\n"
+            "add table inet router_control_zones\n"
+            "add chain inet router_control_zones other\n",
+            "delete table inet router_control_zones\n"
+            "add table inet router_control_zones\n"
+            "add chain inet router_control_zones zone_forward\n"
+            "flush table inet router_control_zones\n",
         )
         for batch in invalid_batches:
             with self.subTest(batch=batch):
@@ -81,7 +81,7 @@ class FirewallNftBatchCheckTests(unittest.TestCase):
     def test_rejects_empty_rule_line(self):
         runner = mock.Mock()
         with self.assertRaises(FirewallNftCheckError):
-            check_rollback_batch(VALID.replace("zone_forward\\n", "zone_forward\\n\\n"), runner=runner)
+            check_rollback_batch(VALID.replace("zone_forward\n", "zone_forward\n\n"), runner=runner)
         runner.assert_not_called()
 
     def test_nonzero_exit_is_failure(self):
