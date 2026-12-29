@@ -6,6 +6,7 @@ This is a filesystem hygiene gate, not a sandbox or proof that code is benign.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import re
 import stat
@@ -34,7 +35,7 @@ def _reject_symlink_components(path: Path) -> None:
             raise ModuleTrustError(f"Symlink v cestě není povolen: {current}")
 
 
-def verify_extra_module(root_dir: Path, module_path: Path, expected_uid: int = 0) -> None:
+def verify_extra_module(root_dir: Path, module_path: Path, expected_uid: int = 0, manifest_path: Path | None = None) -> None:
     """Verify ownership, type, link count and permissions before Bash source."""
     root_dir = Path(root_dir)
     module_path = Path(module_path)
@@ -81,6 +82,64 @@ def verify_extra_module(root_dir: Path, module_path: Path, expected_uid: int = 0
         raise ModuleTrustError("Soubor je zapisovatelný skupinou nebo ostatními.")
     if info.st_nlink != 1:
         raise ModuleTrustError("Hardlinky doplňků nejsou povoleny.")
+    if manifest_path is not None:
+        verify_extra_module_manifest(root_dir, Path(manifest_path), expected_uid)
+
+
+def verify_extra_module_manifest(root_dir: Path, manifest_path: Path, expected_uid: int = 0) -> None:
+    """Verify every optional module against a protected local SHA-256 manifest.
+
+    This detects accidental or uncoordinated changes. It is not an authenticity
+    mechanism: an actor able to replace both the manifest and modules can
+    recalculate hashes. Signed release metadata is a separate future layer.
+    """
+    root_dir = Path(root_dir)
+    expected_path = root_dir / "config" / "extra-modules.sha256"
+    if manifest_path != expected_path:
+        raise ModuleTrustError("Manifest musí být přesně config/extra-modules.sha256.")
+    _reject_symlink_components(manifest_path)
+
+    config_dir = _lstat(expected_path.parent)
+    if not stat.S_ISDIR(config_dir.st_mode):
+        raise ModuleTrustError("Adresář config není běžný adresář.")
+    if config_dir.st_uid != expected_uid or config_dir.st_mode & 0o022:
+        raise ModuleTrustError("Adresář config nemá bezpečného vlastníka nebo oprávnění.")
+
+    manifest_info = _lstat(manifest_path)
+    if not stat.S_ISREG(manifest_info.st_mode):
+        raise ModuleTrustError("Manifest není běžný soubor.")
+    if manifest_info.st_uid != expected_uid or manifest_info.st_mode & 0o022:
+        raise ModuleTrustError("Manifest nemá bezpečného vlastníka nebo oprávnění.")
+    if manifest_info.st_nlink != 1:
+        raise ModuleTrustError("Hardlinky manifestu nejsou povoleny.")
+
+    try:
+        lines = manifest_path.read_text(encoding="ascii").splitlines()
+    except (OSError, UnicodeError) as exc:
+        raise ModuleTrustError(f"Manifest nelze bezpečně načíst: {exc}") from exc
+    entries: dict[str, str] = {}
+    for line in lines:
+        match = re.fullmatch(r"([0-9a-f]{64})  ([A-Za-z0-9_-]+\.sh)", line)
+        if not match:
+            raise ModuleTrustError("Manifest obsahuje neplatný řádek.")
+        digest, name = match.groups()
+        if name in entries:
+            raise ModuleTrustError(f"Manifest obsahuje duplicitní modul: {name}")
+        entries[name] = digest
+
+    module_dir = root_dir / "modules" / "extra"
+    actual_names = sorted(path.name for path in module_dir.iterdir() if path.name.endswith(".sh"))
+    if sorted(entries) != actual_names:
+        raise ModuleTrustError("Manifest a skutečný seznam doplňků se neshodují.")
+
+    for name, expected_digest in entries.items():
+        module = module_dir / name
+        try:
+            actual_digest = hashlib.sha256(module.read_bytes()).hexdigest()
+        except OSError as exc:
+            raise ModuleTrustError(f"Nelze ověřit hash modulu {name}: {exc}") from exc
+        if actual_digest != expected_digest:
+            raise ModuleTrustError(f"Kontrolní SHA-256 nesouhlasí pro modul {name}.")
 
 
 def main() -> int:
@@ -88,9 +147,10 @@ def main() -> int:
     parser.add_argument("--root-dir", type=Path, required=True)
     parser.add_argument("--module", type=Path, required=True)
     parser.add_argument("--expected-uid", type=int, default=0)
+    parser.add_argument("--manifest", type=Path)
     args = parser.parse_args()
     try:
-        verify_extra_module(args.root_dir, args.module, args.expected_uid)
+        verify_extra_module(args.root_dir, args.module, args.expected_uid, args.manifest)
     except (ModuleTrustError, OSError, ValueError) as exc:
         print(f"ODMITNUTO: {exc}", file=sys.stderr)
         return 1
