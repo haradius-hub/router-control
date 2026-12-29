@@ -86,13 +86,13 @@ class FirewallNftBatchCheckTests(unittest.TestCase):
 
     def test_rejects_unquoted_command_separator(self):
         runner = mock.Mock()
-        batch = VALID + "add rule inet router_control_zones zone_forward accept; flush ruleset\\n"
+        batch = VALID + "add rule inet router_control_zones zone_forward accept; flush ruleset\n"
         with self.assertRaises(FirewallNftCheckError):
             check_rollback_batch(batch, runner=runner)
         runner.assert_not_called()
 
     def test_allows_semicolon_inside_quoted_comment(self):
-        batch = VALID + 'add rule inet router_control_zones zone_forward drop comment "safe; note"\\n'
+        batch = VALID + 'add rule inet router_control_zones zone_forward drop comment "safe; note"\n'
         def runner(argv, **kwargs):
             return subprocess.CompletedProcess(argv, 0, "", "")
         result = check_rollback_batch(batch, runner=runner)
