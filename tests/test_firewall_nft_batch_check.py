@@ -1,0 +1,82 @@
+import subprocess
+import unittest
+from unittest import mock
+
+from lib.firewall_nft_batch_check import (
+    FirewallNftCheckError,
+    check_rollback_batch,
+)
+
+
+VALID = (
+    "delete table inet router_control_zones\n"
+    "add table inet router_control_zones\n"
+    "add chain inet router_control_zones zone_forward\n"
+)
+
+
+class FirewallNftBatchCheckTests(unittest.TestCase):
+    def test_uses_fixed_check_only_argv_and_stdin(self):
+        calls = []
+
+        def runner(argv, **kwargs):
+            calls.append((argv, kwargs))
+            return subprocess.CompletedProcess(argv, 0, "", "")
+
+        result = check_rollback_batch(VALID, runner=runner)
+        self.assertTrue(result["checked"])
+        self.assertFalse(result["applied"])
+        self.assertFalse(result["mutated"])
+        self.assertEqual(calls[0][0], ["nft", "-c", "-f", "-"])
+        self.assertEqual(calls[0][1]["input"], VALID)
+        self.assertEqual(calls[0][1]["timeout"], 10)
+
+    def test_rejects_empty_or_nul_batch_before_runner(self):
+        runner = mock.Mock()
+        for value in ("", "add table inet router_control_zones\x00"):
+            with self.subTest(value=value):
+                with self.assertRaises(FirewallNftCheckError):
+                    check_rollback_batch(value, runner=runner)
+        runner.assert_not_called()
+
+    def test_rejects_flush_ruleset(self):
+        runner = mock.Mock()
+        with self.assertRaises(FirewallNftCheckError):
+            check_rollback_batch("flush ruleset\n", runner=runner)
+        runner.assert_not_called()
+
+    def test_rejects_other_table_addition_or_deletion(self):
+        runner = mock.Mock()
+        for value in (
+            "add table inet filter\n",
+            "delete table inet filter\n",
+            "add table ip filter\n",
+        ):
+            with self.subTest(value=value):
+                with self.assertRaises(FirewallNftCheckError):
+                    check_rollback_batch(value, runner=runner)
+        runner.assert_not_called()
+
+    def test_nonzero_exit_is_failure(self):
+        def runner(argv, **kwargs):
+            return subprocess.CompletedProcess(argv, 1, "", "syntax error")
+        with self.assertRaisesRegex(FirewallNftCheckError, "syntax error"):
+            check_rollback_batch(VALID, runner=runner)
+
+    def test_timeout_is_failure(self):
+        def runner(argv, **kwargs):
+            raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
+        with self.assertRaises(FirewallNftCheckError):
+            check_rollback_batch(VALID, runner=runner)
+
+    def test_timeout_range_is_strict(self):
+        runner = mock.Mock()
+        for timeout in (0, 31, True):
+            with self.subTest(timeout=timeout):
+                with self.assertRaises(FirewallNftCheckError):
+                    check_rollback_batch(VALID, runner=runner, timeout=timeout)
+        runner.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
