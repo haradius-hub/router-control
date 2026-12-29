@@ -219,3 +219,23 @@ Runtime validation on FUTRO remains a separate required acceptance gate.
 
 Until all gates pass, `application_allowed` must remain false,
 `watchdog_armed` must remain false, and no firewall rules may be applied.
+
+
+### Current implementation note – read-only rollback preflight
+
+A new `lib/firewall_rollback_preflight.py` performs the first durable-evidence
+check for a future worker. Under the shared transaction lock it reloads and
+validates the `active.json` journal and transaction-bound snapshot, accepts
+only `ROLLBACK_REQUIRED` with reason `deadline_expired` or `boot_changed`,
+and captures a fresh fingerprint of the exactly owned table. The live
+fingerprint must match the journal's post-apply evidence.
+
+This preflight deliberately rejects `PREPARED`, `ARMED`, `COMMITTED`,
+`ROLLING_BACK`, and terminal states. In particular, `ROLLING_BACK` is not
+resumable yet because there is no durable progress record proving an
+intermediate state. The result is informational only:
+`rollback_allowed=False`, `application_allowed=False`,
+`nftables_mutated=False`, and the journal remains unchanged. It does not
+build or execute a restore batch. Unit tests cover identity mismatch, changed
+fingerprints, unsupported states/reasons, and lock contention. This is not a
+rollback worker and does not change the implementation gates above.
