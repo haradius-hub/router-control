@@ -1,0 +1,168 @@
+import os
+import tempfile
+import unittest
+from unittest import mock
+
+from lib.firewall_transaction_lock import firewall_transaction_lock
+from lib.firewall_watchdog_store import write_watchdog_journal
+from lib.firewall_zones_snapshot import write_snapshot
+from lib.firewall_rollback_preflight import (
+    FirewallRollbackPreflightError,
+    verify_firewall_rollback_preflight,
+)
+
+BOOT = "12345678-1234-5678-1234-567812345678"
+TX = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+SNAPSHOT_ID = f"snapshot-{TX}.json"
+LIVE = {
+    "schema": 1, "family": "inet", "table": "router_control_zones",
+    "sha256": "a" * 64, "object_count": 3,
+    "application_allowed": False, "nftables_mutated": False,
+}
+EVIDENCE = {
+    "schema": 1, "family": "inet", "table": "router_control_zones",
+    "sha256": "a" * 64, "object_count": 3,
+    "transaction_id": TX, "snapshot_id": SNAPSHOT_ID,
+    "boot_id": BOOT, "journal_schema": 2,
+}
+
+
+def snapshot():
+    return {
+        "schema": 1, "transaction_id": TX, "captured_at": "1000.0",
+        "family": "inet", "table": "router_control_zones",
+        "prior_state": "absent", "objects": [],
+    }
+
+
+def journal(**overrides):
+    record = {
+        "schema": 2, "transaction_id": TX, "state": "ROLLBACK_REQUIRED",
+        "snapshot_id": SNAPSHOT_ID, "boot_id": BOOT,
+        "created_at": 1000.0, "deadline_at": 1120.0,
+        "last_transition_at": 1120.0, "reason": "deadline_expired",
+        "fingerprint_evidence": EVIDENCE,
+    }
+    record.update(overrides)
+    return record
+
+
+class FirewallRollbackPreflightTests(unittest.TestCase):
+    def _setup(self, root, uid, journal_overrides=None):
+        snapshots = os.path.join(root, "snapshots")
+        watchdog = os.path.join(root, "watchdog")
+        os.mkdir(snapshots, 0o700)
+        os.mkdir(watchdog, 0o700)
+        with mock.patch("os.geteuid", return_value=uid):
+            write_snapshot(snapshots, SNAPSHOT_ID, snapshot(), expected_uid=uid)
+            write_watchdog_journal(
+                watchdog, "active.json",
+                journal(**(journal_overrides or {})), expected_uid=uid,
+            )
+        return snapshots, watchdog
+
+    def test_valid_preflight_reads_and_verifies_without_mutation(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog = self._setup(root, uid)
+            with mock.patch("os.geteuid", return_value=uid), mock.patch(
+                "lib.firewall_rollback_preflight.capture_owned_table_fingerprint",
+                return_value=LIVE,
+            ) as capture:
+                result = verify_firewall_rollback_preflight(
+                    snapshots, watchdog, transaction_id=TX, expected_uid=uid,
+                )
+            capture.assert_called_once_with()
+            self.assertTrue(result["rollback_preflight_verified"])
+            self.assertTrue(result["journal_verified"])
+            self.assertTrue(result["snapshot_verified"])
+            self.assertTrue(result["fingerprint_verified"])
+            self.assertFalse(result["rollback_allowed"])
+            self.assertFalse(result["application_allowed"])
+            self.assertFalse(result["nftables_mutated"])
+            self.assertFalse(result["journal_changed"])
+
+    def test_changed_live_fingerprint_is_rejected(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog = self._setup(root, uid)
+            changed = dict(LIVE, sha256="f" * 64)
+            with mock.patch("os.geteuid", return_value=uid), mock.patch(
+                "lib.firewall_rollback_preflight.capture_owned_table_fingerprint",
+                return_value=changed,
+            ):
+                with self.assertRaises(FirewallRollbackPreflightError):
+                    verify_firewall_rollback_preflight(
+                        snapshots, watchdog, transaction_id=TX, expected_uid=uid,
+                    )
+
+    def test_prepared_or_rolling_back_state_is_not_authorized(self):
+        uid = os.geteuid()
+        for state in ("PREPARED", "ROLLING_BACK", "ARMED", "COMMITTED"):
+            with self.subTest(state=state), tempfile.TemporaryDirectory() as root:
+                snapshots, watchdog = self._setup(root, uid, {"state": state})
+                with mock.patch("os.geteuid", return_value=uid), mock.patch(
+                    "lib.firewall_rollback_preflight.capture_owned_table_fingerprint"
+                ) as capture:
+                    with self.assertRaises(FirewallRollbackPreflightError):
+                        verify_firewall_rollback_preflight(
+                            snapshots, watchdog, transaction_id=TX, expected_uid=uid,
+                        )
+                    capture.assert_not_called()
+
+    def test_unsupported_rollback_reason_is_rejected(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog = self._setup(
+                root, uid, {"reason": "ownership_changed"}
+            )
+            with mock.patch("os.geteuid", return_value=uid):
+                with self.assertRaises(FirewallRollbackPreflightError):
+                    verify_firewall_rollback_preflight(
+                        snapshots, watchdog, transaction_id=TX, expected_uid=uid,
+                    )
+
+    def test_transaction_identity_mismatch_is_rejected(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog = self._setup(root, uid)
+            with mock.patch("os.geteuid", return_value=uid):
+                with self.assertRaises(FirewallRollbackPreflightError):
+                    verify_firewall_rollback_preflight(
+                        snapshots, watchdog,
+                        transaction_id="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                        expected_uid=uid,
+                    )
+
+    def test_live_capture_failure_fails_closed(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog = self._setup(root, uid)
+            with mock.patch("os.geteuid", return_value=uid), mock.patch(
+                "lib.firewall_rollback_preflight.capture_owned_table_fingerprint",
+                side_effect=RuntimeError("simulated failure"),
+            ):
+                with self.assertRaises(RuntimeError):
+                    verify_firewall_rollback_preflight(
+                        snapshots, watchdog, transaction_id=TX, expected_uid=uid,
+                    )
+
+    def test_refuses_when_transaction_lock_is_held(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog = self._setup(root, uid)
+            with mock.patch("os.geteuid", return_value=uid):
+                with firewall_transaction_lock(watchdog, expected_uid=uid):
+                    with mock.patch(
+                        "lib.firewall_rollback_preflight.capture_owned_table_fingerprint"
+                    ) as capture:
+                        with self.assertRaises(FirewallRollbackPreflightError):
+                            verify_firewall_rollback_preflight(
+                                snapshots, watchdog, transaction_id=TX,
+                                expected_uid=uid,
+                            )
+                        capture.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
