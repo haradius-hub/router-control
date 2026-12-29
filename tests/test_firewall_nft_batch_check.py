@@ -84,6 +84,21 @@ class FirewallNftBatchCheckTests(unittest.TestCase):
             check_rollback_batch(VALID.replace("add table inet router_control_zones\n", "add table inet router_control_zones\n\n"), runner=runner)
         runner.assert_not_called()
 
+    def test_rejects_unquoted_command_separator(self):
+        runner = mock.Mock()
+        batch = VALID + "add rule inet router_control_zones zone_forward accept; flush ruleset\\n"
+        with self.assertRaises(FirewallNftCheckError):
+            check_rollback_batch(batch, runner=runner)
+        runner.assert_not_called()
+
+    def test_allows_semicolon_inside_quoted_comment(self):
+        batch = VALID + 'add rule inet router_control_zones zone_forward drop comment "safe; note"\\n'
+        def runner(argv, **kwargs):
+            return subprocess.CompletedProcess(argv, 0, "", "")
+        result = check_rollback_batch(batch, runner=runner)
+        self.assertTrue(result["checked"])
+        self.assertFalse(result["mutated"])
+
     def test_nonzero_exit_is_failure(self):
         def runner(argv, **kwargs):
             return subprocess.CompletedProcess(argv, 1, "", "syntax error")
