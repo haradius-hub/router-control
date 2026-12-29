@@ -78,8 +78,10 @@ def check_rollback_batch(
 
     if not isinstance(result, subprocess.CompletedProcess):
         raise FirewallNftCheckError("Runner nftables vrátil neplatný výsledek.")
-    stdout = result.stdout if isinstance(result.stdout, str) else ""
-    stderr = result.stderr if isinstance(result.stderr, str) else ""
+    if not isinstance(result.stdout, str) or not isinstance(result.stderr, str):
+        raise FirewallNftCheckError("Výstup kontroly nftables nemá textový formát.")
+    stdout = result.stdout
+    stderr = result.stderr
     if len(stdout.encode("utf-8", errors="replace")) > MAX_NFT_OUTPUT_BYTES:
         raise FirewallNftCheckError("Výstup kontroly nftables překračuje limit.")
     if len(stderr.encode("utf-8", errors="replace")) > MAX_NFT_OUTPUT_BYTES:
