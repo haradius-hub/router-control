@@ -5,17 +5,33 @@ applies rules, acquires transaction locks, reads journals, or authorizes rollbac
 """
 from __future__ import annotations
 
-import re
 import subprocess
 from typing import Callable
 
 MAX_NFT_BATCH_BYTES = 256 * 1024
 MAX_NFT_OUTPUT_BYTES = 64 * 1024
 DEFAULT_NFT_CHECK_TIMEOUT = 10
-_TARGET = "inet router_control_zones"
 _TABLE = "inet router_control_zones"
 _CHAIN = "add chain inet router_control_zones zone_forward"
 _RULE_PREFIX = "add rule inet router_control_zones zone_forward "
+
+
+def _has_unquoted_separator(line: str) -> bool:
+    """Reject nft command separators outside quoted rule comments."""
+    quoted = False
+    escaped = False
+    for char in line:
+        if escaped:
+            escaped = False
+            continue
+        if quoted and char == "\\\\":
+            escaped = True
+            continue
+        if char == '"':
+            quoted = not quoted
+        elif char == ";" and not quoted:
+            return True
+    return quoted or escaped
 
 
 class FirewallNftCheckError(RuntimeError):
@@ -67,6 +83,8 @@ def check_rollback_batch(
         )
     if any(not line.strip() for line in lines):
         raise FirewallNftCheckError("Dávka obsahuje prázdný příkaz.")
+    if any(_has_unquoted_separator(line) for line in lines):
+        raise FirewallNftCheckError("Dávka obsahuje oddělovač dalších nftables příkazů.")
     normalized += "\n"
 
     try:
