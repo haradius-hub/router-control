@@ -24,7 +24,7 @@ def _has_unquoted_separator(line: str) -> bool:
         if escaped:
             escaped = False
             continue
-        if quoted and char == "\\\\":
+        if quoted and char == "\\":
             escaped = True
             continue
         if char == '"':
