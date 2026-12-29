@@ -1,5 +1,12 @@
 ## Unreleased
 
+## 0.5.34
+
+- Přidán lokální SHA-256 manifest všech volitelných shellových modulů v `config/extra-modules.sha256`.
+- Loader před každým načtením kontroluje úplnost seznamu, duplicity, formát, vlastníka, oprávnění a hash všech doplňků; při nesouladu modul odmítne.
+- Přidány negativní testy změněného, chybějícího a nemanifestovaného modulu a nebezpečných oprávnění manifestu.
+- Manifest je záměrně označen jako lokální kontrola integrity, nikoli kryptografický podpis nebo sandbox; podepsaný Ed25519 release manifest a izolované spouštění zůstávají dalšími kroky.
+
 ## 0.5.33
 
 - Přidán plán bezpečnostního testování a penetračního auditu v `docs/SECURITY_TESTING.md`.
