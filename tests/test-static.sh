@@ -103,6 +103,11 @@ grep -q "extra_module_guard.py" "$ROOT_DIR/router-menu"
 grep -q "expected-uid 0" "$ROOT_DIR/router-menu"
 grep -q "verify_extra_module" "$ROOT_DIR/lib/extra_module_guard.py"
 grep -q "st_nlink != 1" "$ROOT_DIR/lib/extra_module_guard.py"
+[[ -f "$ROOT_DIR/config/extra-modules.sha256" ]]
+grep -q -- "--manifest" "$ROOT_DIR/router-menu"
+grep -q "verify_extra_module_manifest" "$ROOT_DIR/lib/extra_module_guard.py"
+grep -q "test_rejects_modified_module" "$ROOT_DIR/tests/test_extra_module_guard.py"
+grep -q "test_rejects_unlisted_extra_module" "$ROOT_DIR/tests/test_extra_module_guard.py"
 [[ -f "$ROOT_DIR/docs/MODULE_TRUST_SECURITY.md" ]]
 grep -q "source" "$ROOT_DIR/docs/MODULE_TRUST_SECURITY.md"
 grep -q "root" "$ROOT_DIR/docs/MODULE_TRUST_SECURITY.md"
