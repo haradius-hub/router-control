@@ -81,7 +81,7 @@ class FirewallNftBatchCheckTests(unittest.TestCase):
     def test_rejects_empty_rule_line(self):
         runner = mock.Mock()
         with self.assertRaises(FirewallNftCheckError):
-            check_rollback_batch(VALID.replace("zone_forward\n", "zone_forward\n\n"), runner=runner)
+            check_rollback_batch(VALID.replace("add table inet router_control_zones\n", "add table inet router_control_zones\n\n"), runner=runner)
         runner.assert_not_called()
 
     def test_nonzero_exit_is_failure(self):
