@@ -134,6 +134,11 @@ def verify_extra_module_manifest(root_dir: Path, manifest_path: Path, expected_u
 
     for name, expected_digest in entries.items():
         module = module_dir / name
+        module_info = _lstat(module)
+        if not stat.S_ISREG(module_info.st_mode):
+            raise ModuleTrustError(f"Doplněk {name} není běžný soubor.")
+        if module_info.st_uid != expected_uid or module_info.st_mode & 0o022 or module_info.st_nlink != 1:
+            raise ModuleTrustError(f"Doplněk {name} nemá bezpečného vlastníka, oprávnění nebo počet odkazů.")
         try:
             actual_digest = hashlib.sha256(module.read_bytes()).hexdigest()
         except OSError as exc:
