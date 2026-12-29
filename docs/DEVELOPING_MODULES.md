@@ -52,6 +52,26 @@ Modul je Bash soubor načítaný příkazem `source`, nikoli samostatný proces.
 - Přidejte statické/unit testy podle povahy modulu a zahrňte soubory do `build-release.sh`, pokud nejsou automaticky pokryté adresářem.
 - Ověřte, že modul lze vypnout v **Správa volitelných modulů** a po novém spuštění se nenačte.
 
+## Aktualizace lokálního manifestu
+
+Každá změna, přidání nebo odebrání souboru `modules/extra/*.sh` vyžaduje
+odpovídající aktualizaci `config/extra-modules.sha256`. Po dokončení změn
+přepočítejte celý seznam z kořene projektu:
+
+```bash
+(
+  cd modules/extra
+  sha256sum -- *.sh > ../../config/extra-modules.sha256
+)
+```
+
+Manifest musí obsahovat pouze názvy souborů přímo v `modules/extra/` a
+zůstat root-owned bez zápisu pro skupinu/ostatní v nainstalovaném systému.
+Před commitem ověřte, že loader všechny doplňky přijme. Pokud se manifest
+neaktualizuje, změněné doplňky budou při startu odmítnuty. Tento lokální
+manifest není podepsaný a nechrání před útočníkem, který může současně měnit
+moduly i manifest.
+
 ## Bezpečnostní upozornění
 
 Moduly se načítají pomocí Bash `source` s oprávněními procesu `router-menu` (v současnosti root). Kód doplňku má tedy stejná oprávnění jako celé menu. Před načtením nyní loader provádí fail-closed kontrolu přes `lib/extra_module_guard.py`: ověřuje umístění, běžný typ souboru, vlastníka UID 0, oprávnění adresářů/souboru a odmítá symlinky i hardlinky. Při neúspěchu doplněk nenačte. Tato kontrola není sandbox ani kontrola bezpečnosti samotného kódu. Do `modules/extra/` proto instalujte pouze důvěryhodný, zkontrolovaný kód. Možnost vypnutí modulu není bezpečnostní sandbox.
