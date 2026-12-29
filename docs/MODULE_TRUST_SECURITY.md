@@ -80,11 +80,16 @@ vše, co může dělat router-control. Podpis tedy nenahrazuje sandbox.
    group/world write, hardlinků a symlinků, bezpečnost adresářů a umístění
    přímo v modules/extra/. Kontrola při problému doplněk odmítne (fail closed).
    Nejde o sandbox ani ověření obsahu; soubory musí být nadále důvěryhodné.
-3. **Další krok před doplňky třetích stran:** podepsaný manifest Ed25519, správa/rotace/
-   revokace klíčů, staging instalace, audit a negativní testy.
-4. **Před vzdáleným katalogem:** izolovaný neprivilegovaný proces a broker;
+3. **Lokální integritní manifest – implementováno:** `config/extra-modules.sha256`
+   obsahuje SHA-256 všech doplňků. Loader před načtením ověřuje přesnou množinu
+   souborů, formát a duplicity manifestu, vlastníka/oprávnění a hash každého
+   doplňku. Při nesouladu modul odmítne (fail closed). Jde o lokální kontrolu
+   proti náhodné či nekoordinované změně, nikoli kryptografické ověření původu.
+4. **Další krok před doplňky třetích stran:** podepsaný manifest Ed25519,
+   důvěryhodný klíč, správa/rotace/revokace klíčů, staging instalace a audit.
+5. **Před vzdáleným katalogem:** izolovaný neprivilegovaný proces a broker;
    žádný cizí shellový kód v root procesu.
-5. **Před 1.0:** bezpečnostní review celého toku od získání zdroje po instalaci,
+6. **Před 1.0:** bezpečnostní review celého toku od získání zdroje po instalaci,
    spuštění, aktualizaci a odebrání modulu. Prokázat, že kompromitovaný doplněk
    nemůže měnit firewall, síť, tajemství ani systémové soubory mimo výslovně
    autorizované operace.
@@ -98,10 +103,14 @@ obejít. Proto se minimalizují oprávnění a udržuje celý Debian.
 
 ## Stav
 
-První kontrola filesystemu před načtením je implementována v
-`lib/extra_module_guard.py` a používá se loaderem. Doplňky se však stále
+Kontrola filesystemu a lokální SHA-256 manifest jsou implementovány v
+`lib/extra_module_guard.py` a používají se loaderem před každým načtením doplňku.
+Manifest je uložen v `config/extra-modules.sha256`; chybějící, pozměněný nebo
+nemanifestovaný doplněk je odmítnut. Doplňky se však stále
 načítají přes Bash `source` v root procesu: kontrola neověřuje neškodnost
 kódu a není sandbox. Neprověřené doplňky třetích stran proto zůstávají
 nepodporované. Shell nedokáže odstranit veškeré TOCTOU riziko; praktická
 ochrana závisí také na root-owned adresářích a souborech bez zápisu pro
-skupinu/ostatní. Další krok je lokální integrity manifest a testy loaderu.
+skupinu/ostatní. Manifest není podepsaný: útočník s možností změnit zároveň manifest i moduly
+může hashe přepočítat. Další krok je podepsaný release manifest Ed25519 a
+nezávisle důvěryhodný ověřovací klíč.
