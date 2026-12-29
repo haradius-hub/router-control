@@ -1,3 +1,4 @@
+import hashlib
 import os
 import stat
 import tempfile
@@ -15,16 +16,69 @@ class ExtraModuleGuardTests(unittest.TestCase):
         self.extra.mkdir(parents=True)
         self.module = self.extra / "example.sh"
         self.module.write_text("#!/usr/bin/env bash\n")
+        self.config = self.root / "config"
+        self.config.mkdir()
+        self.manifest = self.config / "extra-modules.sha256"
         os.chmod(self.root, 0o700)
         os.chmod(self.root / "modules", 0o700)
         os.chmod(self.extra, 0o700)
         os.chmod(self.module, 0o600)
         self.uid = os.getuid()
-        for path in (self.root, self.root / "modules", self.extra, self.module):
+        for path in (self.root, self.root / "modules", self.extra, self.module, self.config):
             os.chown(path, self.uid, os.getgid())
 
     def tearDown(self):
         self.temp.cleanup()
+
+
+    def write_manifest(self, content=None):
+        if content is None:
+            rows = []
+            for module in sorted(self.extra.glob("*.sh")):
+                digest = hashlib.sha256(module.read_bytes()).hexdigest()
+                rows.append(f"{digest}  {module.name}")
+            content = "\n".join(rows) + "\n"
+        self.manifest.write_text(content, encoding="ascii")
+        os.chmod(self.manifest, 0o600)
+        os.chown(self.manifest, self.uid, os.getgid())
+
+    def test_accepts_module_matching_protected_manifest(self):
+        self.write_manifest()
+        verify_extra_module(self.root, self.module, self.uid, self.manifest)
+
+    def test_rejects_modified_module(self):
+        self.write_manifest()
+        self.module.write_text("# modified after manifest\n")
+        with self.assertRaises(ModuleTrustError):
+            verify_extra_module(self.root, self.module, self.uid, self.manifest)
+
+    def test_rejects_missing_manifest_entry(self):
+        self.write_manifest("")
+        with self.assertRaises(ModuleTrustError):
+            verify_extra_module(self.root, self.module, self.uid, self.manifest)
+
+    def test_rejects_duplicate_manifest_entry(self):
+        import hashlib
+        digest = hashlib.sha256(self.module.read_bytes()).hexdigest()
+        row = f"{digest}  example.sh\n"
+        self.write_manifest(row + row)
+        with self.assertRaises(ModuleTrustError):
+            verify_extra_module(self.root, self.module, self.uid, self.manifest)
+
+    def test_rejects_group_writable_manifest(self):
+        self.write_manifest()
+        os.chmod(self.manifest, 0o620)
+        with self.assertRaises(ModuleTrustError):
+            verify_extra_module(self.root, self.module, self.uid, self.manifest)
+
+    def test_rejects_unlisted_extra_module(self):
+        self.write_manifest()
+        extra = self.extra / "unlisted.sh"
+        extra.write_text("# not in manifest\n")
+        os.chmod(extra, 0o600)
+        os.chown(extra, self.uid, os.getgid())
+        with self.assertRaises(ModuleTrustError):
+            verify_extra_module(self.root, self.module, self.uid, self.manifest)
 
     def test_accepts_root_owned_private_regular_module(self):
         verify_extra_module(self.root, self.module, self.uid)
