@@ -93,12 +93,14 @@ a bezpečné řízení již existujících komponent.
   tabulky, která před transakcí neexistovala, nebo atomickou obnovu dříve
   vlastněné tabulky. Vrací pouze inertní data; nic nespouští a nepovoluje
   mutaci.
+- Read-only preflight ověřuje journal, snapshot, transakční identitu, důvod
+  rollbacku proti boot ID a systémovému času, čerstvý fingerprint a dávku přes
+  `nft -c`. Výstup výslovně ponechává `rollback_worker_ready=false`.
 - Zbývá nezávislý rollback worker: bezpečné spuštění batch/odstranění pod
   společným transakčním zámkem, opakované ověření vlastnictví a fingerprintu,
   ověření výsledku, trvalý záznam průběhu, crash recovery, idempotence,
-  souběh, omezené provedení a systemd integrace.
-- Zbývá izolovaný rollback worker,
-  crash recovery, idempotenci, souběh a testy v disposable network namespace.
+  souběh, omezené provedení, systemd integrace a testy v disposable network
+  namespace.
 - Teprve po nezávislém ověření workeru zvažovat zapojení do transakčního
   koordinátoru. Žádné `flush ruleset`, změny cizích tabulek ani implicitní
   převzetí cizích pravidel.
