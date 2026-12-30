@@ -4,7 +4,10 @@ import unittest
 from unittest import mock
 
 from lib.firewall_transaction_lock import firewall_transaction_lock
-from lib.firewall_watchdog_store import write_watchdog_journal
+from lib.firewall_watchdog_store import (
+    read_watchdog_journal,
+    write_watchdog_journal,
+)
 from lib.firewall_zones_snapshot import write_snapshot
 from lib.firewall_zones_ownership import OWNER_MARKER
 from lib.firewall_zones_fingerprint import fingerprint_owned_table
@@ -101,6 +104,10 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
         uid = os.geteuid()
         with tempfile.TemporaryDirectory() as root:
             snapshots, watchdog = self._setup(root, uid)
+            with mock.patch("os.geteuid", return_value=uid):
+                before = read_watchdog_journal(
+                    watchdog, "active.json", expected_uid=uid
+                )
             with mock.patch("os.geteuid", return_value=uid), mock.patch(
                 "lib.firewall_rollback_preflight.capture_nftables_ruleset",
                 return_value=live_ruleset(),
@@ -118,6 +125,11 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
             self.assertFalse(result["application_allowed"])
             self.assertFalse(result["nftables_mutated"])
             self.assertFalse(result["journal_changed"])
+            with mock.patch("os.geteuid", return_value=uid):
+                after = read_watchdog_journal(
+                    watchdog, "active.json", expected_uid=uid
+                )
+            self.assertEqual(after, before)
             self.assertFalse(result["restore_plan"]["application_allowed"])
             self.assertFalse(result["restore_plan"]["rollback_allowed"])
 
