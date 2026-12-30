@@ -227,6 +227,7 @@ def _verify_firewall_rollback_preflight_locked(
         "snapshot_verified": True,
         "fingerprint_verified": True,
         "rollback_preflight_verified": True,
+        "rollback_worker_ready": False,
         "rollback_allowed": False,
         "application_allowed": False,
         "nftables_mutated": False,
