@@ -20,6 +20,7 @@ from lib.firewall_zones_ownership import OWNER_MARKER, inspect_table_ownership
 from lib.firewall_zones_snapshot import build_firewall_snapshot
 from lib.firewall_zones_restore import canonicalize_restorable_snapshot
 from lib.firewall_zones_restore_batch import build_atomic_restore_batch
+from lib.firewall_nft_batch_check import check_rollback_batch
 
 
 def run(command: list[str], *, input_text: str | None = None) -> str:
@@ -141,6 +142,14 @@ def main() -> int:
     if not canonical:
         raise AssertionError("Canonicalizer returned an empty payload for the actual nftables JSON.")
 
+    # Check-only validation of the exact removal form for a prior absent
+    # state. This invokes nft -c only and leaves the isolated table untouched.
+    removal_check = check_rollback_batch(
+        "delete table inet router_control_zones\\n"
+    )
+    if not removal_check.get("checked") or removal_check.get("applied") or removal_check.get("mutated"):
+        raise AssertionError("Delete-only nftables check did not remain check-only.")
+
     # Replace the exact owned table in one nft -f transaction. This is still
     # isolated to this disposable network namespace and has no base-chain hook.
     batch = build_atomic_restore_batch(snapshot)
@@ -160,6 +169,7 @@ def main() -> int:
 
     print(f"PASS: {version}; exact rule.comment and baseline expression round-trip through nft -j list ruleset.")
     print("PASS: strict restore batch atomically replaces only inet router_control_zones and reproduces its canonical snapshot.")
+    print("PASS: exact delete-only rollback form passes nft -c without applying changes.")
     print("PASS: ownership inspector recognizes the table; no hook or host ruleset was changed.")
     return 0
 
