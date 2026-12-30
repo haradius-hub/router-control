@@ -2,6 +2,7 @@
 
 - Rozšířen read-only rollback preflight: po ověření journalu, snapshotu, identity transakce a živého fingerprintu vytváří plán pro přesné odstranění dříve neexistující vlastněné tabulky nebo pro atomickou obnovu předchozí vlastní tabulky.
 - Preflight navíc znovu ověřuje důvod rollbacku proti aktuálnímu kernel boot ID a systémovému času; odmítne nevypršelý deadline nebo nepravdivý příznak změny bootu.
+- U deadline rollbacku navíc vyžaduje, aby i čas zaznamenaného přechodu journalu `ROLLBACK_REQUIRED` nebyl před samotným deadlinem.
 - Přidán striktní read-only capture celého nftables JSON rulesetu pro opětovné ověření přes rollback planner; pevný příkaz `nft -j list ruleset`, bez shellu a bez mutace.
 - Veřejné API watchdog journalu nově odmítá přechody z `ROLLBACK_REQUIRED` a `ROLLING_BACK`; tyto kroky zůstanou vyhrazené budoucímu rollback workeru pod společným transakčním zámkem.
 - Vytvoření watchdog journalu je nyní omezeno výhradně na čistý stav `PREPARED` bez fingerprint evidence; rollbackové a aktivní stavy lze dosáhnout pouze validovanými stavovými přechody.
