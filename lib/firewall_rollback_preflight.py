@@ -6,6 +6,8 @@ authorizes rollback application.
 """
 from __future__ import annotations
 
+import math
+import time
 import uuid
 from typing import Any
 
@@ -31,10 +33,48 @@ from lib.firewall_zones_snapshot import (
 )
 
 DEFAULT_JOURNAL_FILENAME = "active.json"
+BOOT_ID_PATH = "/proc/sys/kernel/random/boot_id"
 
 
 class FirewallRollbackPreflightError(RuntimeError):
     """Rollback preconditions could not be proven safe."""
+
+
+def _read_current_boot_id(path: str = BOOT_ID_PATH) -> str:
+    """Read and normalize the kernel boot ID; fail closed on invalid input."""
+    try:
+        with open(path, "r", encoding="ascii") as handle:
+            value = handle.read(128).strip()
+    except (OSError, UnicodeError) as exc:
+        raise FirewallRollbackPreflightError(
+            "Aktuální boot ID nelze načíst."
+        ) from exc
+    try:
+        normalized = str(uuid.UUID(value))
+    except (ValueError, AttributeError) as exc:
+        raise FirewallRollbackPreflightError(
+            "Aktuální boot ID není platné."
+        ) from exc
+    if len(value) > 64 or normalized != value.lower():
+        raise FirewallRollbackPreflightError(
+            "Aktuální boot ID nemá kanonický formát."
+        )
+    return normalized
+
+
+def _read_current_time() -> float:
+    """Return a finite wall-clock timestamp or fail closed."""
+    try:
+        value = time.time()
+    except Exception as exc:
+        raise FirewallRollbackPreflightError(
+            "Systémový čas nelze bezpečně načíst."
+        ) from exc
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise FirewallRollbackPreflightError("Systémový čas není platný.")
+    if not math.isfinite(value) or value < 0:
+        raise FirewallRollbackPreflightError("Systémový čas není platný.")
+    return float(value)
 
 
 def _validate_transaction_id(value: str) -> str:
@@ -77,6 +117,22 @@ def _verify_firewall_rollback_preflight_locked(
         if journal.get("reason") not in {"deadline_expired", "boot_changed"}:
             raise FirewallRollbackPreflightError(
                 "Důvod rollbacku není bezpečně podporován."
+            )
+
+        current_boot_id = _read_current_boot_id()
+        current_time = _read_current_time()
+        if journal["reason"] == "deadline_expired":
+            if (
+                current_boot_id != journal["boot_id"]
+                or current_time < journal["deadline_at"]
+                or current_time < journal["last_transition_at"]
+            ):
+                raise FirewallRollbackPreflightError(
+                    "Deadline rollbacku nebo aktuální boot stav nepotvrzuje."
+                )
+        elif current_boot_id == journal["boot_id"]:
+            raise FirewallRollbackPreflightError(
+                "Journal tvrdí změnu bootu, ale aktuální boot ID je stejné."
             )
 
         snapshot_id = f"snapshot-{transaction_id}.json"
