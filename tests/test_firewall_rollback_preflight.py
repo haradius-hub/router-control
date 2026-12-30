@@ -247,6 +247,31 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
                     )
                 capture.assert_not_called()
 
+    def test_boot_changed_reason_accepts_different_current_boot(self):
+        uid = os.geteuid()
+        new_boot = "87654321-4321-8765-4321-876543218765"
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog = self._setup(
+                root, uid, {"reason": "boot_changed"}
+            )
+            with mock.patch("os.geteuid", return_value=uid), mock.patch(
+                "lib.firewall_rollback_preflight._read_current_boot_id",
+                return_value=new_boot,
+            ), mock.patch(
+                "lib.firewall_rollback_preflight._read_current_time",
+                return_value=1121.0,
+            ), mock.patch(
+                "lib.firewall_rollback_preflight.capture_nftables_ruleset",
+                return_value=live_ruleset(),
+            ):
+                result = verify_firewall_rollback_preflight(
+                    snapshots, watchdog, transaction_id=TX, expected_uid=uid,
+                )
+            self.assertEqual(result["rollback_reason"], "boot_changed")
+            self.assertTrue(result["rollback_preflight_verified"])
+            self.assertFalse(result["application_allowed"])
+            self.assertFalse(result["nftables_mutated"])
+
     def test_unsupported_rollback_reason_is_rejected(self):
         uid = os.geteuid()
         with tempfile.TemporaryDirectory() as root:
