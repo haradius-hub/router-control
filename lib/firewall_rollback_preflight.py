@@ -184,6 +184,17 @@ def _verify_firewall_rollback_preflight_locked(
         # nft -c validates syntax/semantics only; it never applies the batch.
         batch_check = check_rollback_batch(plan["nftables_batch"])
 
+        if (
+            not isinstance(batch_check, dict)
+            or batch_check.get("checked") is not True
+            or batch_check.get("applied") is not False
+            or batch_check.get("mutated") is not False
+            or batch_check.get("command") != ["nft", "-c", "-f", "-"]
+        ):
+            raise FirewallRollbackPreflightError(
+                "Výsledek nftables check-only kontroly nemá bezpečný formát."
+            )
+
     except (
         WatchdogJournalStoreError,
         FirewallSnapshotError,
@@ -211,9 +222,7 @@ def _verify_firewall_rollback_preflight_locked(
         },
         "restore_plan": plan,
         "batch_check": batch_check,
-        "batch_check_verified": bool(batch_check.get("checked")) and not bool(
-            batch_check.get("applied") or batch_check.get("mutated")
-        ),
+        "batch_check_verified": True,
         "journal_verified": True,
         "snapshot_verified": True,
         "fingerprint_verified": True,
