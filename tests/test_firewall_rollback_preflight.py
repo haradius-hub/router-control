@@ -15,6 +15,7 @@ from lib.firewall_rollback_preflight import (
     FirewallRollbackPreflightError,
     verify_firewall_rollback_preflight,
 )
+from lib.firewall_nft_batch_check import FirewallNftCheckError
 
 BOOT = "12345678-1234-5678-1234-567812345678"
 TX = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
@@ -123,11 +124,18 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
             ), mock.patch(
                 "lib.firewall_rollback_preflight.capture_nftables_ruleset",
                 return_value=live_ruleset(),
-            ) as capture:
+            ), mock.patch(
+                "lib.firewall_rollback_preflight.check_rollback_batch",
+                return_value={"checked": True, "applied": False, "mutated": False},
+            ) as batch_check:
                 result = verify_firewall_rollback_preflight(
                     snapshots, watchdog, transaction_id=TX, expected_uid=uid,
                 )
             capture.assert_called_once_with()
+            batch_check.assert_called_once_with(
+                "delete table inet router_control_zones\\n"
+            )
+            self.assertTrue(result["batch_check_verified"])
             self.assertTrue(result["rollback_preflight_verified"])
             self.assertTrue(result["journal_verified"])
             self.assertTrue(result["snapshot_verified"])
@@ -162,6 +170,9 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
             ), mock.patch(
                 "lib.firewall_rollback_preflight.capture_nftables_ruleset",
                 return_value=live_ruleset(),
+            ), mock.patch(
+                "lib.firewall_rollback_preflight.check_rollback_batch",
+                return_value={"checked": True, "applied": False, "mutated": False},
             ):
                 result = verify_firewall_rollback_preflight(
                     snapshots, watchdog, transaction_id=TX, expected_uid=uid,
@@ -174,6 +185,7 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
             self.assertNotIn("inet filter", plan["nftables_batch"])
             self.assertFalse(plan["application_allowed"])
             self.assertFalse(plan["rollback_allowed"])
+            self.assertTrue(result["batch_check_verified"])
             self.assertFalse(result["nftables_mutated"])
 
     def test_changed_live_fingerprint_is_rejected(self):
@@ -191,6 +203,28 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
             ), mock.patch(
                 "lib.firewall_rollback_preflight.capture_nftables_ruleset",
                 return_value=changed,
+            ):
+                with self.assertRaises(FirewallRollbackPreflightError):
+                    verify_firewall_rollback_preflight(
+                        snapshots, watchdog, transaction_id=TX, expected_uid=uid,
+                    )
+
+    def test_batch_check_failure_fails_closed(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog = self._setup(root, uid)
+            with mock.patch("os.geteuid", return_value=uid), mock.patch(
+                "lib.firewall_rollback_preflight._read_current_boot_id",
+                return_value=BOOT,
+            ), mock.patch(
+                "lib.firewall_rollback_preflight._read_current_time",
+                return_value=1121.0,
+            ), mock.patch(
+                "lib.firewall_rollback_preflight.capture_nftables_ruleset",
+                return_value=live_ruleset(),
+            ), mock.patch(
+                "lib.firewall_rollback_preflight.check_rollback_batch",
+                side_effect=FirewallNftCheckError("simulated nft -c rejection"),
             ):
                 with self.assertRaises(FirewallRollbackPreflightError):
                     verify_firewall_rollback_preflight(
