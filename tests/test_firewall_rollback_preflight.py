@@ -126,7 +126,7 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
                 return_value=live_ruleset(),
             ), mock.patch(
                 "lib.firewall_rollback_preflight.check_rollback_batch",
-                return_value={"checked": True, "applied": False, "mutated": False},
+                return_value={"checked": True, "applied": False, "mutated": False, "command": ["nft", "-c", "-f", "-"]},
             ) as batch_check:
                 result = verify_firewall_rollback_preflight(
                     snapshots, watchdog, transaction_id=TX, expected_uid=uid,
@@ -172,7 +172,7 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
                 return_value=live_ruleset(),
             ), mock.patch(
                 "lib.firewall_rollback_preflight.check_rollback_batch",
-                return_value={"checked": True, "applied": False, "mutated": False},
+                return_value={"checked": True, "applied": False, "mutated": False, "command": ["nft", "-c", "-f", "-"]},
             ):
                 result = verify_firewall_rollback_preflight(
                     snapshots, watchdog, transaction_id=TX, expected_uid=uid,
@@ -303,7 +303,7 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
                 return_value=live_ruleset(),
             ), mock.patch(
                 "lib.firewall_rollback_preflight.check_rollback_batch",
-                return_value={"checked": True, "applied": False, "mutated": False},
+                return_value={"checked": True, "applied": False, "mutated": False, "command": ["nft", "-c", "-f", "-"]},
             ):
                 result = verify_firewall_rollback_preflight(
                     snapshots, watchdog, transaction_id=TX, expected_uid=uid,
