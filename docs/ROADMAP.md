@@ -20,6 +20,7 @@ implementované, dokud nejsou výslovně označené jako hotové a ověřené.
   předčasné rollbackové přechody.
   Preflight znovu kontroluje i aktuální kernel boot ID a systémový čas proti důvodu rollbacku.
   U deadline triggeru kontroluje také čas přechodu journalu, který nesmí předcházet deadlinu.
+  Negativní testy pokrývají předčasný zápis rollback stavu i návrat systémových hodin.
   Check-only nftables hranice ověřuje také přesnou delete-only dávku pro předchozí stav `absent`; stále ji pouze kontroluje, nikdy neaplikuje.
   Planner pro stav `absent` vrací přesně tuto inertní dávku, nikoli pouze obecný popis operace.
   Preflight před úspěchem ověří dávku přes `nft -c -f -` a fail-closed odmítne chybu či nejednoznačný výsledek.
