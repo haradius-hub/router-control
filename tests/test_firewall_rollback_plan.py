@@ -97,7 +97,7 @@ class FirewallRollbackPlanTests(unittest.TestCase):
         self.assertEqual(plan["table"], "router_control_zones")
         self.assertEqual(
             plan["nftables_batch"],
-            "delete table inet router_control_zones\\n",
+            "delete table inet router_control_zones\n",
         )
         self.assertIsNone(plan["nftables_command"])
         self.assertFalse(plan["application_allowed"])
