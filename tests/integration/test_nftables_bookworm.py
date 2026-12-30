@@ -150,6 +150,10 @@ def main() -> int:
     if not removal_check.get("checked") or removal_check.get("applied") or removal_check.get("mutated"):
         raise AssertionError("Delete-only nftables check did not remain check-only.")
 
+    after_removal_check = json.loads(run(["nft", "-j", "list", "ruleset"]))
+    if inspect_table_ownership(after_removal_check).get("status") != "owned":
+        raise AssertionError("nft -c unexpectedly changed or removed the owned table.")
+
     # Replace the exact owned table in one nft -f transaction. This is still
     # isolated to this disposable network namespace and has no base-chain hook.
     batch = build_atomic_restore_batch(snapshot)
