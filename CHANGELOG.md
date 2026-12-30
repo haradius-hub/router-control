@@ -1,5 +1,9 @@
 ## Unreleased
 
+- Přidán check-only worker boundary `lib/firewall_rollback_worker.py`: znovu validuje úplný výsledek preflightu a vrací pouze omezený report bez restore dávky.
+- Worker boundary odmítá neúplné důkazy, nesoulad transakce, neočekávaný journal state i jakýkoli report tvrdící mutaci nebo povolení aplikace; journal ani firewall nemění.
+- Doplněny unit testy bezpečného reportu a fail-closed odmítnutí chybných výsledků; dokumentace výslovně rozlišuje check-only boundary od skutečného izolovaného rollback workeru.
+- **Skutečný mutující worker, procesní/service izolace, durable progress, crash recovery a post-restore ověření stále chybí; firewall apply zůstává zakázán.**
 - Rozšířen read-only rollback preflight: po ověření journalu, snapshotu, identity transakce a živého fingerprintu vytváří plán pro přesné odstranění dříve neexistující vlastněné tabulky nebo pro atomickou obnovu předchozí vlastní tabulky.
 - Preflight navíc znovu ověřuje důvod rollbacku proti aktuálnímu kernel boot ID a systémovému času; odmítne nevypršelý deadline nebo nepravdivý příznak změny bootu.
 - U deadline rollbacku navíc vyžaduje, aby i čas zaznamenaného přechodu journalu `ROLLBACK_REQUIRED` nebyl před samotným deadlinem.
