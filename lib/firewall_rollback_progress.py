@@ -99,7 +99,7 @@ def _validate_record(record: Any) -> dict[str, Any]:
     sequence = record["sequence"]
     if (
         type(record["schema"]) is not int or record["schema"] != 1
-        or phase not in _ALLOWED_PHASES
+        or not isinstance(phase, str) or phase not in _ALLOWED_PHASES
         or type(sequence) is not int or sequence < 0
     ):
         raise FirewallRollbackProgressError("Progress záznam má neplatné hodnoty.")
@@ -209,7 +209,7 @@ def _read_at(directory_fd: int, filename: str, expected_uid: int) -> dict[str, A
 
 def _publish(
     directory_fd: int, filename: str, data: bytes, *,
-    expected_uid: int, create_only: bool,
+    create_only: bool,
 ) -> None:
     temporary = f".rollback-progress-{uuid.uuid4().hex}.tmp"
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
@@ -280,7 +280,7 @@ def create_rollback_progress(
             try:
                 _publish(
                     directory_fd, _filename(txid), _encode(record),
-                    expected_uid=expected_uid, create_only=True,
+                    create_only=True,
                 )
             finally:
                 os.close(directory_fd)
@@ -347,7 +347,7 @@ def advance_rollback_progress(
                 updated = dict(current, phase=new_phase, sequence=1)
                 _publish(
                     directory_fd, filename, _encode(updated),
-                    expected_uid=expected_uid, create_only=False,
+                    create_only=False,
                 )
             finally:
                 os.close(directory_fd)
