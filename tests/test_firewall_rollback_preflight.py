@@ -179,7 +179,7 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
             ), mock.patch(
                 "lib.firewall_rollback_preflight.capture_nftables_ruleset",
                 return_value=live_ruleset(),
-            ), mock.patch(
+            ) as capture, mock.patch(
                 "lib.firewall_rollback_preflight.check_rollback_batch",
                 return_value={"checked": True, "applied": False, "mutated": False, "command": ["nft", "-c", "-f", "-"]},
             ) as batch_check:
