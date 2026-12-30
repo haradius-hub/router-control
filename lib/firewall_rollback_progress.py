@@ -123,7 +123,7 @@ def _encode(record: dict[str, Any]) -> bytes:
         "record": validated,
         "sha256": hashlib.sha256(payload).hexdigest(),
     }
-    encoded = _canonical_json(envelope) + b"\\n"
+    encoded = _canonical_json(envelope) + b"\n"
     if len(encoded) > MAX_PROGRESS_BYTES:
         raise FirewallRollbackProgressError("Progress záznam je příliš velký.")
     return encoded
