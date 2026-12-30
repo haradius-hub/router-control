@@ -79,6 +79,30 @@ class FirewallWatchdogStoreTests(unittest.TestCase):
             self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
             self.assertEqual(os.stat(path).st_uid, uid)
 
+    def test_create_api_only_accepts_prepared_journal(self):
+        uid = os.geteuid()
+        evidence = {
+            "schema": 1, "family": "inet", "table": "router_control_zones",
+            "sha256": "a" * 64, "object_count": 2,
+            "transaction_id": "tx-store-001",
+            "snapshot_id": "snapshot-store-001",
+            "boot_id": BOOT, "journal_schema": 2,
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            os.chmod(directory, 0o700)
+            with mock.patch("os.geteuid", return_value=uid):
+                with self.assertRaises(WatchdogJournalStoreError):
+                    write_watchdog_journal(
+                        directory, "journal.json",
+                        journal(
+                            state="ROLLBACK_REQUIRED",
+                            reason="deadline_expired",
+                            fingerprint_evidence=evidence,
+                        ),
+                        expected_uid=uid,
+                    )
+            self.assertFalse(os.path.exists(os.path.join(directory, "journal.json")))
+
     def test_existing_journal_is_never_overwritten(self):
         uid = os.geteuid()
         with tempfile.TemporaryDirectory() as directory:
