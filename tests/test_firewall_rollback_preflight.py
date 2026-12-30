@@ -233,11 +233,12 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
             ), mock.patch(
                 "lib.firewall_rollback_preflight.check_rollback_batch",
                 return_value={"checked": True, "applied": False, "mutated": False, "command": ["nft", "-c", "-f", "-"]},
-            ):
+            ) as batch_check:
                 result = verify_firewall_rollback_preflight(
                     snapshots, watchdog, transaction_id=TX, expected_uid=uid,
                 )
             plan = result["restore_plan"]
+            batch_check.assert_called_once_with(plan["nftables_batch"])
             self.assertEqual(plan["operation"], "restore_exact_owned_table")
             self.assertIn("delete table inet router_control_zones", plan["nftables_batch"])
             self.assertIn("add table inet router_control_zones", plan["nftables_batch"])
