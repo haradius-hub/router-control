@@ -12,8 +12,13 @@ implementované, dokud nejsou výslovně označené jako hotové a ověřené.
 - Ve verzi 0.5.30 je přidán volitelný offline kalendář Easter Eggů; jde o čistě kosmetický doplněk bez vlivu na síťové funkce.
 - Verze 0.5.31 přidala bezpečnostní model důvěryhodnosti a izolace doplňků.
 - Verze 0.5.32 přidala fail-closed filesystem kontrolu doplňků. Verze 0.5.34 přidává lokální SHA-256 manifest ověřovaný před načtením; není podepsaný a není sandboxem. Shellové doplňky se stále vykonávají s právy root a třetí strany zůstávají nepodporované.
+- Read-only rollback preflight nyní bezpečně načte journal a snapshot,
+  ověří jejich transakční vazby, získá čerstvý nftables JSON ruleset a přes
+  planner připraví inertní plán pro oba podporované předchozí stavy. Veřejné
+  API journalu odmítá předčasné rollbackové přechody.
 - Firewall apply a skutečný rollback worker zatím nejsou povoleny ani
-  implementovány. Současný rollback planner je pouze read-only.
+  implementovány. Preflight ani planner nic neaplikují, nemění journal a
+  neautorizují mutaci; izolované testy workeru a crash recovery stále zbývají.
 - Nasazení a provozní testy na cílovém FUTRO S930 jsou samostatnou akceptační
   etapou; úspěšné CI samo o sobě neznamená ověření na hardwaru.
 
