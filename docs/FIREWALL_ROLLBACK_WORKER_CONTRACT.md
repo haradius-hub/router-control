@@ -251,7 +251,8 @@ This preflight deliberately rejects `PREPARED`, `ARMED`, `COMMITTED`,
 resumable yet because there is no durable progress record proving an
 intermediate state. The result is informational only:
 `rollback_allowed=False`, `application_allowed=False`,
-`nftables_mutated=False`, and the journal remains unchanged. It does not
-build or execute a restore batch. Unit tests cover identity mismatch, changed
-fingerprints, unsupported states/reasons, and lock contention. This is not a
-rollback worker and does not change the implementation gates above.
+`nftables_mutated=False`, and the journal remains unchanged. It may return an
+inert restore batch as data, but never executes it. Unit tests cover both prior
+states, identity mismatch, changed fingerprints, unsupported states/reasons,
+trigger validation, and lock contention. This is not a rollback worker and
+does not change the implementation gates above.
