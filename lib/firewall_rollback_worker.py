@@ -9,7 +9,12 @@ from __future__ import annotations
 import uuid
 from typing import Any, Callable
 
-from lib.firewall_rollback_progress import (\n    FirewallRollbackProgressError,\n    advance_rollback_progress,\n    create_rollback_progress,\n)\nfrom lib.firewall_rollback_preflight import (
+from lib.firewall_rollback_progress import (
+    FirewallRollbackProgressError,
+    advance_rollback_progress,
+    create_rollback_progress,
+)
+from lib.firewall_rollback_preflight import (
     FirewallRollbackPreflightError,
     verify_firewall_rollback_preflight,
 )
