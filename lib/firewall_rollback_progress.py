@@ -278,10 +278,14 @@ def create_rollback_progress(
         with firewall_transaction_lock(directory, expected_uid=expected_uid):
             directory_fd = _open_directory(directory, expected_uid)
             try:
+                filename = _filename(txid)
                 _publish(
-                    directory_fd, _filename(txid), _encode(record),
-                    create_only=True,
+                    directory_fd, filename, _encode(record), create_only=True,
                 )
+                if _read_at(directory_fd, filename, expected_uid) != record:
+                    raise FirewallRollbackProgressError(
+                        "Kontrolní čtení nového progress záznamu nesouhlasí."
+                    )
             finally:
                 os.close(directory_fd)
     except FirewallTransactionLockError as exc:
@@ -348,9 +352,12 @@ def advance_rollback_progress(
                     )
                 updated = dict(current, phase=new_phase, sequence=1)
                 _publish(
-                    directory_fd, filename, _encode(updated),
-                    create_only=False,
+                    directory_fd, filename, _encode(updated), create_only=False,
                 )
+                if _read_at(directory_fd, filename, expected_uid) != updated:
+                    raise FirewallRollbackProgressError(
+                        "Kontrolní čtení změněného progress záznamu nesouhlasí."
+                    )
             finally:
                 os.close(directory_fd)
     except FirewallTransactionLockError as exc:
