@@ -115,6 +115,12 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
                     watchdog, "active.json", expected_uid=uid
                 )
             with mock.patch("os.geteuid", return_value=uid), mock.patch(
+                "lib.firewall_rollback_preflight._read_current_boot_id",
+                return_value=BOOT,
+            ), mock.patch(
+                "lib.firewall_rollback_preflight._read_current_time",
+                return_value=1121.0,
+            ), mock.patch(
                 "lib.firewall_rollback_preflight.capture_nftables_ruleset",
                 return_value=live_ruleset(),
             ) as capture:
@@ -144,6 +150,12 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             snapshots, watchdog = self._setup(root, uid, prior_state="owned")
             with mock.patch("os.geteuid", return_value=uid), mock.patch(
+                "lib.firewall_rollback_preflight._read_current_boot_id",
+                return_value=BOOT,
+            ), mock.patch(
+                "lib.firewall_rollback_preflight._read_current_time",
+                return_value=1121.0,
+            ), mock.patch(
                 "lib.firewall_rollback_preflight.capture_nftables_ruleset",
                 return_value=live_ruleset(),
             ):
@@ -167,6 +179,12 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
             changed = live_ruleset()
             changed["nftables"][3]["rule"]["expr"] = [{"accept": None}]
             with mock.patch("os.geteuid", return_value=uid), mock.patch(
+                "lib.firewall_rollback_preflight._read_current_boot_id",
+                return_value=BOOT,
+            ), mock.patch(
+                "lib.firewall_rollback_preflight._read_current_time",
+                return_value=1121.0,
+            ), mock.patch(
                 "lib.firewall_rollback_preflight.capture_nftables_ruleset",
                 return_value=changed,
             ):
@@ -188,6 +206,46 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
                             snapshots, watchdog, transaction_id=TX, expected_uid=uid,
                         )
                     capture.assert_not_called()
+
+    def test_deadline_reason_requires_expired_deadline_and_same_boot(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog = self._setup(root, uid)
+            with mock.patch("os.geteuid", return_value=uid), mock.patch(
+                "lib.firewall_rollback_preflight._read_current_boot_id",
+                return_value=BOOT,
+            ), mock.patch(
+                "lib.firewall_rollback_preflight._read_current_time",
+                return_value=1119.0,
+            ), mock.patch(
+                "lib.firewall_rollback_preflight.capture_nftables_ruleset"
+            ) as capture:
+                with self.assertRaises(FirewallRollbackPreflightError):
+                    verify_firewall_rollback_preflight(
+                        snapshots, watchdog, transaction_id=TX, expected_uid=uid,
+                    )
+                capture.assert_not_called()
+
+    def test_boot_changed_reason_requires_a_different_current_boot(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog = self._setup(
+                root, uid, {"reason": "boot_changed"}
+            )
+            with mock.patch("os.geteuid", return_value=uid), mock.patch(
+                "lib.firewall_rollback_preflight._read_current_boot_id",
+                return_value=BOOT,
+            ), mock.patch(
+                "lib.firewall_rollback_preflight._read_current_time",
+                return_value=1121.0,
+            ), mock.patch(
+                "lib.firewall_rollback_preflight.capture_nftables_ruleset"
+            ) as capture:
+                with self.assertRaises(FirewallRollbackPreflightError):
+                    verify_firewall_rollback_preflight(
+                        snapshots, watchdog, transaction_id=TX, expected_uid=uid,
+                    )
+                capture.assert_not_called()
 
     def test_unsupported_rollback_reason_is_rejected(self):
         uid = os.geteuid()
@@ -218,6 +276,12 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             snapshots, watchdog = self._setup(root, uid)
             with mock.patch("os.geteuid", return_value=uid), mock.patch(
+                "lib.firewall_rollback_preflight._read_current_boot_id",
+                return_value=BOOT,
+            ), mock.patch(
+                "lib.firewall_rollback_preflight._read_current_time",
+                return_value=1121.0,
+            ), mock.patch(
                 "lib.firewall_rollback_preflight.capture_nftables_ruleset",
                 side_effect=RuntimeError("simulated failure"),
             ):
