@@ -18,6 +18,7 @@ implementované, dokud nejsou výslovně označené jako hotové a ověřené.
   API journalu odmítá předčasné rollbackové přechody.
   Preflight znovu kontroluje i aktuální kernel boot ID a systémový čas proti důvodu rollbacku.
   Check-only nftables hranice ověřuje také přesnou delete-only dávku pro předchozí stav `absent`; stále ji pouze kontroluje, nikdy neaplikuje.
+  Izolovaný Debian Bookworm/nftables 1.0.6 namespace test ověřuje tuto dávku skutečným `nft -c`.
 - Snapshot decoder odmítá duplicitní JSON klíče a nefinite hodnoty, aby uložený důkaz nemohl mít více interpretací.
 - Firewall apply a skutečný rollback worker zatím nejsou povoleny ani
   implementovány. Preflight ani planner nic neaplikují, nemění journal a
