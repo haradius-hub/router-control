@@ -234,7 +234,7 @@ class FirewallWatchdogStoreTests(unittest.TestCase):
                     directory, "journal.json",
                     expected_transaction_id="tx-store-001",
                     expected_state="ARMED", new_state="ROLLBACK_REQUIRED",
-                    reason="deadline_expired", now=1002.0,
+                    reason="deadline_expired", now=1101.0,
                     expected_uid=uid,
                 )
                 if final_state == "ROLLING_BACK":
@@ -243,7 +243,7 @@ class FirewallWatchdogStoreTests(unittest.TestCase):
                         expected_transaction_id="tx-store-001",
                         expected_state="ROLLBACK_REQUIRED",
                         new_state="ROLLING_BACK", reason="rollback_started",
-                        now=1003.0, expected_uid=uid,
+                        now=1102.0, expected_uid=uid,
                     )
 
     def test_locked_atomic_transition_updates_state(self):
@@ -520,7 +520,7 @@ class FirewallWatchdogStoreTests(unittest.TestCase):
                         expected_transaction_id="tx-store-001",
                         expected_state="ROLLBACK_REQUIRED",
                         new_state="ROLLING_BACK", reason="rollback_started",
-                        now=1002.0, expected_uid=uid,
+                        now=1102.0, expected_uid=uid,
                     )
                 stored = read_watchdog_journal(
                     directory, "journal.json", expected_uid=uid
