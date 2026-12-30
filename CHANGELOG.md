@@ -9,6 +9,7 @@
 - Read-only planner pro předchozí stav `absent` nyní vrací přesnou inertní delete-only dávku, kterou lze předat stejné check-only hranici jako atomickou obnovu stavu `owned`.
 - Rollback preflight nyní před úspěšným výsledkem spustí `nft -c -f -` nad přesnou dávkou a ověří návratový report; případná chyba nebo nejednoznačný výsledek preflight odmítne.
 - Debian Bookworm/nftables 1.0.6 namespace integrační test nyní ověřuje i delete-only dávku přes `nft -c`, bez aplikace a bez zásahu do hostitelského firewallu.
+- Integrační test po `nft -c` znovu načte ruleset a ověří, že vlastněná tabulka stále existuje; tím explicitně potvrzuje, že check-only nic neaplikoval.
 - Doplněny testy obou předchozích stavů, scope atomické dávky, fail-closed capture, nezměněného journalu a odmítnutí veřejných rollback přechodů.
 - **Rollback worker ani firewall apply stále nejsou implementované nebo povolené.** Plány jsou pouze inertní data; CI musí potvrdit aktuální změny a následovat budou izolované testy workeru.
 
