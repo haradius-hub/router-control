@@ -19,7 +19,11 @@ from lib.firewall_watchdog_store import (
 )
 from lib.firewall_zones_fingerprint import (
     FirewallFingerprintError,
-    capture_owned_table_fingerprint,
+    capture_nftables_ruleset,
+)
+from lib.firewall_rollback_plan import (
+    FirewallRollbackPlanError,
+    build_firewall_rollback_plan,
 )
 from lib.firewall_zones_snapshot import (
     FirewallSnapshotError,
@@ -105,21 +109,24 @@ def _verify_firewall_rollback_preflight_locked(
                 "Snapshot nepatří přesně této rollback transakci."
             )
 
-        live = capture_owned_table_fingerprint()
-        if (
-            live.get("schema") != evidence.get("schema")
-            or live.get("family") != evidence.get("family")
-            or live.get("table") != evidence.get("table")
-            or live.get("sha256") != evidence.get("sha256")
-            or live.get("object_count") != evidence.get("object_count")
-        ):
-            raise FirewallRollbackPreflightError(
-                "Živá spravovaná tabulka se změnila od post-apply evidence."
-            )
+        # The strict capture is read-only. The planner independently checks
+        # exact ownership and recomputes the target-table fingerprint.
+        ruleset = capture_nftables_ruleset()
+        plan = build_firewall_rollback_plan(
+            snapshot,
+            ruleset,
+            evidence,
+            transaction_id=transaction_id,
+            snapshot_id=snapshot_id,
+            boot_id=journal["boot_id"],
+        )
+
     except (
         WatchdogJournalStoreError,
         FirewallSnapshotError,
         FirewallFingerprintError,
+        FirewallRollbackPlanError,
+        RuntimeError,
     ) as exc:
         raise FirewallRollbackPreflightError(
             "Rollback preflight selhal; firewall nesmí být změněn."
@@ -131,7 +138,14 @@ def _verify_firewall_rollback_preflight_locked(
         "journal_state": journal["state"],
         "rollback_reason": journal["reason"],
         "prior_state": snapshot["prior_state"],
-        "live_fingerprint": live,
+        "live_fingerprint": {
+            "schema": evidence["schema"],
+            "family": evidence["family"],
+            "table": evidence["table"],
+            "sha256": plan["expected_current_sha256"],
+            "object_count": plan["expected_current_object_count"],
+        },
+        "restore_plan": plan,
         "journal_verified": True,
         "snapshot_verified": True,
         "fingerprint_verified": True,
@@ -140,7 +154,7 @@ def _verify_firewall_rollback_preflight_locked(
         "application_allowed": False,
         "nftables_mutated": False,
         "journal_changed": False,
-        "next_step": "build_read_only_plan",
+        "next_step": "worker_revalidation_required",
     }
 
 
