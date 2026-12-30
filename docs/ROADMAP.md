@@ -15,6 +15,7 @@ implementované, dokud nejsou výslovně označené jako hotové a ověřené.
 - Read-only rollback preflight nyní bezpečně načte journal a snapshot,
   ověří jejich transakční vazby, získá čerstvý nftables JSON ruleset a přes
   planner připraví inertní plán pro oba podporované předchozí stavy. Veřejné
+  Veřejné vytvoření journalu přijímá pouze čistý `PREPARED`; aktivní a rollbackové stavy vyžadují validovaný přechod.
   API journalu odmítá předčasné rollbackové přechody.
   Preflight znovu kontroluje i aktuální kernel boot ID a systémový čas proti důvodu rollbacku.
   Check-only nftables hranice ověřuje také přesnou delete-only dávku pro předchozí stav `absent`; stále ji pouze kontroluje, nikdy neaplikuje.
