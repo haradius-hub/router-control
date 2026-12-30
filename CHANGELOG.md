@@ -3,6 +3,7 @@
 - Rozšířen read-only rollback preflight: po ověření journalu, snapshotu, identity transakce a živého fingerprintu vytváří plán pro přesné odstranění dříve neexistující vlastněné tabulky nebo pro atomickou obnovu předchozí vlastní tabulky.
 - Přidán striktní read-only capture celého nftables JSON rulesetu pro opětovné ověření přes rollback planner; pevný příkaz `nft -j list ruleset`, bez shellu a bez mutace.
 - Veřejné API watchdog journalu nově odmítá přechody z `ROLLBACK_REQUIRED` a `ROLLING_BACK`; tyto kroky zůstanou vyhrazené budoucímu rollback workeru pod společným transakčním zámkem.
+- Snapshot decoder nyní odmítá duplicitní JSON klíče a nefinite číselné hodnoty; doplněny negativní testy proti nejednoznačnému uloženému důkazu.
 - Doplněny testy obou předchozích stavů, scope atomické dávky, fail-closed capture, nezměněného journalu a odmítnutí veřejných rollback přechodů.
 - **Rollback worker ani firewall apply stále nejsou implementované nebo povolené.** Plány jsou pouze inertní data; CI musí potvrdit aktuální změny a následovat budou izolované testy workeru.
 
