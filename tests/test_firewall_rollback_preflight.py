@@ -14,6 +14,7 @@ from lib.firewall_zones_ownership import OWNER_MARKER
 from lib.firewall_zones_fingerprint import fingerprint_owned_table
 from lib.firewall_rollback_preflight import (
     FirewallRollbackPreflightError,
+    _read_current_boot_id,
     verify_firewall_rollback_preflight,
 )
 from lib.firewall_nft_batch_check import FirewallNftCheckError
@@ -93,6 +94,21 @@ def journal(**overrides):
 
 
 class FirewallRollbackPreflightTests(unittest.TestCase):
+    def test_current_boot_id_reader_accepts_canonical_kernel_value(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, "boot_id")
+            with open(path, "w", encoding="ascii") as handle:
+                handle.write(BOOT + "\\n")
+            self.assertEqual(_read_current_boot_id(path), BOOT)
+
+    def test_current_boot_id_reader_rejects_invalid_value(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, "boot_id")
+            with open(path, "w", encoding="ascii") as handle:
+                handle.write("not-a-uuid\\n")
+            with self.assertRaises(FirewallRollbackPreflightError):
+                _read_current_boot_id(path)
+
     def _setup(self, root, uid, journal_overrides=None, prior_state="absent"):
         snapshots = os.path.join(root, "snapshots")
         watchdog = os.path.join(root, "watchdog")
