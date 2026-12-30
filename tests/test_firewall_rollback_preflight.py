@@ -192,6 +192,7 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
             )
             self.assertTrue(result["batch_check_verified"])
             self.assertTrue(result["rollback_preflight_verified"])
+            self.assertFalse(result["rollback_worker_ready"])
             self.assertTrue(result["journal_verified"])
             self.assertTrue(result["snapshot_verified"])
             self.assertTrue(result["fingerprint_verified"])
@@ -241,6 +242,7 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
             self.assertFalse(plan["application_allowed"])
             self.assertFalse(plan["rollback_allowed"])
             self.assertTrue(result["batch_check_verified"])
+            self.assertFalse(result["rollback_worker_ready"])
             self.assertFalse(result["nftables_mutated"])
 
     def test_changed_live_fingerprint_is_rejected(self):
