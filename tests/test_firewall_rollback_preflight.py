@@ -6,6 +6,8 @@ from unittest import mock
 from lib.firewall_transaction_lock import firewall_transaction_lock
 from lib.firewall_watchdog_store import write_watchdog_journal
 from lib.firewall_zones_snapshot import write_snapshot
+from lib.firewall_zones_ownership import OWNER_MARKER
+from lib.firewall_zones_fingerprint import fingerprint_owned_table
 from lib.firewall_rollback_preflight import (
     FirewallRollbackPreflightError,
     verify_firewall_rollback_preflight,
@@ -16,12 +18,25 @@ TX = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 SNAPSHOT_ID = f"snapshot-{TX}.json"
 LIVE = {
     "schema": 1, "family": "inet", "table": "router_control_zones",
-    "sha256": "a" * 64, "object_count": 3,
-    "application_allowed": False, "nftables_mutated": False,
 }
 EVIDENCE = {
     "schema": 1, "family": "inet", "table": "router_control_zones",
-    "sha256": "a" * 64, "object_count": 3,
+    **{key: fingerprint_owned_table({
+        "nftables": [
+            {"table": {"family": "inet", "name": "router_control_zones"}},
+            {"chain": {"family": "inet", "table": "router_control_zones",
+                       "name": "zone_forward"}},
+            {"rule": {"family": "inet", "table": "router_control_zones",
+                      "chain": "zone_forward", "comment": OWNER_MARKER,
+                      "expr": [
+                          {"match": {"left": {"ct": {"key": "state"}}, "op": "in",
+                                     "right": ["established", "related"]}},
+                          {"accept": None},
+                      ]}},
+            {"rule": {"family": "inet", "table": "router_control_zones",
+                      "chain": "zone_forward", "expr": [{"drop": None}]}},
+        ]
+    })[key] for key in ("schema", "family", "table", "sha256", "object_count")},
     "transaction_id": TX, "snapshot_id": SNAPSHOT_ID,
     "boot_id": BOOT, "journal_schema": 2,
 }
@@ -66,8 +81,23 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             snapshots, watchdog = self._setup(root, uid)
             with mock.patch("os.geteuid", return_value=uid), mock.patch(
-                "lib.firewall_rollback_preflight.capture_owned_table_fingerprint",
-                return_value=LIVE,
+                "lib.firewall_rollback_preflight.capture_nftables_ruleset",
+                return_value={
+                    "nftables": [
+                        {"table": {"family": "inet", "name": "router_control_zones"}},
+                        {"chain": {"family": "inet", "table": "router_control_zones",
+                                   "name": "zone_forward"}},
+                        {"rule": {"family": "inet", "table": "router_control_zones",
+                                  "chain": "zone_forward", "comment": OWNER_MARKER,
+                                  "expr": [
+                                      {"match": {"left": {"ct": {"key": "state"}}, "op": "in",
+                                                 "right": ["established", "related"]}},
+                                      {"accept": None},
+                                  ]}},
+                        {"rule": {"family": "inet", "table": "router_control_zones",
+                                  "chain": "zone_forward", "expr": [{"drop": None}]}},
+                    ]
+                },
             ) as capture:
                 result = verify_firewall_rollback_preflight(
                     snapshots, watchdog, transaction_id=TX, expected_uid=uid,
@@ -81,14 +111,32 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
             self.assertFalse(result["application_allowed"])
             self.assertFalse(result["nftables_mutated"])
             self.assertFalse(result["journal_changed"])
+            self.assertEqual(result["restore_plan"]["operation"], "remove_exact_owned_table")
+            self.assertFalse(result["restore_plan"]["application_allowed"])
+            self.assertFalse(result["restore_plan"]["rollback_allowed"])
 
     def test_changed_live_fingerprint_is_rejected(self):
         uid = os.geteuid()
         with tempfile.TemporaryDirectory() as root:
             snapshots, watchdog = self._setup(root, uid)
-            changed = dict(LIVE, sha256="f" * 64)
+            changed = {
+                "nftables": [
+                    {"table": {"family": "inet", "name": "router_control_zones"}},
+                    {"chain": {"family": "inet", "table": "router_control_zones",
+                               "name": "zone_forward"}},
+                    {"rule": {"family": "inet", "table": "router_control_zones",
+                              "chain": "zone_forward", "comment": OWNER_MARKER,
+                              "expr": [
+                                  {"match": {"left": {"ct": {"key": "state"}}, "op": "in",
+                                             "right": ["established", "related"]}},
+                                  {"accept": None},
+                              ]}},
+                    {"rule": {"family": "inet", "table": "router_control_zones",
+                              "chain": "zone_forward", "expr": [{"accept": None}]}},
+                ]
+            }
             with mock.patch("os.geteuid", return_value=uid), mock.patch(
-                "lib.firewall_rollback_preflight.capture_owned_table_fingerprint",
+                "lib.firewall_rollback_preflight.capture_nftables_ruleset",
                 return_value=changed,
             ):
                 with self.assertRaises(FirewallRollbackPreflightError):
@@ -102,7 +150,7 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
             with self.subTest(state=state), tempfile.TemporaryDirectory() as root:
                 snapshots, watchdog = self._setup(root, uid, {"state": state})
                 with mock.patch("os.geteuid", return_value=uid), mock.patch(
-                    "lib.firewall_rollback_preflight.capture_owned_table_fingerprint"
+                    "lib.firewall_rollback_preflight.capture_nftables_ruleset"
                 ) as capture:
                     with self.assertRaises(FirewallRollbackPreflightError):
                         verify_firewall_rollback_preflight(
@@ -142,7 +190,7 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
                 "lib.firewall_rollback_preflight.capture_owned_table_fingerprint",
                 side_effect=RuntimeError("simulated failure"),
             ):
-                with self.assertRaises(RuntimeError):
+                with self.assertRaises(FirewallRollbackPreflightError):
                     verify_firewall_rollback_preflight(
                         snapshots, watchdog, transaction_id=TX, expected_uid=uid,
                     )
