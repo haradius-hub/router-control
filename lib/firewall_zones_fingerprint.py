@@ -135,17 +135,15 @@ def fingerprint_owned_table(ruleset: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def capture_owned_table_fingerprint(
+def capture_nftables_ruleset(
     *,
     runner: Runner = subprocess.run,
     timeout: int = DEFAULT_CAPTURE_TIMEOUT,
 ) -> dict[str, Any]:
-    """Capture a fresh live ruleset with one fixed, read-only nftables command.
+    """Capture and strictly parse a fresh read-only nftables JSON ruleset.
 
-    The command is never shell-expanded and no nftables mutation command is
-    exposed. The complete ruleset is parsed strictly, then only the exactly
-    owned target table is fingerprinted. This helper does not arm a watchdog
-    or persist evidence.
+    The returned ruleset is untrusted input. Callers must still validate exact
+    ownership and scope before deriving any plan. No mutation command exists.
     """
     if type(timeout) is not int or not 1 <= timeout <= 60:
         raise FirewallFingerprintError("Časový limit capture musí být 1 až 60 sekund.")
@@ -191,4 +189,17 @@ def capture_owned_table_fingerprint(
         raise FirewallFingerprintError(
             "Příkaz nft nevrátil jednoznačný platný JSON."
         ) from exc
-    return fingerprint_owned_table(ruleset)
+    if not isinstance(ruleset, dict) or not isinstance(ruleset.get("nftables"), list):
+        raise FirewallFingerprintError("Výstup nftables nemá očekávanou strukturu rulesetu.")
+    return ruleset
+
+
+def capture_owned_table_fingerprint(
+    *,
+    runner: Runner = subprocess.run,
+    timeout: int = DEFAULT_CAPTURE_TIMEOUT,
+) -> dict[str, Any]:
+    """Capture a fresh ruleset and fingerprint only the exactly owned table."""
+    return fingerprint_owned_table(
+        capture_nftables_ruleset(runner=runner, timeout=timeout)
+    )
