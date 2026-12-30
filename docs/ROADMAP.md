@@ -21,6 +21,7 @@ implementované, dokud nejsou výslovně označené jako hotové a ověřené.
   Check-only nftables hranice ověřuje také přesnou delete-only dávku pro předchozí stav `absent`; stále ji pouze kontroluje, nikdy neaplikuje.
   Planner pro stav `absent` vrací přesně tuto inertní dávku, nikoli pouze obecný popis operace.
   Preflight před úspěchem ověří dávku přes `nft -c -f -` a fail-closed odmítne chybu či nejednoznačný výsledek.
+  Výsledek výslovně označuje `rollback_worker_ready=false`; worker zatím neexistuje.
   Izolovaný Debian Bookworm/nftables 1.0.6 namespace test ověřuje tuto dávku skutečným `nft -c`.
   Následné read-back ověřuje, že check-only tabulku nezměnil.
 - Snapshot decoder odmítá duplicitní JSON klíče a nefinite hodnoty, aby uložený důkaz nemohl mít více interpretací.
