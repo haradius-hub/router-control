@@ -128,6 +128,7 @@ def _verify_firewall_rollback_preflight_locked(
         if journal["reason"] == "deadline_expired":
             if (
                 current_boot_id != journal["boot_id"]
+                or journal["last_transition_at"] < journal["deadline_at"]
                 or current_time < journal["deadline_at"]
                 or current_time < journal["last_transition_at"]
             ):
