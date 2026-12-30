@@ -49,7 +49,9 @@ def check_rollback_batch(
 ) -> dict[str, object]:
     """Run nftables syntax/semantic check only; never apply the supplied batch.
 
-    The caller must obtain the batch from the strict internal restore planner.
+    The caller must obtain the batch from the strict internal rollback planner.
+    The only accepted forms are an exact owned-table replacement or the exact
+    single-table deletion required when the prior snapshot state was absent.
     This boundary rejects broad ruleset operations and uses a fixed argv,
     stdin-only input, bounded output and a short timeout.
     """
