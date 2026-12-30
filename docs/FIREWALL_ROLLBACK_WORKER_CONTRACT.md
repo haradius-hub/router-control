@@ -235,9 +235,10 @@ boot-change trigger really has a different current kernel boot ID.
 The verifier now also obtains a strict read-only `nft -j list ruleset`
 capture and invokes the existing rollback planner. It returns either a
 read-only exact-table removal plan (when the pre-transaction table was absent)
-or a strict atomic restore batch (when the prior table was owned). Both plan
-forms remain informational: no command is executed and both authorization
-flags remain false. Unit coverage includes both prior-state branches and
+or a strict atomic restore batch (when the prior table was owned). The
+check-only nftables boundary now accepts only the exact replacement form or a
+single exact delete-table command for the `absent` case. Both plan forms remain
+informational: no command is executed and both authorization flags remain false. Unit coverage includes both prior-state branches and
 proves that unrelated tables are not included in the restore batch.
 
 The public journal update API also refuses transitions out of
