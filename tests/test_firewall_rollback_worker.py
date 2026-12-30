@@ -54,7 +54,7 @@ class FirewallRollbackWorkerTests(unittest.TestCase):
         self.advance_progress = mock.patch(
             "lib.firewall_rollback_worker.advance_rollback_progress"
         )
-        self.create_progress.start()
+        self.create_progress_mock = self.create_progress.start()
         self.advance_progress.start()
         self.addCleanup(self.create_progress.stop)
         self.addCleanup(self.advance_progress.stop)
@@ -134,17 +134,15 @@ class FirewallRollbackWorkerTests(unittest.TestCase):
 
 
     def test_progress_creation_failure_prevents_preflight(self):
-        self.create_progress.stop()
-        with mock.patch(
-            "lib.firewall_rollback_worker.create_rollback_progress",
-            side_effect=FirewallRollbackProgressError("storage unavailable"),
-        ):
-            preflight = mock.Mock()
-            with self.assertRaises(FirewallRollbackWorkerError):
-                run_firewall_rollback_worker_check(
-                    "/snapshots", "/watchdog", transaction_id=TX,
-                    preflight=preflight,
-                )
+        self.create_progress_mock.side_effect = FirewallRollbackProgressError(
+            "storage unavailable"
+        )
+        preflight = mock.Mock()
+        with self.assertRaises(FirewallRollbackWorkerError):
+            run_firewall_rollback_worker_check(
+                "/snapshots", "/watchdog", transaction_id=TX,
+                preflight=preflight,
+            )
         preflight.assert_not_called()
         self.advance_progress.assert_not_called()
 
