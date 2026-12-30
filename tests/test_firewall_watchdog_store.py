@@ -444,6 +444,42 @@ class FirewallWatchdogStoreTests(unittest.TestCase):
                 self.assertEqual(stored["state"], state)
                 self.assertEqual(stored["reason"], current_reason)
 
+    def test_internal_locked_path_can_mark_verified_worker_start(self):
+        uid = os.geteuid()
+        evidence = {
+            "schema": 1, "family": "inet", "table": "router_control_zones",
+            "sha256": "f" * 64, "object_count": 3,
+            "transaction_id": "tx-store-001",
+            "snapshot_id": "snapshot-store-001",
+            "boot_id": BOOT, "journal_schema": 2,
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            os.chmod(directory, 0o700)
+            with mock.patch("os.geteuid", return_value=uid):
+                write_watchdog_journal(
+                    directory, "journal.json",
+                    journal(
+                        state="ROLLBACK_REQUIRED", reason="deadline_expired",
+                        last_transition_at=1001.0,
+                        fingerprint_evidence=evidence,
+                    ),
+                    expected_uid=uid,
+                )
+                with firewall_transaction_lock(directory, expected_uid=uid):
+                    updated = _update_watchdog_journal_with_transaction_lock_held(
+                        directory, "journal.json",
+                        expected_transaction_id="tx-store-001",
+                        expected_state="ROLLBACK_REQUIRED",
+                        new_state="ROLLING_BACK", reason="rollback_started",
+                        now=1002.0, expected_uid=uid,
+                    )
+                stored = read_watchdog_journal(
+                    directory, "journal.json", expected_uid=uid
+                )
+            self.assertEqual(updated["state"], "ROLLING_BACK")
+            self.assertEqual(stored["state"], "ROLLING_BACK")
+            self.assertEqual(stored["reason"], "rollback_started")
+
     def test_create_refuses_when_transaction_lock_is_held(self):
         uid = os.geteuid()
         with tempfile.TemporaryDirectory() as directory:
