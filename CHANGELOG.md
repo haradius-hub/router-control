@@ -402,3 +402,8 @@
 - Přísnější kontrola archivů před obnovou: odmítnutí cest mimo `etc/`, odkazů a speciálních souborů.
 - Linuxový balicí skript s kontrolou syntaxe, statickými testy, ověřením archivu a SHA-256.
 - Základní dokumentace, statické testy a GitHub Actions CI.
+
+### Firewall rollback check-only progress integration
+- Integrated durable `CHECK_STARTED`, `CHECK_ONLY_VERIFIED`, and `FAILED_LOCKED` records into the read-only rollback worker boundary.
+- Added fail-closed handling for progress-store failures before preflight, after successful verification, and while recording a failed preflight.
+- Clarified that interrupted attempts remain locked for manual handling; no automatic recovery or firewall mutation is enabled.
