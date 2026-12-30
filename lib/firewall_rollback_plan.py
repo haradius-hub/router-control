@@ -140,7 +140,7 @@ def build_firewall_rollback_plan(
         "operation": "remove_exact_owned_table",
         "expected_current_sha256": live["sha256"],
         "expected_current_object_count": live["object_count"],
-        "nftables_batch": f"delete table {TABLE_FAMILY} {TABLE_NAME}\\n",
+        "nftables_batch": f"delete table {TABLE_FAMILY} {TABLE_NAME}\n",
         "nftables_command": None,
         "application_allowed": False,
         "rollback_allowed": False,
