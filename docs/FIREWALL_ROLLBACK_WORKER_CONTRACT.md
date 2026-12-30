@@ -287,3 +287,24 @@ incomplete check evidence, transaction mismatch, unsupported journal state and
 preflight failure. The actual isolated service, durable progress record,
 crash recovery, idempotent resume and post-restore verification remain open
 gates. Firewall apply remains disabled.
+
+
+### Current implementation note – durable check-only progress storage
+
+`lib/firewall_rollback_progress.py` adds a separate durable progress store
+for worker-attempt evidence. Records are bound to canonical transaction and
+attempt UUIDs, protected by a SHA-256 integrity envelope, stored in the
+root-owned mode-0700 directory as mode-0600 files, and published atomically.
+Reads and compare-and-swap phase changes use the shared kernel transaction
+lock. Duplicate JSON keys, malformed records, checksum mismatches, symlinks,
+hard links, unexpected ownership/modes, oversized files and stale CAS inputs
+are rejected.
+
+The deliberately limited phase set is `CHECK_STARTED`,
+`CHECK_ONLY_VERIFIED`, and `FAILED_LOCKED`. There are no apply-started,
+apply-finished, rollback-started, rollback-completed or resume phases. The
+store is not yet integrated into the check-only wrapper and does not prove
+that a firewall operation happened. It cannot authorize nftables mutation,
+change the watchdog journal, or recover an interrupted rollback. The next
+gates remain worker integration, crash/concurrency tests, isolated service
+design and post-restore verification. Firewall apply remains disabled.
