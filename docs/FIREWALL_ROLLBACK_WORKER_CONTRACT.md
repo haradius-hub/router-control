@@ -302,9 +302,20 @@ are rejected.
 
 The deliberately limited phase set is `CHECK_STARTED`,
 `CHECK_ONLY_VERIFIED`, and `FAILED_LOCKED`. There are no apply-started,
-apply-finished, rollback-started, rollback-completed or resume phases. The
-store is not yet integrated into the check-only wrapper and does not prove
-that a firewall operation happened. It cannot authorize nftables mutation,
-change the watchdog journal, or recover an interrupted rollback. The next
-gates remain worker integration, crash/concurrency tests, isolated service
-design and post-restore verification. Firewall apply remains disabled.
+apply-finished, rollback-started, rollback-completed or resume phases.
+
+The store is integrated into the check-only wrapper. Each invocation first
+persists `CHECK_STARTED`; only a fully validated read-only preflight advances
+to `CHECK_ONLY_VERIFIED`. Any preflight or report-validation failure attempts
+to persist `FAILED_LOCKED`. If either progress write fails, the wrapper returns
+a fail-closed error. A surviving `CHECK_STARTED` record is intentionally not
+overwritten by a repeated attempt: automatic crash recovery and retry are not
+implemented.
+
+This progress record describes only the check attempt. It does not prove that
+a firewall operation happened and cannot authorize nftables mutation, change
+the watchdog journal, or recover an interrupted rollback. The worker remains
+an in-process check-only wrapper, not an isolated service. Remaining gates
+include explicit worker-level crash/concurrency tests, isolated service
+design, idempotent recovery and post-restore verification. Firewall apply
+remains disabled.
