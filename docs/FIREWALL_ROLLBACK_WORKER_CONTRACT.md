@@ -1,7 +1,7 @@
 # Firewall rollback worker contract
 
-**Status: design contract only. No rollback worker, nftables restore command, or
-firewall apply permission is implemented by this document.**
+**Status: check-only worker boundary implemented. No mutating rollback worker,
+nftables restore command, or firewall apply permission is enabled.**
 
 This document closes the design gap between the read-only watchdog checker and
 a future rollback worker. It is a prerequisite for implementation, not
@@ -269,3 +269,21 @@ inert restore batch as data, but never executes it. Unit tests cover both prior
 states, identity mismatch, changed fingerprints, unsupported states/reasons,
 trigger validation, and lock contention. This is not a rollback worker and
 does not change the implementation gates above.
+
+### Current implementation note – check-only worker boundary
+
+`lib/firewall_rollback_worker.py` now provides
+`run_firewall_rollback_worker_check()` as a narrow worker-facing boundary.
+It calls the read-only preflight, independently validates every required
+success/failure flag and the exact `nft -c -f -` result, and returns a reduced
+report. The generated restore batch is deliberately not returned. Invalid,
+incomplete, mismatched or mutation-claiming reports fail closed.
+
+The wrapper does not change the journal, transition to `ROLLING_BACK`, invoke
+nftables itself, create a systemd unit, or provide process/service isolation.
+Its name describes the future worker boundary, not a rollback-capable service.
+Unit tests cover the reduced report, rejected authorization/mutation flags,
+incomplete check evidence, transaction mismatch, unsupported journal state and
+preflight failure. The actual isolated service, durable progress record,
+crash recovery, idempotent resume and post-restore verification remain open
+gates. Firewall apply remains disabled.
