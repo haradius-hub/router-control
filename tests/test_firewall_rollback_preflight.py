@@ -301,6 +301,9 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
             ), mock.patch(
                 "lib.firewall_rollback_preflight.capture_nftables_ruleset",
                 return_value=live_ruleset(),
+            ), mock.patch(
+                "lib.firewall_rollback_preflight.check_rollback_batch",
+                return_value={"checked": True, "applied": False, "mutated": False},
             ):
                 result = verify_firewall_rollback_preflight(
                     snapshots, watchdog, transaction_id=TX, expected_uid=uid,
