@@ -16,11 +16,7 @@ from lib.firewall_rollback_preflight import (
 BOOT = "12345678-1234-5678-1234-567812345678"
 TX = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 SNAPSHOT_ID = f"snapshot-{TX}.json"
-LIVE = {
-    "schema": 1, "family": "inet", "table": "router_control_zones",
-}
 EVIDENCE = {
-    "schema": 1, "family": "inet", "table": "router_control_zones",
     **{key: fingerprint_owned_table({
         "nftables": [
             {"table": {"family": "inet", "name": "router_control_zones"}},
@@ -187,7 +183,7 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             snapshots, watchdog = self._setup(root, uid)
             with mock.patch("os.geteuid", return_value=uid), mock.patch(
-                "lib.firewall_rollback_preflight.capture_owned_table_fingerprint",
+                "lib.firewall_rollback_preflight.capture_nftables_ruleset",
                 side_effect=RuntimeError("simulated failure"),
             ):
                 with self.assertRaises(FirewallRollbackPreflightError):
