@@ -127,6 +127,9 @@ class FirewallRollbackWorkerTests(unittest.TestCase):
                 "/snapshots", "/watchdog", transaction_id=TX,
                 preflight=fail,
             )
+        self.assertEqual(
+            self.advance_progress.call_args.kwargs["new_phase"], "FAILED_LOCKED"
+        )
 
     def test_invalid_transaction_id_is_rejected_before_preflight(self):
         preflight = mock.Mock()
