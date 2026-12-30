@@ -246,6 +246,10 @@ Both plan forms remain informational: no command is applied and both
 authorization flags remain false. Unit coverage includes both prior-state branches and
 proves that unrelated tables are not included in the restore batch.
 
+The public journal creation API now accepts only a clean `PREPARED` record
+with no fingerprint evidence. Active and rollback states must be reached
+through validated transitions, not by creating a journal directly.
+
 The public journal update API also refuses transitions out of
 `ROLLBACK_REQUIRED` and `ROLLING_BACK`. Only the future worker/coordinator
 path holding the shared transaction lock may use the internal locked transition
