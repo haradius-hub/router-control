@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Přidán `lib/firewall_rollback_progress.py`: root-only, checksumově ověřované a atomicky zapisované progress záznamy svázané s UUID transakce a pokusu; změny používají společný transakční zámek a compare-and-swap.
+- Progress store zatím povoluje pouze `CHECK_STARTED`, `CHECK_ONLY_VERIFIED` a `FAILED_LOCKED`; neobsahuje žádnou fázi APPLY/ROLLBACK a není napojen na mutující worker. Doplněno 8 unit testů.
 - Přidán check-only worker boundary `lib/firewall_rollback_worker.py`: znovu validuje úplný výsledek preflightu a vrací pouze omezený report bez restore dávky.
 - Worker boundary odmítá neúplné důkazy, nesoulad transakce, neočekávaný journal state i jakýkoli report tvrdící mutaci nebo povolení aplikace; journal ani firewall nemění.
 - Doplněny unit testy bezpečného reportu a fail-closed odmítnutí chybných výsledků; dokumentace výslovně rozlišuje check-only boundary od skutečného izolovaného rollback workeru.
