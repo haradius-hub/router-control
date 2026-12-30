@@ -100,6 +100,16 @@ class FirewallSnapshotTests(unittest.TestCase):
         with self.assertRaises(FirewallSnapshotError):
             decode_snapshot(json.dumps(envelope).encode())
 
+    def test_duplicate_json_keys_are_rejected(self):
+        data = b'{"snapshot":{},"snapshot":{},"sha256":"bad"}'
+        with self.assertRaises(FirewallSnapshotError):
+            decode_snapshot(data)
+
+    def test_nonfinite_json_values_are_rejected(self):
+        data = b'{"snapshot":{"schema":NaN},"sha256":"bad"}'
+        with self.assertRaises(FirewallSnapshotError):
+            decode_snapshot(data)
+
     def test_wrong_digest_is_rejected(self):
         snapshot = build_firewall_snapshot(owned_ruleset(), transaction_id="tx-5")
         envelope = {"snapshot": snapshot, "sha256": "0" * 64}
