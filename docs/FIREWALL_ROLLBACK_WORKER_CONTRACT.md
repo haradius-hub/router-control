@@ -230,6 +230,14 @@ only `ROLLBACK_REQUIRED` with reason `deadline_expired` or `boot_changed`,
 and captures a fresh fingerprint of the exactly owned table. The live
 fingerprint must match the journal's post-apply evidence.
 
+The verifier now also obtains a strict read-only `nft -j list ruleset`
+capture and invokes the existing rollback planner. It returns either a
+read-only exact-table removal plan (when the pre-transaction table was absent)
+or a strict atomic restore batch (when the prior table was owned). Both plan
+forms remain informational: no command is executed and both authorization
+flags remain false. Unit coverage includes both prior-state branches and
+proves that unrelated tables are not included in the restore batch.
+
 This preflight deliberately rejects `PREPARED`, `ARMED`, `COMMITTED`,
 `ROLLING_BACK`, and terminal states. In particular, `ROLLING_BACK` is not
 resumable yet because there is no durable progress record proving an
