@@ -32,7 +32,7 @@ class FirewallNftBatchCheckTests(unittest.TestCase):
         self.assertEqual(calls[0][1]["timeout"], 10)
 
     def test_allows_exact_owned_table_removal_in_check_mode(self):
-        batch = "delete table inet router_control_zones\\n"
+        batch = "delete table inet router_control_zones\n"
         runner = mock.Mock(return_value=subprocess.CompletedProcess(
             ["nft", "-c", "-f", "-"], 0, "", ""
         ))
@@ -49,9 +49,9 @@ class FirewallNftBatchCheckTests(unittest.TestCase):
     def test_removal_form_rejects_any_additional_command(self):
         runner = mock.Mock()
         for batch in (
-            "delete table inet router_control_zones\\nflush ruleset\\n",
-            "delete table inet router_control_zones\\nadd table inet filter\\n",
-            "delete table inet router_control_zones\\n\\n",
+            "delete table inet router_control_zones\nflush ruleset\n",
+            "delete table inet router_control_zones\nadd table inet filter\n",
+            "delete table inet router_control_zones\n\n",
         ):
             with self.subTest(batch=batch):
                 with self.assertRaises(FirewallNftCheckError):
