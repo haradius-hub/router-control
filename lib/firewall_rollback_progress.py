@@ -269,7 +269,7 @@ def create_rollback_progress(
     """Create the initial check-only attempt record; never authorizes mutation."""
     _require_privilege(expected_uid)
     txid = _transaction_id(transaction_id)
-    attempt = _attempt_id(attempt_id or str(uuid.uuid4()))
+    attempt = _attempt_id(str(uuid.uuid4()) if attempt_id is None else attempt_id)
     record = {
         "schema": 1, "transaction_id": txid, "attempt_id": attempt,
         "phase": "CHECK_STARTED", "sequence": 0,
@@ -323,7 +323,9 @@ def advance_rollback_progress(
     txid = _transaction_id(transaction_id)
     attempt = _attempt_id(attempt_id)
     if (
-        expected_phase not in _ALLOWED_PHASES
+        not isinstance(expected_phase, str)
+        or expected_phase not in _ALLOWED_PHASES
+        or not isinstance(new_phase, str)
         or new_phase not in _ALLOWED_TRANSITIONS.get(expected_phase, frozenset())
         or type(expected_sequence) is not int
         or expected_sequence != 0
