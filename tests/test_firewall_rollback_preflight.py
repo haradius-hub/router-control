@@ -135,7 +135,7 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
             self.assertEqual(result["restore_plan"]["operation"], "remove_exact_owned_table")
             self.assertEqual(
                 result["restore_plan"]["nftables_batch"],
-                "delete table inet router_control_zones\\n",
+                "delete table inet router_control_zones\n",
             )
             self.assertFalse(result["rollback_allowed"])
             self.assertFalse(result["application_allowed"])
