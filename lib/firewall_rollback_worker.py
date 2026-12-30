@@ -9,7 +9,7 @@ from __future__ import annotations
 import uuid
 from typing import Any, Callable
 
-from lib.firewall_rollback_preflight import (
+from lib.firewall_rollback_progress import (\n    FirewallRollbackProgressError,\n    advance_rollback_progress,\n    create_rollback_progress,\n)\nfrom lib.firewall_rollback_preflight import (
     FirewallRollbackPreflightError,
     verify_firewall_rollback_preflight,
 )
@@ -113,6 +113,20 @@ def run_firewall_rollback_worker_check(
     txid = _validate_transaction_id(transaction_id)
     if type(expected_uid) is not int or expected_uid < 0:
         raise FirewallRollbackWorkerError("Neplatné UID rollback úložiště.")
+
+    attempt_id = str(uuid.uuid4())
+    try:
+        create_rollback_progress(
+            watchdog_directory,
+            transaction_id=txid,
+            attempt_id=attempt_id,
+            expected_uid=expected_uid,
+        )
+    except FirewallRollbackProgressError as exc:
+        raise FirewallRollbackWorkerError(
+            "Worker nemůže bezpečně založit trvalý záznam pokusu."
+        ) from exc
+
     try:
         report = preflight(
             snapshot_directory,
@@ -121,15 +135,43 @@ def run_firewall_rollback_worker_check(
             expected_uid=expected_uid,
         )
         verified = _validate_preflight_report(report, txid)
-    except FirewallRollbackWorkerError:
-        raise
-    except (FirewallRollbackPreflightError, RuntimeError, OSError, ValueError) as exc:
+    except Exception as exc:
+        try:
+            advance_rollback_progress(
+                watchdog_directory,
+                transaction_id=txid,
+                attempt_id=attempt_id,
+                expected_phase="CHECK_STARTED",
+                new_phase="FAILED_LOCKED",
+                expected_sequence=0,
+                expected_uid=expected_uid,
+            )
+        except FirewallRollbackProgressError as progress_exc:
+            raise FirewallRollbackWorkerError(
+                "Kontrola selhala a progress záznam nelze bezpečně uzavřít."
+            ) from progress_exc
         raise FirewallRollbackWorkerError(
             "Check-only worker odmítl pokračovat; firewall nebyl změněn."
         ) from exc
 
+    try:
+        advance_rollback_progress(
+            watchdog_directory,
+            transaction_id=txid,
+            attempt_id=attempt_id,
+            expected_phase="CHECK_STARTED",
+            new_phase="CHECK_ONLY_VERIFIED",
+            expected_sequence=0,
+            expected_uid=expected_uid,
+        )
+    except FirewallRollbackProgressError as exc:
+        raise FirewallRollbackWorkerError(
+            "Kontrola proběhla, ale její trvalý výsledek nelze bezpečně potvrdit."
+        ) from exc
     return {
         "transaction_id": txid,
+        "attempt_id": attempt_id,
+        "progress_phase": "CHECK_ONLY_VERIFIED",
         "worker_mode": "check_only",
         "preflight_verified": True,
         "journal_state": verified["journal_state"],
