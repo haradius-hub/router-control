@@ -405,6 +405,45 @@ class FirewallWatchdogStoreTests(unittest.TestCase):
                 self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
 
 
+    def test_public_api_rejects_rollback_worker_state_transitions(self):
+        uid = os.geteuid()
+        evidence = {
+            "schema": 1, "family": "inet", "table": "router_control_zones",
+            "sha256": "f" * 64, "object_count": 3,
+            "transaction_id": "tx-store-001",
+            "snapshot_id": "snapshot-store-001",
+            "boot_id": BOOT, "journal_schema": 2,
+        }
+        cases = (
+            ("ROLLBACK_REQUIRED", "deadline_expired", "ROLLING_BACK", "rollback_started"),
+            ("ROLLING_BACK", "rollback_started", "ROLLED_BACK", "rollback_verified"),
+        )
+        for state, current_reason, new_state, new_reason in cases:
+            with self.subTest(state=state), tempfile.TemporaryDirectory() as directory:
+                os.chmod(directory, 0o700)
+                with mock.patch("os.geteuid", return_value=uid):
+                    write_watchdog_journal(
+                        directory, "journal.json",
+                        journal(
+                            state=state, reason=current_reason,
+                            last_transition_at=1001.0,
+                            fingerprint_evidence=evidence,
+                        ),
+                        expected_uid=uid,
+                    )
+                    with self.assertRaises(WatchdogJournalStoreError):
+                        update_watchdog_journal(
+                            directory, "journal.json",
+                            expected_transaction_id="tx-store-001",
+                            expected_state=state, new_state=new_state,
+                            reason=new_reason, now=1002.0, expected_uid=uid,
+                        )
+                    stored = read_watchdog_journal(
+                        directory, "journal.json", expected_uid=uid
+                    )
+                self.assertEqual(stored["state"], state)
+                self.assertEqual(stored["reason"], current_reason)
+
     def test_create_refuses_when_transaction_lock_is_held(self):
         uid = os.geteuid()
         with tempfile.TemporaryDirectory() as directory:
