@@ -16,9 +16,39 @@ from lib.firewall_rollback_preflight import (
 BOOT = "12345678-1234-5678-1234-567812345678"
 TX = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 SNAPSHOT_ID = f"snapshot-{TX}.json"
-EVIDENCE = {
-    **{key: fingerprint_owned_table({
-        "nftables": [
+
+
+def live_ruleset():
+    return {"nftables": [
+        {"table": {"family": "inet", "name": "router_control_zones"}},
+        {"chain": {"family": "inet", "table": "router_control_zones",
+                   "name": "zone_forward"}},
+        {"rule": {"family": "inet", "table": "router_control_zones",
+                  "chain": "zone_forward", "comment": OWNER_MARKER,
+                  "expr": [
+                      {"match": {"left": {"ct": {"key": "state"}}, "op": "in",
+                                 "right": ["established", "related"]}},
+                      {"accept": None},
+                  ]}},
+        {"rule": {"family": "inet", "table": "router_control_zones",
+                  "chain": "zone_forward", "expr": [{"drop": None}]}},
+        {"table": {"family": "inet", "name": "filter"}},
+    ]}
+
+
+def evidence():
+    live = fingerprint_owned_table(live_ruleset())
+    return {
+        **{key: live[key] for key in ("schema", "family", "table", "sha256", "object_count")},
+        "transaction_id": TX, "snapshot_id": SNAPSHOT_ID,
+        "boot_id": BOOT, "journal_schema": 2,
+    }
+
+
+def snapshot(prior_state="absent"):
+    objects = []
+    if prior_state == "owned":
+        objects = [
             {"table": {"family": "inet", "name": "router_control_zones"}},
             {"chain": {"family": "inet", "table": "router_control_zones",
                        "name": "zone_forward"}},
@@ -32,17 +62,10 @@ EVIDENCE = {
             {"rule": {"family": "inet", "table": "router_control_zones",
                       "chain": "zone_forward", "expr": [{"drop": None}]}},
         ]
-    })[key] for key in ("schema", "family", "table", "sha256", "object_count")},
-    "transaction_id": TX, "snapshot_id": SNAPSHOT_ID,
-    "boot_id": BOOT, "journal_schema": 2,
-}
-
-
-def snapshot():
     return {
         "schema": 1, "transaction_id": TX, "captured_at": "1000.0",
         "family": "inet", "table": "router_control_zones",
-        "prior_state": "absent", "objects": [],
+        "prior_state": prior_state, "objects": objects,
     }
 
 
@@ -52,48 +75,35 @@ def journal(**overrides):
         "snapshot_id": SNAPSHOT_ID, "boot_id": BOOT,
         "created_at": 1000.0, "deadline_at": 1120.0,
         "last_transition_at": 1120.0, "reason": "deadline_expired",
-        "fingerprint_evidence": EVIDENCE,
+        "fingerprint_evidence": evidence(),
     }
     record.update(overrides)
     return record
 
 
 class FirewallRollbackPreflightTests(unittest.TestCase):
-    def _setup(self, root, uid, journal_overrides=None):
+    def _setup(self, root, uid, journal_overrides=None, prior_state="absent"):
         snapshots = os.path.join(root, "snapshots")
         watchdog = os.path.join(root, "watchdog")
         os.mkdir(snapshots, 0o700)
         os.mkdir(watchdog, 0o700)
         with mock.patch("os.geteuid", return_value=uid):
-            write_snapshot(snapshots, SNAPSHOT_ID, snapshot(), expected_uid=uid)
+            write_snapshot(
+                snapshots, SNAPSHOT_ID, snapshot(prior_state), expected_uid=uid
+            )
             write_watchdog_journal(
                 watchdog, "active.json",
                 journal(**(journal_overrides or {})), expected_uid=uid,
             )
         return snapshots, watchdog
 
-    def test_valid_preflight_reads_and_verifies_without_mutation(self):
+    def test_absent_prior_state_returns_read_only_removal_plan(self):
         uid = os.geteuid()
         with tempfile.TemporaryDirectory() as root:
             snapshots, watchdog = self._setup(root, uid)
             with mock.patch("os.geteuid", return_value=uid), mock.patch(
                 "lib.firewall_rollback_preflight.capture_nftables_ruleset",
-                return_value={
-                    "nftables": [
-                        {"table": {"family": "inet", "name": "router_control_zones"}},
-                        {"chain": {"family": "inet", "table": "router_control_zones",
-                                   "name": "zone_forward"}},
-                        {"rule": {"family": "inet", "table": "router_control_zones",
-                                  "chain": "zone_forward", "comment": OWNER_MARKER,
-                                  "expr": [
-                                      {"match": {"left": {"ct": {"key": "state"}}, "op": "in",
-                                                 "right": ["established", "related"]}},
-                                      {"accept": None},
-                                  ]}},
-                        {"rule": {"family": "inet", "table": "router_control_zones",
-                                  "chain": "zone_forward", "expr": [{"drop": None}]}},
-                    ]
-                },
+                return_value=live_ruleset(),
             ) as capture:
                 result = verify_firewall_rollback_preflight(
                     snapshots, watchdog, transaction_id=TX, expected_uid=uid,
@@ -103,34 +113,41 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
             self.assertTrue(result["journal_verified"])
             self.assertTrue(result["snapshot_verified"])
             self.assertTrue(result["fingerprint_verified"])
+            self.assertEqual(result["restore_plan"]["operation"], "remove_exact_owned_table")
             self.assertFalse(result["rollback_allowed"])
             self.assertFalse(result["application_allowed"])
             self.assertFalse(result["nftables_mutated"])
             self.assertFalse(result["journal_changed"])
-            self.assertEqual(result["restore_plan"]["operation"], "remove_exact_owned_table")
             self.assertFalse(result["restore_plan"]["application_allowed"])
             self.assertFalse(result["restore_plan"]["rollback_allowed"])
+
+    def test_owned_prior_state_returns_scoped_atomic_batch_without_applying(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog = self._setup(root, uid, prior_state="owned")
+            with mock.patch("os.geteuid", return_value=uid), mock.patch(
+                "lib.firewall_rollback_preflight.capture_nftables_ruleset",
+                return_value=live_ruleset(),
+            ):
+                result = verify_firewall_rollback_preflight(
+                    snapshots, watchdog, transaction_id=TX, expected_uid=uid,
+                )
+            plan = result["restore_plan"]
+            self.assertEqual(plan["operation"], "restore_exact_owned_table")
+            self.assertIn("delete table inet router_control_zones", plan["nftables_batch"])
+            self.assertIn("add table inet router_control_zones", plan["nftables_batch"])
+            self.assertNotIn("flush ruleset", plan["nftables_batch"])
+            self.assertNotIn("inet filter", plan["nftables_batch"])
+            self.assertFalse(plan["application_allowed"])
+            self.assertFalse(plan["rollback_allowed"])
+            self.assertFalse(result["nftables_mutated"])
 
     def test_changed_live_fingerprint_is_rejected(self):
         uid = os.geteuid()
         with tempfile.TemporaryDirectory() as root:
             snapshots, watchdog = self._setup(root, uid)
-            changed = {
-                "nftables": [
-                    {"table": {"family": "inet", "name": "router_control_zones"}},
-                    {"chain": {"family": "inet", "table": "router_control_zones",
-                               "name": "zone_forward"}},
-                    {"rule": {"family": "inet", "table": "router_control_zones",
-                              "chain": "zone_forward", "comment": OWNER_MARKER,
-                              "expr": [
-                                  {"match": {"left": {"ct": {"key": "state"}}, "op": "in",
-                                             "right": ["established", "related"]}},
-                                  {"accept": None},
-                              ]}},
-                    {"rule": {"family": "inet", "table": "router_control_zones",
-                              "chain": "zone_forward", "expr": [{"accept": None}]}},
-                ]
-            }
+            changed = live_ruleset()
+            changed["nftables"][3]["rule"]["expr"] = [{"accept": None}]
             with mock.patch("os.geteuid", return_value=uid), mock.patch(
                 "lib.firewall_rollback_preflight.capture_nftables_ruleset",
                 return_value=changed,
@@ -198,7 +215,7 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
             with mock.patch("os.geteuid", return_value=uid):
                 with firewall_transaction_lock(watchdog, expected_uid=uid):
                     with mock.patch(
-                        "lib.firewall_rollback_preflight.capture_owned_table_fingerprint"
+                        "lib.firewall_rollback_preflight.capture_nftables_ruleset"
                     ) as capture:
                         with self.assertRaises(FirewallRollbackPreflightError):
                             verify_firewall_rollback_preflight(
