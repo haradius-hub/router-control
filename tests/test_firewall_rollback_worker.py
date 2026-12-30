@@ -4,7 +4,7 @@ from __future__ import annotations
 import unittest
 from unittest import mock
 
-from lib.firewall_rollback_worker import (
+from lib.firewall_rollback_progress import FirewallRollbackProgressError\nfrom lib.firewall_rollback_worker import (
     FirewallRollbackWorkerError,
     run_firewall_rollback_worker_check,
 )
@@ -131,7 +131,54 @@ class FirewallRollbackWorkerTests(unittest.TestCase):
             self.advance_progress.call_args.kwargs["new_phase"], "FAILED_LOCKED"
         )
 
-    def test_invalid_transaction_id_is_rejected_before_preflight(self):
+
+    def test_progress_creation_failure_prevents_preflight(self):
+        self.create_progress.stop()
+        with mock.patch(
+            "lib.firewall_rollback_worker.create_rollback_progress",
+            side_effect=FirewallRollbackProgressError("storage unavailable"),
+        ):
+            preflight = mock.Mock()
+            with self.assertRaises(FirewallRollbackWorkerError):
+                run_firewall_rollback_worker_check(
+                    "/snapshots", "/watchdog", transaction_id=TX,
+                    preflight=preflight,
+                )
+        preflight.assert_not_called()
+        self.advance_progress.assert_not_called()
+
+    def test_successful_preflight_but_progress_commit_failure_fails_closed(self):
+        self.advance_progress.side_effect = FirewallRollbackProgressError(
+            "cannot persist verified phase"
+        )
+        preflight = mock.Mock(return_value=safe_preflight_report())
+        with self.assertRaises(FirewallRollbackWorkerError):
+            run_firewall_rollback_worker_check(
+                "/snapshots", "/watchdog", transaction_id=TX,
+                preflight=preflight,
+            )
+        preflight.assert_called_once()
+        self.assertEqual(
+            self.advance_progress.call_args.kwargs["new_phase"],
+            "CHECK_ONLY_VERIFIED",
+        )
+
+    def test_preflight_failure_and_failed_locked_persistence_fails_closed(self):
+        self.advance_progress.side_effect = FirewallRollbackProgressError(
+            "cannot persist failure phase"
+        )
+        preflight = mock.Mock(side_effect=RuntimeError("simulated preflight failure"))
+        with self.assertRaises(FirewallRollbackWorkerError):
+            run_firewall_rollback_worker_check(
+                "/snapshots", "/watchdog", transaction_id=TX,
+                preflight=preflight,
+            )
+        preflight.assert_called_once()
+        self.assertEqual(
+            self.advance_progress.call_args.kwargs["new_phase"],
+            "FAILED_LOCKED",
+        )
+\n    def test_invalid_transaction_id_is_rejected_before_preflight(self):
         preflight = mock.Mock()
         with self.assertRaises(FirewallRollbackWorkerError):
             run_firewall_rollback_worker_check(
