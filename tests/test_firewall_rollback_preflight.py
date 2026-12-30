@@ -98,14 +98,14 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             path = os.path.join(root, "boot_id")
             with open(path, "w", encoding="ascii") as handle:
-                handle.write(BOOT + "\\n")
+                handle.write(BOOT + "\n")
             self.assertEqual(_read_current_boot_id(path), BOOT)
 
     def test_current_boot_id_reader_rejects_invalid_value(self):
         with tempfile.TemporaryDirectory() as root:
             path = os.path.join(root, "boot_id")
             with open(path, "w", encoding="ascii") as handle:
-                handle.write("not-a-uuid\\n")
+                handle.write("not-a-uuid\n")
             with self.assertRaises(FirewallRollbackPreflightError):
                 _read_current_boot_id(path)
 
