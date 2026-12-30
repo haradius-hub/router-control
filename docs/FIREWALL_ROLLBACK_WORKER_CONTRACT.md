@@ -242,8 +242,9 @@ Bookworm/nftables 1.0.6 disposable namespace integration test checks this form
 with `nft -c` without applying it, then reads the ruleset again to prove the
 table remains present. The preflight also performs this check-only validation
 before reporting success and rejects an unexpected result shape.
-Both plan forms remain informational: no command is applied and both
-authorization flags remain false. Unit coverage includes both prior-state branches and
+Both plan forms remain informational: no command is applied, both
+authorization flags remain false, and the report explicitly sets
+`rollback_worker_ready=false`. Unit coverage includes both prior-state branches and
 proves that unrelated tables are not included in the restore batch.
 
 The public journal creation API now accepts only a clean `PREPARED` record
