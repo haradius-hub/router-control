@@ -209,6 +209,28 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
                         snapshots, watchdog, transaction_id=TX, expected_uid=uid,
                     )
 
+    def test_malformed_batch_check_result_fails_closed(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog = self._setup(root, uid)
+            with mock.patch("os.geteuid", return_value=uid), mock.patch(
+                "lib.firewall_rollback_preflight._read_current_boot_id",
+                return_value=BOOT,
+            ), mock.patch(
+                "lib.firewall_rollback_preflight._read_current_time",
+                return_value=1121.0,
+            ), mock.patch(
+                "lib.firewall_rollback_preflight.capture_nftables_ruleset",
+                return_value=live_ruleset(),
+            ), mock.patch(
+                "lib.firewall_rollback_preflight.check_rollback_batch",
+                return_value={"checked": True, "applied": False, "mutated": False},
+            ):
+                with self.assertRaises(FirewallRollbackPreflightError):
+                    verify_firewall_rollback_preflight(
+                        snapshots, watchdog, transaction_id=TX, expected_uid=uid,
+                    )
+
     def test_batch_check_failure_fails_closed(self):
         uid = os.geteuid()
         with tempfile.TemporaryDirectory() as root:
