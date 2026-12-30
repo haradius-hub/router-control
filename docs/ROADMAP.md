@@ -14,9 +14,10 @@ implementované, dokud nejsou výslovně označené jako hotové a ověřené.
 - Verze 0.5.32 přidala fail-closed filesystem kontrolu doplňků. Verze 0.5.34 přidává lokální SHA-256 manifest ověřovaný před načtením; není podepsaný a není sandboxem. Shellové doplňky se stále vykonávají s právy root a třetí strany zůstávají nepodporované.
 - Read-only rollback preflight nyní bezpečně načte journal a snapshot,
   ověří jejich transakční vazby, získá čerstvý nftables JSON ruleset a přes
-  planner připraví inertní plán pro oba podporované předchozí stavy. Veřejné
-  Veřejné vytvoření journalu přijímá pouze čistý `PREPARED`; aktivní a rollbackové stavy vyžadují validovaný přechod.
-  API journalu odmítá předčasné rollbackové přechody.
+  planner připraví inertní plán pro oba podporované předchozí stavy.
+  Veřejné vytvoření journalu přijímá pouze čistý `PREPARED`; aktivní a
+  rollbackové stavy vyžadují validovaný přechod. API journalu odmítá
+  předčasné rollbackové přechody.
   Preflight znovu kontroluje i aktuální kernel boot ID a systémový čas proti důvodu rollbacku.
   U deadline triggeru kontroluje také čas přechodu journalu, který nesmí předcházet deadlinu.
   Check-only nftables hranice ověřuje také přesnou delete-only dávku pro předchozí stav `absent`; stále ji pouze kontroluje, nikdy neaplikuje.
