@@ -4,7 +4,8 @@ from __future__ import annotations
 import unittest
 from unittest import mock
 
-from lib.firewall_rollback_progress import FirewallRollbackProgressError\nfrom lib.firewall_rollback_worker import (
+from lib.firewall_rollback_progress import FirewallRollbackProgressError
+from lib.firewall_rollback_worker import (
     FirewallRollbackWorkerError,
     run_firewall_rollback_worker_check,
 )
