@@ -1,11 +1,11 @@
 ## Unreleased
 
 - Přidán `lib/firewall_rollback_progress.py`: root-only, checksumově ověřované a atomicky zapisované progress záznamy svázané s UUID transakce a pokusu; změny používají společný transakční zámek a compare-and-swap.
-- Progress store zatím povoluje pouze `CHECK_STARTED`, `CHECK_ONLY_VERIFIED` a `FAILED_LOCKED`; neobsahuje žádnou fázi APPLY/ROLLBACK a není napojen na mutující worker. Doplněno 8 unit testů.
+- Progress store zatím povoluje pouze `CHECK_STARTED`, `CHECK_ONLY_VERIFIED` a `FAILED_LOCKED`; neobsahuje žádnou fázi APPLY/ROLLBACK. Check-only worker jej nyní používá: při zahájení založí záznam, při úspěchu jej uzavře jako `CHECK_ONLY_VERIFIED` a při chybě jako `FAILED_LOCKED`. Doplněno 8 testů úložiště a testy integrace workeru.
 - Přidán check-only worker boundary `lib/firewall_rollback_worker.py`: znovu validuje úplný výsledek preflightu a vrací pouze omezený report bez restore dávky.
 - Worker boundary odmítá neúplné důkazy, nesoulad transakce, neočekávaný journal state i jakýkoli report tvrdící mutaci nebo povolení aplikace; journal ani firewall nemění.
 - Doplněny unit testy bezpečného reportu a fail-closed odmítnutí chybných výsledků; dokumentace výslovně rozlišuje check-only boundary od skutečného izolovaného rollback workeru.
-- **Skutečný mutující worker, procesní/service izolace, durable progress, crash recovery a post-restore ověření stále chybí; firewall apply zůstává zakázán.**
+- **Skutečný mutující worker, procesní/service izolace, zotavení po pádu, idempotentní resume a post-restore ověření stále chybí; firewall apply zůstává zakázán.**
 - Rozšířen read-only rollback preflight: po ověření journalu, snapshotu, identity transakce a živého fingerprintu vytváří plán pro přesné odstranění dříve neexistující vlastněné tabulky nebo pro atomickou obnovu předchozí vlastní tabulky.
 - Preflight navíc znovu ověřuje důvod rollbacku proti aktuálnímu kernel boot ID a systémovému času; odmítne nevypršelý deadline nebo nepravdivý příznak změny bootu.
 - U deadline rollbacku navíc vyžaduje, aby i čas zaznamenaného přechodu journalu `ROLLBACK_REQUIRED` nebyl před samotným deadlinem.
