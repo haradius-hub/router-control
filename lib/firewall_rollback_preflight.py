@@ -27,6 +27,10 @@ from lib.firewall_rollback_plan import (
     FirewallRollbackPlanError,
     build_firewall_rollback_plan,
 )
+from lib.firewall_nft_batch_check import (
+    FirewallNftCheckError,
+    check_rollback_batch,
+)
 from lib.firewall_zones_snapshot import (
     FirewallSnapshotError,
     read_snapshot,
@@ -177,11 +181,15 @@ def _verify_firewall_rollback_preflight_locked(
             boot_id=journal["boot_id"],
         )
 
+        # nft -c validates syntax/semantics only; it never applies the batch.
+        batch_check = check_rollback_batch(plan["nftables_batch"])
+
     except (
         WatchdogJournalStoreError,
         FirewallSnapshotError,
         FirewallFingerprintError,
         FirewallRollbackPlanError,
+        FirewallNftCheckError,
         RuntimeError,
     ) as exc:
         raise FirewallRollbackPreflightError(
@@ -202,6 +210,10 @@ def _verify_firewall_rollback_preflight_locked(
             "object_count": plan["expected_current_object_count"],
         },
         "restore_plan": plan,
+        "batch_check": batch_check,
+        "batch_check_verified": bool(batch_check.get("checked")) and not bool(
+            batch_check.get("applied") or batch_check.get("mutated")
+        ),
         "journal_verified": True,
         "snapshot_verified": True,
         "fingerprint_verified": True,
