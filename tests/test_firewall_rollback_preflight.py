@@ -133,7 +133,7 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
                 )
             capture.assert_called_once_with()
             batch_check.assert_called_once_with(
-                "delete table inet router_control_zones\\n"
+                "delete table inet router_control_zones\n"
             )
             self.assertTrue(result["batch_check_verified"])
             self.assertTrue(result["rollback_preflight_verified"])
