@@ -238,6 +238,12 @@ forms remain informational: no command is executed and both authorization
 flags remain false. Unit coverage includes both prior-state branches and
 proves that unrelated tables are not included in the restore batch.
 
+The public journal update API also refuses transitions out of
+`ROLLBACK_REQUIRED` and `ROLLING_BACK`. Only the future worker/coordinator
+path holding the shared transaction lock may use the internal locked transition
+helper. This prevents a generic caller from marking rollback as started or
+verified before the worker has performed and checked the corresponding work.
+
 This preflight deliberately rejects `PREPARED`, `ARMED`, `COMMITTED`,
 `ROLLING_BACK`, and terminal states. In particular, `ROLLING_BACK` is not
 resumable yet because there is no durable progress record proving an
