@@ -118,6 +118,9 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
             target_reason = (journal_overrides or {}).get(
                 "reason", "deadline_expired"
             )
+            rollback_transition_time = (journal_overrides or {}).get(
+                "transition_time", 1121.0
+            )
             fingerprint = {
                 **{key: evidence()[key] for key in (
                     "schema", "family", "table", "sha256", "object_count"
@@ -149,7 +152,7 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
                             watchdog, "active.json",
                             expected_transaction_id=TX, expected_state="ARMED",
                             new_state="ROLLBACK_REQUIRED", reason=target_reason,
-                            now=1121.0, expected_uid=uid,
+                            now=rollback_transition_time, expected_uid=uid,
                         )
                         if target_state == "ROLLING_BACK":
                             _update_watchdog_journal_with_transaction_lock_held(
@@ -157,7 +160,7 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
                                 expected_transaction_id=TX,
                                 expected_state="ROLLBACK_REQUIRED",
                                 new_state="ROLLING_BACK",
-                                reason="rollback_started", now=1122.0,
+                                reason="rollback_started", now=rollback_transition_time + 1.0,
                                 expected_uid=uid,
                             )
         return snapshots, watchdog
@@ -335,6 +338,27 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
             ), mock.patch(
                 "lib.firewall_rollback_preflight._read_current_time",
                 return_value=1119.0,
+            ), mock.patch(
+                "lib.firewall_rollback_preflight.capture_nftables_ruleset"
+            ) as capture:
+                with self.assertRaises(FirewallRollbackPreflightError):
+                    verify_firewall_rollback_preflight(
+                        snapshots, watchdog, transaction_id=TX, expected_uid=uid,
+                    )
+                capture.assert_not_called()
+
+    def test_deadline_reason_rejects_journal_transition_before_deadline(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog = self._setup(
+                root, uid, {"transition_time": 1119.0}
+            )
+            with mock.patch("os.geteuid", return_value=uid), mock.patch(
+                "lib.firewall_rollback_preflight._read_current_boot_id",
+                return_value=BOOT,
+            ), mock.patch(
+                "lib.firewall_rollback_preflight._read_current_time",
+                return_value=1121.0,
             ), mock.patch(
                 "lib.firewall_rollback_preflight.capture_nftables_ruleset"
             ) as capture:
