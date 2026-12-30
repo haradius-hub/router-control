@@ -6,7 +6,10 @@ from unittest import mock
 from lib.firewall_transaction_lock import firewall_transaction_lock
 from lib.firewall_watchdog import WatchdogJournalError
 from lib.firewall_watchdog_check import check_watchdog_journal, main
-from lib.firewall_watchdog_store import write_watchdog_journal
+from lib.firewall_watchdog_store import (
+    _update_watchdog_journal_with_transaction_lock_held,
+    write_watchdog_journal,
+)
 
 BOOT = "12345678-1234-5678-1234-567812345678"
 
@@ -35,10 +38,34 @@ def journal(**overrides):
 
 class FirewallWatchdogCheckTests(unittest.TestCase):
     def _write(self, directory, uid, value=None):
+        record = value or journal()
+        prepared = dict(record)
+        prepared.update({
+            "state": "PREPARED",
+            "reason": "prepared",
+            "last_transition_at": record["created_at"],
+            "fingerprint_evidence": None,
+        })
+        evidence = record["fingerprint_evidence"]
+        fingerprint = {
+            **{key: evidence[key] for key in (
+                "schema", "family", "table", "sha256", "object_count"
+            )},
+            "application_allowed": False,
+            "nftables_mutated": False,
+        }
         with mock.patch("os.geteuid", return_value=uid):
             write_watchdog_journal(
-                directory, "journal.json", value or journal(), expected_uid=uid
+                directory, "journal.json", prepared, expected_uid=uid
             )
+            with firewall_transaction_lock(directory, expected_uid=uid):
+                _update_watchdog_journal_with_transaction_lock_held(
+                    directory, "journal.json",
+                    expected_transaction_id=record["transaction_id"],
+                    expected_state="PREPARED", new_state="ARMED",
+                    reason="armed", now=record["last_transition_at"],
+                    fingerprint=fingerprint, expected_uid=uid,
+                )
 
     def test_valid_journal_is_reported_read_only(self):
         uid = os.geteuid()
