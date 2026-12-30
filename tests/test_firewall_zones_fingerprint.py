@@ -1,8 +1,12 @@
+import json
+import subprocess
 import unittest
+from unittest import mock
 
 from lib.firewall_zones_fingerprint import (
     FirewallFingerprintError,
     fingerprint_owned_table,
+    capture_nftables_ruleset,
 )
 from lib.firewall_zones_ownership import OWNER_MARKER
 
@@ -28,6 +32,40 @@ def ruleset():
 
 
 class FirewallFingerprintTests(unittest.TestCase):
+    def test_capture_ruleset_uses_fixed_read_only_command(self):
+        completed = subprocess.CompletedProcess(
+            ["nft", "-j", "list", "ruleset"], 0, json.dumps(ruleset()), ""
+        )
+        runner = mock.Mock(return_value=completed)
+        captured = capture_nftables_ruleset(runner=runner)
+        self.assertEqual(captured, ruleset())
+        runner.assert_called_once_with(
+            ["nft", "-j", "list", "ruleset"],
+            capture_output=True, text=True, check=False, timeout=10,
+        )
+
+    def test_capture_ruleset_rejects_duplicate_json_keys(self):
+        completed = subprocess.CompletedProcess(
+            ["nft", "-j", "list", "ruleset"], 0,
+            '{"nftables":[],"nftables":[]}', "",
+        )
+        with self.assertRaises(FirewallFingerprintError):
+            capture_nftables_ruleset(runner=mock.Mock(return_value=completed))
+
+    def test_capture_ruleset_rejects_nonzero_exit(self):
+        completed = subprocess.CompletedProcess(
+            ["nft", "-j", "list", "ruleset"], 1, "", "permission denied"
+        )
+        with self.assertRaises(FirewallFingerprintError):
+            capture_nftables_ruleset(runner=mock.Mock(return_value=completed))
+
+    def test_capture_ruleset_rejects_invalid_top_level_shape(self):
+        completed = subprocess.CompletedProcess(
+            ["nft", "-j", "list", "ruleset"], 0, "[]", ""
+        )
+        with self.assertRaises(FirewallFingerprintError):
+            capture_nftables_ruleset(runner=mock.Mock(return_value=completed))
+
     def test_fingerprint_is_stable(self):
         self.assertEqual(
             fingerprint_owned_table(ruleset()),
