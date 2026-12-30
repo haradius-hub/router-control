@@ -68,18 +68,23 @@ def check_rollback_batch(
     lines = normalized.splitlines()
     if not lines or len(lines) > 2048:
         raise FirewallNftCheckError("Dávka obsahuje nepovolený počet řádků.")
-    # Accept only the exact table-replacement shape emitted by the internal
-    # restore batch builder. In particular, do not allow arbitrary set/map/
-    # element operations or a second chain/table hidden in later lines.
-    if (
-        lines[0].strip() != f"delete table {_TABLE}"
-        or len(lines) < 3
-        or lines[1].strip() != f"add table {_TABLE}"
-        or lines[2].strip() != _CHAIN
-        or any(not line.startswith(_RULE_PREFIX) for line in lines[3:])
-    ):
+    # Accept only the exact table-removal form for a previously absent table,
+    # or the exact table-replacement shape emitted by the restore batch builder.
+    # Neither form can address another table or introduce arbitrary commands.
+    remove_only = (
+        len(lines) == 1
+        and lines[0].strip() == f"delete table {_TABLE}"
+    )
+    replace_owned = (
+        len(lines) >= 3
+        and lines[0].strip() == f"delete table {_TABLE}"
+        and lines[1].strip() == f"add table {_TABLE}"
+        and lines[2].strip() == _CHAIN
+        and all(line.startswith(_RULE_PREFIX) for line in lines[3:])
+    )
+    if not (remove_only or replace_owned):
         raise FirewallNftCheckError(
-            "Dávka neodpovídá přesnému schématu obnovy vlastněné tabulky."
+            "Dávka neodpovídá přesnému schématu odstranění nebo obnovy vlastněné tabulky."
         )
     if any(not line.strip() for line in lines):
         raise FirewallNftCheckError("Dávka obsahuje prázdný příkaz.")
