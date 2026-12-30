@@ -149,7 +149,7 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
                             watchdog, "active.json",
                             expected_transaction_id=TX, expected_state="ARMED",
                             new_state="ROLLBACK_REQUIRED", reason=target_reason,
-                            now=1002.0, expected_uid=uid,
+                            now=1121.0, expected_uid=uid,
                         )
                         if target_state == "ROLLING_BACK":
                             _update_watchdog_journal_with_transaction_lock_held(
@@ -157,7 +157,7 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
                                 expected_transaction_id=TX,
                                 expected_state="ROLLBACK_REQUIRED",
                                 new_state="ROLLING_BACK",
-                                reason="rollback_started", now=1003.0,
+                                reason="rollback_started", now=1122.0,
                                 expected_uid=uid,
                             )
         return snapshots, watchdog
