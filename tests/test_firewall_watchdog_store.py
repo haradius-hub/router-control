@@ -480,10 +480,10 @@ class FirewallWatchdogStoreTests(unittest.TestCase):
             "boot_id": BOOT, "journal_schema": 2,
         }
         cases = (
-            ("ROLLBACK_REQUIRED", "deadline_expired", "ROLLING_BACK", "rollback_started"),
-            ("ROLLING_BACK", "rollback_started", "ROLLED_BACK", "rollback_verified"),
+            ("ROLLBACK_REQUIRED", "deadline_expired", "ROLLING_BACK", "rollback_started", 1102.0),
+            ("ROLLING_BACK", "rollback_started", "ROLLED_BACK", "rollback_verified", 1103.0),
         )
-        for state, current_reason, new_state, new_reason in cases:
+        for state, current_reason, new_state, new_reason, now in cases:
             with self.subTest(state=state), tempfile.TemporaryDirectory() as directory:
                 os.chmod(directory, 0o700)
                 self._create_rollback_fixture(directory, uid, state)
@@ -493,7 +493,7 @@ class FirewallWatchdogStoreTests(unittest.TestCase):
                             directory, "journal.json",
                             expected_transaction_id="tx-store-001",
                             expected_state=state, new_state=new_state,
-                            reason=new_reason, now=1002.0, expected_uid=uid,
+                            reason=new_reason, now=now, expected_uid=uid,
                         )
                     stored = read_watchdog_journal(
                         directory, "journal.json", expected_uid=uid
