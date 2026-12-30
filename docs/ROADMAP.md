@@ -16,6 +16,7 @@ implementované, dokud nejsou výslovně označené jako hotové a ověřené.
   ověří jejich transakční vazby, získá čerstvý nftables JSON ruleset a přes
   planner připraví inertní plán pro oba podporované předchozí stavy. Veřejné
   API journalu odmítá předčasné rollbackové přechody.
+  Preflight znovu kontroluje i aktuální kernel boot ID a systémový čas proti důvodu rollbacku.
 - Snapshot decoder odmítá duplicitní JSON klíče a nefinite hodnoty, aby uložený důkaz nemohl mít více interpretací.
 - Firewall apply a skutečný rollback worker zatím nejsou povoleny ani
   implementovány. Preflight ani planner nic neaplikují, nemění journal a
