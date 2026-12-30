@@ -5,6 +5,7 @@ from unittest import mock
 
 from lib.firewall_transaction_lock import firewall_transaction_lock
 from lib.firewall_watchdog_store import (
+    _update_watchdog_journal_with_transaction_lock_held,
     read_watchdog_journal,
     write_watchdog_journal,
 )
@@ -101,10 +102,64 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
             write_snapshot(
                 snapshots, SNAPSHOT_ID, snapshot(prior_state), expected_uid=uid
             )
+            # Public creation is PREPARED-only. Simulate the real locked
+            # lifecycle to reach the state requested by each preflight test.
             write_watchdog_journal(
                 watchdog, "active.json",
-                journal(**(journal_overrides or {})), expected_uid=uid,
+                journal(
+                    state="PREPARED", reason="prepared",
+                    last_transition_at=1000.0, fingerprint_evidence=None,
+                ),
+                expected_uid=uid,
             )
+            target_state = (journal_overrides or {}).get(
+                "state", "ROLLBACK_REQUIRED"
+            )
+            target_reason = (journal_overrides or {}).get(
+                "reason", "deadline_expired"
+            )
+            fingerprint = {
+                **{key: evidence()[key] for key in (
+                    "schema", "family", "table", "sha256", "object_count"
+                )},
+                "application_allowed": False,
+                "nftables_mutated": False,
+            }
+            if target_state != "PREPARED":
+                with firewall_transaction_lock(watchdog, expected_uid=uid):
+                    _update_watchdog_journal_with_transaction_lock_held(
+                        watchdog, "active.json",
+                        expected_transaction_id=TX,
+                        expected_state="PREPARED", new_state="ARMED",
+                        reason="armed", now=1001.0,
+                        fingerprint=fingerprint, expected_uid=uid,
+                    )
+                    if target_state == "ARMED":
+                        pass
+                    elif target_state == "COMMITTED":
+                        _update_watchdog_journal_with_transaction_lock_held(
+                            watchdog, "active.json",
+                            expected_transaction_id=TX,
+                            expected_state="ARMED", new_state="COMMITTED",
+                            reason="confirmed", now=1002.0,
+                            expected_uid=uid,
+                        )
+                    else:
+                        _update_watchdog_journal_with_transaction_lock_held(
+                            watchdog, "active.json",
+                            expected_transaction_id=TX, expected_state="ARMED",
+                            new_state="ROLLBACK_REQUIRED", reason=target_reason,
+                            now=1002.0, expected_uid=uid,
+                        )
+                        if target_state == "ROLLING_BACK":
+                            _update_watchdog_journal_with_transaction_lock_held(
+                                watchdog, "active.json",
+                                expected_transaction_id=TX,
+                                expected_state="ROLLBACK_REQUIRED",
+                                new_state="ROLLING_BACK",
+                                reason="rollback_started", now=1003.0,
+                                expected_uid=uid,
+                            )
         return snapshots, watchdog
 
     def test_absent_prior_state_returns_read_only_removal_plan(self):
