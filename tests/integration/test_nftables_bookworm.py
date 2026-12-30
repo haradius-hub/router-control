@@ -145,7 +145,7 @@ def main() -> int:
     # Check-only validation of the exact removal form for a prior absent
     # state. This invokes nft -c only and leaves the isolated table untouched.
     removal_check = check_rollback_batch(
-        "delete table inet router_control_zones\\n"
+        "delete table inet router_control_zones\n"
     )
     if not removal_check.get("checked") or removal_check.get("applied") or removal_check.get("mutated"):
         raise AssertionError("Delete-only nftables check did not remain check-only.")
