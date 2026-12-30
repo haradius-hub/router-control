@@ -284,9 +284,9 @@ nftables itself, create a systemd unit, or provide process/service isolation.
 Its name describes the future worker boundary, not a rollback-capable service.
 Unit tests cover the reduced report, rejected authorization/mutation flags,
 incomplete check evidence, transaction mismatch, unsupported journal state and
-preflight failure. The actual isolated service, durable progress record,
-crash recovery, idempotent resume and post-restore verification remain open
-gates. Firewall apply remains disabled.
+preflight failure. The actual isolated service, crash-recovery protocol, idempotent resume and
+post-restore verification remain open gates. Durable check-only attempt
+progress is now implemented separately; it is not rollback recovery. Firewall apply remains disabled.
 
 
 ### Current implementation note – durable check-only progress storage
