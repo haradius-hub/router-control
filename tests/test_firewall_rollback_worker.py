@@ -68,7 +68,10 @@ class FirewallRollbackWorkerTests(unittest.TestCase):
             "/snapshots", "/watchdog",
             transaction_id=TX, expected_uid=1000,
         )
-        self.assertEqual(result["worker_mode"], "check_only")\n        self.assertEqual(result["progress_phase"], "CHECK_ONLY_VERIFIED")\n        self.assertIn("attempt_id", result)\n        self.advance_progress.return_value = None\n        self.assertEqual(self.advance_progress.call_args.kwargs["new_phase"], "CHECK_ONLY_VERIFIED")
+        self.assertEqual(result["worker_mode"], "check_only")
+        self.assertEqual(result["progress_phase"], "CHECK_ONLY_VERIFIED")
+        self.assertIn("attempt_id", result)
+        self.assertEqual(self.advance_progress.call_args.kwargs["new_phase"], "CHECK_ONLY_VERIFIED")
         self.assertTrue(result["preflight_verified"])
         self.assertTrue(result["nftables_check_verified"])
         self.assertFalse(result["journal_changed"])
