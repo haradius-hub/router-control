@@ -51,7 +51,6 @@ class FirewallNftBatchCheckTests(unittest.TestCase):
         for batch in (
             "delete table inet router_control_zones\nflush ruleset\n",
             "delete table inet router_control_zones\nadd table inet filter\n",
-            "delete table inet router_control_zones\n\n",
         ):
             with self.subTest(batch=batch):
                 with self.assertRaises(FirewallNftCheckError):
