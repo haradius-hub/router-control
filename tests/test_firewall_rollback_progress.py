@@ -1,0 +1,163 @@
+"""Tests for durable, non-authorizing rollback progress evidence."""
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import unittest
+from unittest import mock
+
+from lib.firewall_rollback_progress import (
+    FirewallRollbackProgressError,
+    advance_rollback_progress,
+    create_rollback_progress,
+    read_rollback_progress,
+)
+
+TX = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+ATTEMPT = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+
+
+class FirewallRollbackProgressTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.directory = os.path.join(self.temp.name, "watchdog")
+        os.mkdir(self.directory, 0o700)
+        self.uid = os.geteuid()
+        self.privilege = mock.patch("os.geteuid", return_value=self.uid)
+        self.privilege.start()
+        self.addCleanup(self.privilege.stop)
+
+    def test_create_and_read_check_started_record(self):
+        created = create_rollback_progress(
+            self.directory, transaction_id=TX, attempt_id=ATTEMPT,
+            expected_uid=self.uid,
+        )
+        self.assertEqual(created["phase"], "CHECK_STARTED")
+        self.assertEqual(created["sequence"], 0)
+        self.assertEqual(
+            read_rollback_progress(
+                self.directory, transaction_id=TX, expected_uid=self.uid
+            ),
+            created,
+        )
+        path = os.path.join(self.directory, f"rollback-progress-{TX}.json")
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+
+    def test_create_is_create_only(self):
+        create_rollback_progress(
+            self.directory, transaction_id=TX, attempt_id=ATTEMPT,
+            expected_uid=self.uid,
+        )
+        with self.assertRaises(FirewallRollbackProgressError):
+            create_rollback_progress(
+                self.directory, transaction_id=TX, expected_uid=self.uid
+            )
+
+    def test_check_only_verified_is_durable_terminal_phase(self):
+        create_rollback_progress(
+            self.directory, transaction_id=TX, attempt_id=ATTEMPT,
+            expected_uid=self.uid,
+        )
+        updated = advance_rollback_progress(
+            self.directory, transaction_id=TX, attempt_id=ATTEMPT,
+            expected_phase="CHECK_STARTED", new_phase="CHECK_ONLY_VERIFIED",
+            expected_sequence=0, expected_uid=self.uid,
+        )
+        self.assertEqual(updated["phase"], "CHECK_ONLY_VERIFIED")
+        self.assertEqual(updated["sequence"], 1)
+        self.assertEqual(
+            read_rollback_progress(
+                self.directory, transaction_id=TX, expected_uid=self.uid
+            ),
+            updated,
+        )
+        with self.assertRaises(FirewallRollbackProgressError):
+            advance_rollback_progress(
+                self.directory, transaction_id=TX, attempt_id=ATTEMPT,
+                expected_phase="CHECK_ONLY_VERIFIED", new_phase="FAILED_LOCKED",
+                expected_sequence=1, expected_uid=self.uid,
+            )
+
+    def test_failed_locked_is_terminal(self):
+        create_rollback_progress(
+            self.directory, transaction_id=TX, attempt_id=ATTEMPT,
+            expected_uid=self.uid,
+        )
+        result = advance_rollback_progress(
+            self.directory, transaction_id=TX, attempt_id=ATTEMPT,
+            expected_phase="CHECK_STARTED", new_phase="FAILED_LOCKED",
+            expected_sequence=0, expected_uid=self.uid,
+        )
+        self.assertEqual(result["phase"], "FAILED_LOCKED")
+
+    def test_compare_and_swap_rejects_wrong_attempt_or_stale_sequence(self):
+        create_rollback_progress(
+            self.directory, transaction_id=TX, attempt_id=ATTEMPT,
+            expected_uid=self.uid,
+        )
+        with self.assertRaises(FirewallRollbackProgressError):
+            advance_rollback_progress(
+                self.directory, transaction_id=TX,
+                attempt_id="cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+                expected_phase="CHECK_STARTED", new_phase="CHECK_ONLY_VERIFIED",
+                expected_sequence=0, expected_uid=self.uid,
+            )
+        with self.assertRaises(FirewallRollbackProgressError):
+            advance_rollback_progress(
+                self.directory, transaction_id=TX, attempt_id=ATTEMPT,
+                expected_phase="CHECK_STARTED", new_phase="CHECK_ONLY_VERIFIED",
+                expected_sequence=1, expected_uid=self.uid,
+            )
+
+    def test_record_tampering_is_detected(self):
+        create_rollback_progress(
+            self.directory, transaction_id=TX, attempt_id=ATTEMPT,
+            expected_uid=self.uid,
+        )
+        path = os.path.join(self.directory, f"rollback-progress-{TX}.json")
+        with open(path, "r+", encoding="utf-8") as handle:
+            envelope = json.load(handle)
+            envelope["record"]["phase"] = "CHECK_ONLY_VERIFIED"
+            handle.seek(0)
+            json.dump(envelope, handle)
+            handle.truncate()
+        with self.assertRaises(FirewallRollbackProgressError):
+            read_rollback_progress(
+                self.directory, transaction_id=TX, expected_uid=self.uid
+            )
+
+    def test_symlink_progress_file_is_rejected(self):
+        path = os.path.join(self.directory, f"rollback-progress-{TX}.json")
+        target = os.path.join(self.temp.name, "target")
+        with open(target, "w", encoding="utf-8") as handle:
+            handle.write("{}")
+        os.symlink(target, path)
+        with self.assertRaises(FirewallRollbackProgressError):
+            read_rollback_progress(
+                self.directory, transaction_id=TX, expected_uid=self.uid
+            )
+
+    def test_apply_capable_or_unknown_phase_is_not_accepted(self):
+        for phase in ("APPLY_STARTED", "APPLY_FINISHED", "ROLLBACK_VERIFIED"):
+            record = {
+                "schema": 1, "transaction_id": TX, "attempt_id": ATTEMPT,
+                "phase": phase, "sequence": 1,
+            }
+            path = os.path.join(self.directory, f"rollback-progress-{TX}.json")
+            envelope = {
+                "record": record,
+                "sha256": "0" * 64,
+            }
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump(envelope, handle)
+            with self.assertRaises(FirewallRollbackProgressError):
+                read_rollback_progress(
+                    self.directory, transaction_id=TX, expected_uid=self.uid
+                )
+            os.unlink(path)
+
+
+if __name__ == "__main__":
+    unittest.main()
