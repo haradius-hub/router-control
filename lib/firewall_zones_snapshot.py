@@ -29,6 +29,19 @@ class FirewallSnapshotError(RuntimeError):
     """Snapshot data or its secure storage cannot be trusted."""
 
 
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise FirewallSnapshotError("Snapshot obsahuje duplicitní JSON klíč.")
+        result[key] = value
+    return result
+
+
+def _reject_nonfinite(value: str) -> None:
+    raise FirewallSnapshotError("Snapshot obsahuje nepovolenou číselnou hodnotu.")
+
+
 def _canonical_json(value: Any) -> bytes:
     try:
         return json.dumps(
@@ -184,8 +197,14 @@ def decode_snapshot(data: bytes) -> dict[str, Any]:
     if not isinstance(data, bytes) or len(data) > MAX_SNAPSHOT_BYTES:
         raise FirewallSnapshotError("Snapshot je neplatný nebo příliš velký.")
     try:
-        envelope = json.loads(data.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        envelope = json.loads(
+            data.decode("utf-8"),
+            object_pairs_hook=_reject_duplicate_keys,
+            parse_constant=_reject_nonfinite,
+        )
+    except (
+        UnicodeDecodeError, json.JSONDecodeError, FirewallSnapshotError
+    ) as exc:
         raise FirewallSnapshotError("Snapshot není platný UTF-8 JSON.") from exc
     if not isinstance(envelope, dict) or set(envelope) != {"snapshot", "sha256"}:
         raise FirewallSnapshotError("Snapshot obálka nemá očekávaná pole.")
