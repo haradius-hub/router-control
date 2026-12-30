@@ -143,6 +143,15 @@ def _write_watchdog_journal_with_transaction_lock_held(
             "Journal smí zapisovat pouze očekávaný privilegovaný účet."
         )
     _validate_filename(filename)
+    if (
+        not isinstance(journal, dict)
+        or journal.get("state") != "PREPARED"
+        or journal.get("reason") != "prepared"
+        or journal.get("fingerprint_evidence") is not None
+    ):
+        raise WatchdogJournalStoreError(
+            "Nový watchdog journal lze vytvořit pouze ve stavu PREPARED bez fingerprint evidence."
+        )
     data = encode_watchdog_journal(journal)
     directory_fd = _open_secure_directory(directory, expected_uid)
     temporary = f".router-control-journal-{uuid.uuid4().hex}.tmp"
