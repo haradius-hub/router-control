@@ -239,8 +239,9 @@ or a strict atomic restore batch (when the prior table was owned). The
 check-only nftables boundary now accepts only the exact replacement form or a
 single exact delete-table command for the `absent` case. The Debian
 Bookworm/nftables 1.0.6 disposable namespace integration test checks this form
-with `nft -c` without applying it. The preflight also performs this check-only
-validation before reporting success and rejects an unexpected result shape.
+with `nft -c` without applying it, then reads the ruleset again to prove the
+table remains present. The preflight also performs this check-only validation
+before reporting success and rejects an unexpected result shape.
 Both plan forms remain informational: no command is applied and both
 authorization flags remain false. Unit coverage includes both prior-state branches and
 proves that unrelated tables are not included in the restore batch.
