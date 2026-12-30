@@ -193,6 +193,7 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
             self.assertTrue(result["batch_check_verified"])
             self.assertTrue(result["rollback_preflight_verified"])
             self.assertFalse(result["rollback_worker_ready"])
+            self.assertEqual(result["next_step"], "implement_isolated_worker")
             self.assertTrue(result["journal_verified"])
             self.assertTrue(result["snapshot_verified"])
             self.assertTrue(result["fingerprint_verified"])
