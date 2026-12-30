@@ -41,6 +41,23 @@ def safe_preflight_report():
 
 
 class FirewallRollbackWorkerTests(unittest.TestCase):
+    def setUp(self):
+        self.create_progress = mock.patch(
+            "lib.firewall_rollback_worker.create_rollback_progress",
+            return_value={
+                "schema": 1, "transaction_id": TX,
+                "attempt_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                "phase": "CHECK_STARTED", "sequence": 0,
+            },
+        )
+        self.advance_progress = mock.patch(
+            "lib.firewall_rollback_worker.advance_rollback_progress"
+        )
+        self.create_progress.start()
+        self.advance_progress.start()
+        self.addCleanup(self.create_progress.stop)
+        self.addCleanup(self.advance_progress.stop)
+
     def test_returns_reduced_check_only_report(self):
         preflight = mock.Mock(return_value=safe_preflight_report())
         result = run_firewall_rollback_worker_check(
@@ -51,7 +68,7 @@ class FirewallRollbackWorkerTests(unittest.TestCase):
             "/snapshots", "/watchdog",
             transaction_id=TX, expected_uid=1000,
         )
-        self.assertEqual(result["worker_mode"], "check_only")
+        self.assertEqual(result["worker_mode"], "check_only")\n        self.assertEqual(result["progress_phase"], "CHECK_ONLY_VERIFIED")\n        self.assertIn("attempt_id", result)\n        self.advance_progress.return_value = None\n        self.assertEqual(self.advance_progress.call_args.kwargs["new_phase"], "CHECK_ONLY_VERIFIED")
         self.assertTrue(result["preflight_verified"])
         self.assertTrue(result["nftables_check_verified"])
         self.assertFalse(result["journal_changed"])
