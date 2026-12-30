@@ -230,8 +230,9 @@ only `ROLLBACK_REQUIRED` with reason `deadline_expired` or `boot_changed`,
 and captures a fresh fingerprint of the exactly owned table. The live
 fingerprint must match the journal's post-apply evidence. It independently
 checks that a deadline trigger is actually expired on the same boot, that
-the journal transition timestamp is not earlier than the deadline, or that a
-boot-change trigger really has a different current kernel boot ID.
+the journal transition timestamp is not earlier than the deadline and the
+current clock has not moved behind that transition, or that a boot-change
+trigger really has a different current kernel boot ID.
 
 The verifier now also obtains a strict read-only `nft -j list ruleset`
 capture and invokes the existing rollback planner. It returns either a
