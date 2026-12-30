@@ -344,6 +344,25 @@ class FirewallRollbackPreflightTests(unittest.TestCase):
                     )
                 capture.assert_not_called()
 
+    def test_deadline_reason_rejects_clock_before_journal_transition(self):
+        uid = os.geteuid()
+        with tempfile.TemporaryDirectory() as root:
+            snapshots, watchdog = self._setup(root, uid)
+            with mock.patch("os.geteuid", return_value=uid), mock.patch(
+                "lib.firewall_rollback_preflight._read_current_boot_id",
+                return_value=BOOT,
+            ), mock.patch(
+                "lib.firewall_rollback_preflight._read_current_time",
+                return_value=1120.5,
+            ), mock.patch(
+                "lib.firewall_rollback_preflight.capture_nftables_ruleset"
+            ) as capture:
+                with self.assertRaises(FirewallRollbackPreflightError):
+                    verify_firewall_rollback_preflight(
+                        snapshots, watchdog, transaction_id=TX, expected_uid=uid,
+                    )
+                capture.assert_not_called()
+
     def test_boot_changed_reason_requires_a_different_current_boot(self):
         uid = os.geteuid()
         with tempfile.TemporaryDirectory() as root:
