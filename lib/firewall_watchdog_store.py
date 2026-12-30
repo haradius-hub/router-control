@@ -491,6 +491,11 @@ def update_watchdog_journal(
             "Přechod do ARMED smí provést pouze transakční koordinátor "
             "po ověření watchdog rollback workeru a čerstvého live fingerprintu."
         )
+    if expected_state in {"ROLLBACK_REQUIRED", "ROLLING_BACK"}:
+        raise WatchdogJournalStoreError(
+            "Rollbackové přechody smí provádět pouze ověřený rollback worker "
+            "pod společným transakčním zámkem."
+        )
     try:
         with firewall_transaction_lock(directory, expected_uid=expected_uid):
             return _update_watchdog_journal_with_transaction_lock_held(
