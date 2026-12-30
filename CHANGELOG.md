@@ -4,6 +4,7 @@
 - Preflight navíc znovu ověřuje důvod rollbacku proti aktuálnímu kernel boot ID a systémovému času; odmítne nevypršelý deadline nebo nepravdivý příznak změny bootu.
 - Přidán striktní read-only capture celého nftables JSON rulesetu pro opětovné ověření přes rollback planner; pevný příkaz `nft -j list ruleset`, bez shellu a bez mutace.
 - Veřejné API watchdog journalu nově odmítá přechody z `ROLLBACK_REQUIRED` a `ROLLING_BACK`; tyto kroky zůstanou vyhrazené budoucímu rollback workeru pod společným transakčním zámkem.
+- Vytvoření watchdog journalu je nyní omezeno výhradně na čistý stav `PREPARED` bez fingerprint evidence; rollbackové a aktivní stavy lze dosáhnout pouze validovanými stavovými přechody.
 - Snapshot decoder nyní odmítá duplicitní JSON klíče a nefinite číselné hodnoty; doplněny negativní testy proti nejednoznačnému uloženému důkazu.
 - Check-only hranice nftables nově přijímá i jediný přesný příkaz `delete table inet router_control_zones` pro scénář, kdy tabulka před transakcí neexistovala; jakýkoli další příkaz je odmítnut.
 - Read-only planner pro předchozí stav `absent` nyní vrací přesnou inertní delete-only dávku, kterou lze předat stejné check-only hranici jako atomickou obnovu stavu `owned`.
