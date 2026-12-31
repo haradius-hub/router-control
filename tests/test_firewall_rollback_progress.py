@@ -4,7 +4,9 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from unittest import mock
 
 from lib.firewall_rollback_progress import (
@@ -110,6 +112,37 @@ class FirewallRollbackProgressTests(unittest.TestCase):
                 expected_phase="CHECK_STARTED", new_phase="CHECK_ONLY_VERIFIED",
                 expected_sequence=1, expected_uid=self.uid,
             )
+
+
+    def test_concurrent_compare_and_swap_allows_only_one_transition(self):
+        create_rollback_progress(
+            self.directory, transaction_id=TX, attempt_id=ATTEMPT,
+            expected_uid=self.uid,
+        )
+        barrier = threading.Barrier(2)
+
+        def advance():
+            barrier.wait(timeout=5)
+            try:
+                advance_rollback_progress(
+                    self.directory, transaction_id=TX, attempt_id=ATTEMPT,
+                    expected_phase="CHECK_STARTED",
+                    new_phase="CHECK_ONLY_VERIFIED",
+                    expected_sequence=0, expected_uid=self.uid,
+                )
+                return "success"
+            except FirewallRollbackProgressError:
+                return "rejected"
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            outcomes = list(pool.map(lambda _: advance(), range(2)))
+
+        self.assertCountEqual(outcomes, ["success", "rejected"])
+        final = read_rollback_progress(
+            self.directory, transaction_id=TX, expected_uid=self.uid
+        )
+        self.assertEqual(final["phase"], "CHECK_ONLY_VERIFIED")
+        self.assertEqual(final["sequence"], 1)
 
     def test_record_tampering_is_detected(self):
         create_rollback_progress(
