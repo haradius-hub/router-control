@@ -7,6 +7,8 @@ from lib.firewall_rollback_ipc import (
     MAX_REQUEST_BYTES,
     FirewallRollbackIPCError,
     decode_check_request,
+    decode_check_response,
+    encode_check_response,
 )
 
 TX = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
@@ -85,6 +87,47 @@ class FirewallRollbackIPCTests(unittest.TestCase):
             with self.subTest(transaction_id=transaction_id):
                 with self.assertRaises(FirewallRollbackIPCError):
                     decode_check_request(payload)
+
+    def test_response_round_trip_contains_only_minimal_fields(self):
+        for status in ("verified", "failed_locked"):
+            payload = encode_check_response(TX, status=status)
+            self.assertEqual(decode_check_response(payload), {
+                "schema": 1, "operation": "check_only_result",
+                "transaction_id": TX, "status": status,
+            })
+
+    def test_response_rejects_unknown_fields_and_status(self):
+        values = (
+            '{"schema":1,"operation":"check_only_result","transaction_id":"' + TX +
+            '","status":"verified","details":"secret"}',
+            '{"schema":1,"operation":"check_only_result","transaction_id":"' + TX +
+            '","status":"apply"}',
+        )
+        for value in values:
+            with self.subTest(value=value):
+                with self.assertRaises(FirewallRollbackIPCError):
+                    decode_check_response(value.encode())
+
+    def test_response_rejects_duplicate_keys_and_invalid_schema(self):
+        values = (
+            '{"schema":1,"schema":1,"operation":"check_only_result","transaction_id":"' +
+            TX + '","status":"verified"}',
+            '{"schema":true,"operation":"check_only_result","transaction_id":"' +
+            TX + '","status":"verified"}',
+        )
+        for value in values:
+            with self.subTest(value=value):
+                with self.assertRaises(FirewallRollbackIPCError):
+                    decode_check_response(value.encode())
+
+    def test_response_rejects_invalid_transaction_id(self):
+        with self.assertRaises(FirewallRollbackIPCError):
+            encode_check_response("../invalid", status="verified")
+        with self.assertRaises(FirewallRollbackIPCError):
+            decode_check_response(
+                b'{"schema":1,"operation":"check_only_result",'
+                b'"transaction_id":"../invalid","status":"verified"}'
+            )
 
     def test_rejects_non_finite_json_constants(self):
         payload = (
