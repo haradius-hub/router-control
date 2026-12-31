@@ -3,6 +3,9 @@
 **Stav: návrhový kontrakt. Není implementována systemd služba ani mutující worker.**
 Tento dokument neurčuje povolení firewall apply a není souhlasem s nasazením.
 
+Konkrétní rozhodnutí pro první root-only check-only IPC endpoint (UID/GID, socket path a mode, systemd socket activation, omezení služby a implementační brány) je odděleně popsáno v [FIREWALL_ROLLBACK_IPC_SERVICE_CONTRACT.md](FIREWALL_ROLLBACK_IPC_SERVICE_CONTRACT.md). Jde o návrhový kontrakt; server ani systemd unit zatím nejsou implementovány.
+
+
 ## 1. Rozhodnutí o hranici procesu
 
 Současný `run_firewall_rollback_worker_check()` je pouze knihovní check-only obal.
