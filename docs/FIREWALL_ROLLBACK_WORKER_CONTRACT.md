@@ -315,7 +315,8 @@ implemented.
 This progress record describes only the check attempt. It does not prove that
 a firewall operation happened and cannot authorize nftables mutation, change
 the watchdog journal, or recover an interrupted rollback. The worker remains
-an in-process check-only wrapper, not an isolated service. Remaining gates
-include explicit worker-level crash/concurrency tests, isolated service
-design, idempotent recovery and post-restore verification. Firewall apply
+an in-process check-only wrapper, not an isolated service. Remaining gates include worker-level crash/retry tests, end-to-end concurrent
+worker invocation tests, isolated service design, idempotent recovery and
+post-restore verification. The progress store has a separate compare-and-swap
+race test proving that only one concurrent phase transition succeeds. Firewall apply
 remains disabled.
