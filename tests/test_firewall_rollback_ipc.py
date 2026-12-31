@@ -124,6 +124,8 @@ class FirewallRollbackIPCTests(unittest.TestCase):
         with self.assertRaises(FirewallRollbackIPCError):
             encode_check_response("../invalid", status="verified")
         with self.assertRaises(FirewallRollbackIPCError):
+            encode_check_response(TX, status=[])
+        with self.assertRaises(FirewallRollbackIPCError):
             decode_check_response(
                 b'{"schema":1,"operation":"check_only_result",'
                 b'"transaction_id":"../invalid","status":"verified"}'
