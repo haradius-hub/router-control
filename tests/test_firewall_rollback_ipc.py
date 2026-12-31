@@ -288,5 +288,26 @@ class FirewallRollbackIPCTests(unittest.TestCase):
                     send_ipc_frame(writer, b"payload")
 
 
+    def test_real_unix_socketpair_stream_round_trip_and_peer_identity(self):
+        import socket
+        from lib.firewall_rollback_ipc import (
+            receive_ipc_frame, send_ipc_frame, read_unix_peer_credentials,
+        )
+        left, right = socket.socketpair()
+        try:
+            left.settimeout(1.0)
+            right.settimeout(1.0)
+            payload = b'{"schema":1,"operation":"check_only","transaction_id":"' + TX.encode() + b'"}'
+            send_ipc_frame(left, payload)
+            self.assertEqual(receive_ipc_frame(right), payload)
+            credentials = read_unix_peer_credentials(right)
+            self.assertGreater(credentials["pid"], 0)
+            self.assertGreaterEqual(credentials["uid"], 0)
+            self.assertGreaterEqual(credentials["gid"], 0)
+        finally:
+            left.close()
+            right.close()
+
+
 if __name__ == "__main__":
     unittest.main()
