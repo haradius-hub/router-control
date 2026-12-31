@@ -1,0 +1,99 @@
+"""Tests for the strict, bounded check-only rollback IPC request decoder."""
+from __future__ import annotations
+
+import unittest
+
+from lib.firewall_rollback_ipc import (
+    MAX_REQUEST_BYTES,
+    FirewallRollbackIPCError,
+    decode_check_request,
+)
+
+TX = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+
+
+class FirewallRollbackIPCTests(unittest.TestCase):
+    def test_decodes_exact_check_only_request(self):
+        result = decode_check_request(
+            ('{"schema":1,"operation":"check_only","transaction_id":"' + TX + '"}').encode()
+        )
+        self.assertEqual(result, {
+            "schema": 1, "operation": "check_only", "transaction_id": TX,
+        })
+
+    def test_rejects_empty_or_non_bytes_payload(self):
+        for payload in (b"", "", None, 123):
+            with self.subTest(payload=payload):
+                with self.assertRaises(FirewallRollbackIPCError):
+                    decode_check_request(payload)
+
+    def test_rejects_oversized_payload(self):
+        with self.assertRaises(FirewallRollbackIPCError):
+            decode_check_request(b" " * (MAX_REQUEST_BYTES + 1))
+
+    def test_rejects_invalid_utf8_and_invalid_json(self):
+        for payload in (b"\xff", b"{", b"[]"):
+            with self.subTest(payload=payload):
+                with self.assertRaises(FirewallRollbackIPCError):
+                    decode_check_request(payload)
+
+    def test_rejects_duplicate_keys(self):
+        payload = (
+            '{"schema":1,"schema":1,"operation":"check_only",'
+            '"transaction_id":"' + TX + '"}'
+        ).encode()
+        with self.assertRaises(FirewallRollbackIPCError):
+            decode_check_request(payload)
+
+    def test_rejects_unknown_or_missing_fields(self):
+        values = (
+            '{"schema":1,"operation":"check_only","transaction_id":"' + TX +
+            '","command":"nft"}',
+            '{"schema":1,"operation":"check_only"}',
+        )
+        for value in values:
+            with self.subTest(value=value):
+                with self.assertRaises(FirewallRollbackIPCError):
+                    decode_check_request(value.encode())
+
+    def test_rejects_boolean_or_unsupported_schema(self):
+        for schema in ("true", "2", "1.0"):
+            payload = (
+                '{"schema":' + schema + ',"operation":"check_only",'
+                '"transaction_id":"' + TX + '"}'
+            ).encode()
+            with self.subTest(schema=schema):
+                with self.assertRaises(FirewallRollbackIPCError):
+                    decode_check_request(payload)
+
+    def test_rejects_mutating_or_unknown_operation(self):
+        for operation in ("apply", "rollback", "check", ""):
+            payload = (
+                '{"schema":1,"operation":"' + operation +
+                '","transaction_id":"' + TX + '"}'
+            ).encode()
+            with self.subTest(operation=operation):
+                with self.assertRaises(FirewallRollbackIPCError):
+                    decode_check_request(payload)
+
+    def test_rejects_noncanonical_or_invalid_transaction_id(self):
+        for transaction_id in ("../bad", TX.upper(), "not-a-uuid"):
+            payload = (
+                '{"schema":1,"operation":"check_only","transaction_id":"' +
+                transaction_id + '"}'
+            ).encode()
+            with self.subTest(transaction_id=transaction_id):
+                with self.assertRaises(FirewallRollbackIPCError):
+                    decode_check_request(payload)
+
+    def test_rejects_non_finite_json_constants(self):
+        payload = (
+            '{"schema":1,"operation":"check_only","transaction_id":"' + TX +
+            '","extra":NaN}'
+        ).encode()
+        with self.assertRaises(FirewallRollbackIPCError):
+            decode_check_request(payload)
+
+
+if __name__ == "__main__":
+    unittest.main()
