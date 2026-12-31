@@ -157,7 +157,7 @@ class FirewallRollbackIPCTests(unittest.TestCase):
                 with self.assertRaises(FirewallRollbackIPCError):
                     decode_ipc_frame(frame)
         with self.assertRaises(FirewallRollbackIPCError):
-            encode_ipc_frame(b"" )
+            encode_ipc_frame(b"")
         with self.assertRaises(FirewallRollbackIPCError):
             encode_ipc_frame(b"x" * (MAX_REQUEST_BYTES + 1))
 
