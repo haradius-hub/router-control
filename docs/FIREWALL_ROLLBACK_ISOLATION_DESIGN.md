@@ -20,6 +20,19 @@ musí odmítat duplicitní JSON klíče, neznámá povinná pole, neplatné typy
 nadlimitní data a nekanonická UUID. Chybový výsledek nesmí obsahovat citlivý
 obsah journalu, snapshotu ani tajemství.
 
+### První IPC kontrakt – implementováno, zatím bez serveru
+
+`lib/firewall_rollback_ipc.py` nyní poskytuje čistý dekodér požadavku
+`decode_check_request()`. Přijímá nejvýše 4096 bajtů UTF-8 JSON a přesně
+tři pole: `schema: 1`, `operation: "check_only"` a kanonické UUID
+`transaction_id`. Odmítá duplicitní klíče, neznámá/chybějící pole,
+neplatné UTF-8/JSON, nepodporované verze a operace, nekanonická UUID
+a nadlimitní vstupy. Testy jsou v `tests/test_firewall_rollback_ipc.py`.
+
+Toto je pouze validační stavební blok: zatím neexistuje socket/server,
+ověření identity protistrany, odpovědní protokol ani samostatný proces.
+Dekodér neposkytuje přístup k souborům, nftables ani oprávnění k mutaci.
+
 ## 2. Rozdělení oprávnění
 
 ### Check-only fáze
