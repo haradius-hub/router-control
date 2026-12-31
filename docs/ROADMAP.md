@@ -32,8 +32,10 @@ implementované, dokud nejsou výslovně označené jako hotové a ověřené.
   [FIREWALL_ROLLBACK_ISOLATION_DESIGN.md](FIREWALL_ROLLBACK_ISOLATION_DESIGN.md): oddělení check-only a budoucí mutační fáze, minimální oprávnění, systemd hardening, IPC, zámky a crash-recovery brány. Jde pouze o návrh; samostatný proces ani systemd unit zatím neexistují.
 - První validační stavební blok IPC je implementován v `lib/firewall_rollback_ipc.py`: striktní check-only JSON požadavek s limitem 4096 bajtů, přesnou sadou polí a kanonickým UUID; negativní testy jsou v `tests/test_firewall_rollback_ipc.py`. Odpovědní obálka i čtyřbajtové length-prefixed rámování jsou rovněž
 implementovány a pokryty negativními testy. Jde stále pouze o čisté funkce:
-IPC socket/server, bezpečné čtení streamu, autentizace protistrany a samostatný
-proces zatím neexistují.
+Kernelové čtení `SO_PEERCRED` a explicitní UID/GID allow-check jsou
+implementovány jako čisté validační funkce a mají pozitivní i negativní testy.
+Jde stále pouze o knihovní stavební bloky: IPC socket/server, bezpečné čtení
+streamu, systemd identita služby a samostatný proces zatím neexistují.
 - Firewall apply a skutečný rollback worker zatím nejsou povoleny ani
   implementovány. Preflight ani planner nic neaplikují, nemění journal a
   neautorizují mutaci; izolované testy workeru a crash recovery stále zbývají.
