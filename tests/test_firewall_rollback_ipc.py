@@ -161,6 +161,61 @@ class FirewallRollbackIPCTests(unittest.TestCase):
         with self.assertRaises(FirewallRollbackIPCError):
             encode_ipc_frame(b"x" * (MAX_REQUEST_BYTES + 1))
 
+
+    def test_authorize_unix_peer_accepts_exact_uid_and_optional_gid(self):
+        from lib.firewall_rollback_ipc import authorize_unix_peer
+        credentials = {"pid": 123, "uid": 1001, "gid": 1002}
+        self.assertEqual(authorize_unix_peer(credentials, expected_uid=1001), credentials)
+        self.assertEqual(
+            authorize_unix_peer(credentials, expected_uid=1001, expected_gid=1002),
+            credentials,
+        )
+
+    def test_authorize_unix_peer_rejects_mismatch_and_malformed_values(self):
+        from lib.firewall_rollback_ipc import authorize_unix_peer
+        credentials = {"pid": 123, "uid": 1001, "gid": 1002}
+        for kwargs in (
+            {"expected_uid": 1003},
+            {"expected_uid": 1001, "expected_gid": 1003},
+            {"expected_uid": True},
+        ):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(FirewallRollbackIPCError):
+                    authorize_unix_peer(credentials, **kwargs)
+        for malformed in (
+            {"pid": 0, "uid": 1001, "gid": 1002},
+            {"pid": 123, "uid": True, "gid": 1002},
+            {"pid": 123, "uid": 1001, "gid": 1002, "extra": 1},
+            None,
+        ):
+            with self.subTest(malformed=malformed):
+                with self.assertRaises(FirewallRollbackIPCError):
+                    authorize_unix_peer(malformed, expected_uid=1001)
+
+    def test_read_unix_peer_credentials_uses_kernel_so_peercred(self):
+        import socket
+        import struct
+        from unittest.mock import Mock
+        from lib.firewall_rollback_ipc import read_unix_peer_credentials
+        fake = Mock()
+        fake.getsockopt.return_value = struct.pack("3i", 321, 1001, 1002)
+        result = read_unix_peer_credentials(fake)
+        self.assertEqual(result, {"pid": 321, "uid": 1001, "gid": 1002})
+        fake.getsockopt.assert_called_once_with(
+            socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")
+        )
+
+    def test_read_unix_peer_credentials_rejects_malformed_kernel_data(self):
+        from unittest.mock import Mock
+        from lib.firewall_rollback_ipc import read_unix_peer_credentials
+        fake = Mock()
+        fake.getsockopt.return_value = b"short"
+        with self.assertRaises(FirewallRollbackIPCError):
+            read_unix_peer_credentials(fake)
+        fake.getsockopt.side_effect = OSError("denied")
+        with self.assertRaises(FirewallRollbackIPCError):
+            read_unix_peer_credentials(fake)
+
     def test_rejects_non_finite_json_constants(self):
         payload = (
             '{"schema":1,"operation":"check_only","transaction_id":"' + TX +
