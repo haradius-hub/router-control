@@ -129,7 +129,7 @@ class FirewallRollbackWorkerTests(unittest.TestCase):
                 preflight=fail,
             )
         self.assertEqual(
-            self.advance_progress.call_args.kwargs["new_phase"], "FAILED_LOCKED"
+            self.advance_progress_mock.call_args.kwargs["new_phase"], "FAILED_LOCKED"
         )
 
 
@@ -158,12 +158,12 @@ class FirewallRollbackWorkerTests(unittest.TestCase):
             )
         preflight.assert_called_once()
         self.assertEqual(
-            self.advance_progress.call_args.kwargs["new_phase"],
+            self.advance_progress_mock.call_args.kwargs["new_phase"],
             "CHECK_ONLY_VERIFIED",
         )
 
     def test_preflight_failure_and_failed_locked_persistence_fails_closed(self):
-        self.advance_progress.side_effect = FirewallRollbackProgressError(
+        self.advance_progress_mock.side_effect = FirewallRollbackProgressError(
             "cannot persist failure phase"
         )
         preflight = mock.Mock(side_effect=RuntimeError("simulated preflight failure"))
@@ -174,7 +174,7 @@ class FirewallRollbackWorkerTests(unittest.TestCase):
             )
         preflight.assert_called_once()
         self.assertEqual(
-            self.advance_progress.call_args.kwargs["new_phase"],
+            self.advance_progress_mock.call_args.kwargs["new_phase"],
             "FAILED_LOCKED",
         )
 
