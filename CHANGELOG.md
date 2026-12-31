@@ -4,7 +4,7 @@
 - Simulace přerušení procesu potvrzuje, že trvalý `CHECK_STARTED` nelze při opakovaném pokusu přepsat; automatické zotavení zatím není implementováno.
 
 - Přidán `lib/firewall_rollback_progress.py`: root-only, checksumově ověřované a atomicky zapisované progress záznamy svázané s UUID transakce a pokusu; změny používají společný transakční zámek a compare-and-swap.
-- Progress store zatím povoluje pouze `CHECK_STARTED`, `CHECK_ONLY_VERIFIED` a `FAILED_LOCKED`; neobsahuje žádnou fázi APPLY/ROLLBACK. Check-only worker jej nyní používá: při zahájení založí záznam, při úspěchu jej uzavře jako `CHECK_ONLY_VERIFIED` a při chybě jako `FAILED_LOCKED`. Doplněno 8 testů úložiště a testy integrace workeru.
+- Progress store zatím povoluje pouze `CHECK_STARTED`, `CHECK_ONLY_VERIFIED` a `FAILED_LOCKED`; neobsahuje žádnou fázi APPLY/ROLLBACK. Check-only worker jej nyní používá: při zahájení založí záznam, při úspěchu jej uzavře jako `CHECK_ONLY_VERIFIED` a při chybě jako `FAILED_LOCKED`. Doplněno 9 testů úložiště a testy integrace workeru.
 - Přidán check-only worker boundary `lib/firewall_rollback_worker.py`: znovu validuje úplný výsledek preflightu a vrací pouze omezený report bez restore dávky.
 - Worker boundary odmítá neúplné důkazy, nesoulad transakce, neočekávaný journal state i jakýkoli report tvrdící mutaci nebo povolení aplikace; journal ani firewall nemění.
 - Doplněny unit testy bezpečného reportu a fail-closed odmítnutí chybných výsledků; dokumentace výslovně rozlišuje check-only boundary od skutečného izolovaného rollback workeru.
