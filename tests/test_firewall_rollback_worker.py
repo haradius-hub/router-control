@@ -74,8 +74,20 @@ class FirewallRollbackWorkerTests(unittest.TestCase):
         self.assertEqual(
             result["next_step"], "implement_isolated_worker_and_crash_recovery"
         )
-        self.assertIn("attempt_id", result)
-        self.assertEqual(self.advance_progress_mock.call_args.kwargs["new_phase"], "CHECK_ONLY_VERIFIED")
+        self.assertEqual(
+            result["attempt_id"], "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+        )
+        self.assertEqual(
+            self.advance_progress_mock.call_args.kwargs["attempt_id"],
+            result["attempt_id"],
+        )
+        self.assertEqual(
+            self.advance_progress_mock.call_args.kwargs["transaction_id"], TX
+        )
+        self.assertEqual(
+            self.advance_progress_mock.call_args.kwargs["new_phase"],
+            "CHECK_ONLY_VERIFIED",
+        )
         self.assertTrue(result["preflight_verified"])
         self.assertTrue(result["nftables_check_verified"])
         self.assertFalse(result["journal_changed"])
