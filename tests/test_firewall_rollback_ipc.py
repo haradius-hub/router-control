@@ -142,17 +142,17 @@ class FirewallRollbackIPCTests(unittest.TestCase):
         self.assertEqual(decode_check_request(decode_ipc_frame(frame))["transaction_id"], TX)
 
     def test_ipc_frame_rejects_empty_nonbytes_and_bad_header(self):
-        for value in (b"", b"\\x00\\x00", "frame", None):
+        for value in (b"", bytes([0, 0]), "frame", None):
             with self.subTest(value=value):
                 with self.assertRaises(FirewallRollbackIPCError):
                     decode_ipc_frame(value)
-        for value in (b"\\x00\\x00\\x00\\x00", (MAX_REQUEST_BYTES + 1).to_bytes(4, "big") + b"x"):
+        for value in (bytes([0, 0, 0, 0]), (MAX_REQUEST_BYTES + 1).to_bytes(4, "big") + b"x"):
             with self.subTest(value=value):
                 with self.assertRaises(FirewallRollbackIPCError):
                     decode_ipc_frame(value)
 
     def test_ipc_frame_rejects_truncation_and_trailing_bytes(self):
-        for frame in (b"\\x00\\x00\\x00\\x03ab", b"\\x00\\x00\\x00\\x01ab"):
+        for frame in (bytes([0, 0, 0, 3]) + b"ab", bytes([0, 0, 0, 1]) + b"ab"):
             with self.subTest(frame=frame):
                 with self.assertRaises(FirewallRollbackIPCError):
                     decode_ipc_frame(frame)
