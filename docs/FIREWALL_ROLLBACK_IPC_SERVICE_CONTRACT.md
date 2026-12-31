@@ -1,7 +1,9 @@
 # Firewall rollback IPC service contract
 
-**Status: design decision for the first check-only IPC service. No socket server,
-systemd unit, service activation, or firewall mutation is implemented.**
+**Status: check-only IPC listener lifecycle implemented and covered by CI tests.**
+**Not implemented:** production socket path ownership/setup, systemd unit or activation
+integration, sandbox qualification on the target Futro, and all firewall mutation.
+The listener is currently a library function; it is not installed or started as a service.
 
 This contract deliberately describes only the first non-mutating service. It
 does not authorize a rollback worker or a firewall apply path.
@@ -61,6 +63,15 @@ closed. No request may select paths, commands, modes, users or privileges.
 The server must not return tracebacks, paths, journal contents, nftables
 batches, secrets or detailed internal errors to the client.
 
+The implemented `serve_check_only_listener()` accepts only the existing
+`handle_check_only_connection()` protocol. It handles clients sequentially
+(one active client maximum), uses a finite accept timeout so a stop event can
+be observed, and isolates malformed/disconnected clients so one client does
+not terminate the loop. The caller retains ownership of the listening socket
+and is responsible for closing it after the function returns. The loop does
+not create a socket path, change filesystem ownership, daemonize, or install a
+systemd unit.
+
 The server must not expose APPLY, ROLLBACK, RESUME, ARM, DISARM or arbitrary
 command operations. The existing worker is still check-only and reports
 that rollback is not allowed.
@@ -82,9 +93,12 @@ the first implementation:
 - stale socket cleanup is owned by systemd, not by an unsafe unlink routine
   in the service.
 
-The service receives the listening descriptor and owns the accept loop.
-It must not trust an environment variable or request field to choose a
-different descriptor, socket path or state directory.
+The intended future service will receive the listening descriptor through
+systemd socket activation and own the accept loop. Descriptor validation and
+acquisition helpers exist, but their integration into a service entry point
+and a real systemd-managed socket has not yet been implemented or qualified.
+The service must not trust an environment variable or request field to choose
+a different descriptor, socket path or state directory.
 
 ## 4. Initial systemd hardening profile
 
