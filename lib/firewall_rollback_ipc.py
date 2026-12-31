@@ -73,3 +73,78 @@ def decode_check_request(payload: bytes) -> dict[str, Any]:
         "operation": "check_only",
         "transaction_id": normalized,
     }
+
+
+_RESPONSE_FIELDS = frozenset({"schema", "operation", "transaction_id", "status"})
+
+
+def encode_check_response(
+    transaction_id: str, *, status: str
+) -> bytes:
+    """Encode a minimal, non-sensitive check-only response envelope."""
+    if not isinstance(transaction_id, str):
+        raise FirewallRollbackIPCError("ID transakce v IPC odpovědi není platné.")
+    try:
+        normalized = str(uuid.UUID(transaction_id))
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise FirewallRollbackIPCError("ID transakce v IPC odpovědi není platné.") from exc
+    if normalized != transaction_id:
+        raise FirewallRollbackIPCError("ID transakce v IPC odpovědi není kanonické.")
+    if status not in {"verified", "failed_locked"}:
+        raise FirewallRollbackIPCError("Stav IPC odpovědi není povolen.")
+    payload = json.dumps(
+        {
+            "schema": 1,
+            "operation": "check_only_result",
+            "transaction_id": normalized,
+            "status": status,
+        },
+        separators=(",", ":"),
+        ensure_ascii=True,
+        allow_nan=False,
+    ).encode("utf-8")
+    if len(payload) > MAX_REQUEST_BYTES:
+        raise FirewallRollbackIPCError("IPC odpověď překračuje maximální velikost.")
+    return payload
+
+
+def decode_check_response(payload: bytes) -> dict[str, Any]:
+    """Decode an exact, bounded response without accepting diagnostic details."""
+    if not isinstance(payload, bytes) or not payload:
+        raise FirewallRollbackIPCError("IPC odpověď musí být neprázdný byte stream.")
+    if len(payload) > MAX_REQUEST_BYTES:
+        raise FirewallRollbackIPCError("IPC odpověď překračuje maximální velikost.")
+    try:
+        response = json.loads(
+            payload.decode("utf-8"),
+            object_pairs_hook=_reject_duplicate_keys,
+            parse_constant=_reject_constant,
+        )
+    except FirewallRollbackIPCError:
+        raise
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise FirewallRollbackIPCError("IPC odpověď není platný UTF-8 JSON.") from exc
+    if not isinstance(response, dict) or set(response) != _RESPONSE_FIELDS:
+        raise FirewallRollbackIPCError("IPC odpověď nemá přesně povolená pole.")
+    if type(response["schema"]) is not int or response["schema"] != 1:
+        raise FirewallRollbackIPCError("Verze IPC odpovědi není podporována.")
+    if response["operation"] != "check_only_result":
+        raise FirewallRollbackIPCError("IPC odpověď má nepovolenou operaci.")
+    transaction_id = response["transaction_id"]
+    if not isinstance(transaction_id, str):
+        raise FirewallRollbackIPCError("ID transakce v IPC odpovědi není platné.")
+    try:
+        normalized = str(uuid.UUID(transaction_id))
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise FirewallRollbackIPCError("ID transakce v IPC odpovědi není platné.") from exc
+    if normalized != transaction_id:
+        raise FirewallRollbackIPCError("ID transakce v IPC odpovědi není kanonické.")
+    status = response["status"]
+    if status not in {"verified", "failed_locked"}:
+        raise FirewallRollbackIPCError("Stav IPC odpovědi není povolen.")
+    return {
+        "schema": 1,
+        "operation": "check_only_result",
+        "transaction_id": normalized,
+        "status": status,
+    }
