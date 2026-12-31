@@ -406,3 +406,47 @@ def validate_systemd_unix_listener(
         raise FirewallRollbackIPCError(
             "Systemd IPC listener neodpovídá pevně očekávané cestě."
         )
+
+
+def validate_systemd_activation_environment(
+    environ: Any,
+    *,
+    expected_pid: int,
+    expected_fd_count: int = 1,
+    expected_fd_name: str | None = None,
+) -> int:
+    """Validate systemd socket-activation metadata and return its first FD.
+
+    systemd assigns activated descriptors starting at FD 3. This helper only
+    validates metadata; it never opens, duplicates, closes or trusts a
+    descriptor. The caller must separately wrap FD 3 and validate the actual
+    AF_UNIX listener with validate_systemd_unix_listener().
+    """
+    if not isinstance(environ, dict):
+        raise FirewallRollbackIPCError("Systemd activation environment není platná.")
+    if type(expected_pid) is not int or expected_pid <= 0:
+        raise FirewallRollbackIPCError("Očekávané PID služby není platné.")
+    if type(expected_fd_count) is not int or expected_fd_count != 1:
+        raise FirewallRollbackIPCError("Je povolen právě jeden systemd socket descriptor.")
+
+    pid_value = environ.get("LISTEN_PID")
+    count_value = environ.get("LISTEN_FDS")
+    if not isinstance(pid_value, str) or not pid_value.isascii() or not pid_value.isdigit():
+        raise FirewallRollbackIPCError("LISTEN_PID není platné.")
+    if not isinstance(count_value, str) or not count_value.isascii() or not count_value.isdigit():
+        raise FirewallRollbackIPCError("LISTEN_FDS není platné.")
+    if int(pid_value) != expected_pid:
+        raise FirewallRollbackIPCError("Systemd descriptor nepatří tomuto procesu.")
+    if int(count_value) != expected_fd_count:
+        raise FirewallRollbackIPCError("Počet systemd socket descriptorů není povolen.")
+
+    names = environ.get("LISTEN_FDNAMES")
+    if expected_fd_name is not None:
+        if not isinstance(expected_fd_name, str) or not expected_fd_name or ":" in expected_fd_name:
+            raise FirewallRollbackIPCError("Očekávané jméno systemd descriptoru není platné.")
+        if names != expected_fd_name:
+            raise FirewallRollbackIPCError("Jméno systemd socket descriptoru neodpovídá.")
+    elif names not in (None, ""):
+        if not isinstance(names, str) or names.count(":") != 0:
+            raise FirewallRollbackIPCError("Systemd vrátil nejednoznačná jména descriptorů.")
+    return 3
