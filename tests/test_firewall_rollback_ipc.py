@@ -671,5 +671,80 @@ class FirewallRollbackIPCTests(unittest.TestCase):
             finally:
                 listener.close()
 
+
+    def test_check_only_listener_serves_one_client_and_stops_cleanly(self):
+        import os
+        import socket
+        import tempfile
+        import threading
+        from lib.firewall_rollback_ipc import (
+            serve_check_only_listener, send_ipc_frame,
+            receive_ipc_frame, decode_check_response,
+        )
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "rollback.sock")
+            listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            listener.bind(path)
+            listener.listen(4)
+            stop_event = threading.Event()
+            handled = []
+            errors = []
+
+            def worker(snapshot_dir, watchdog_dir, *, transaction_id, expected_uid):
+                return {
+                    "transaction_id": transaction_id,
+                    "worker_mode": "check_only",
+                    "progress_phase": "CHECK_ONLY_VERIFIED",
+                    "preflight_verified": True,
+                    "journal_changed": False,
+                    "nftables_mutated": False,
+                    "rollback_allowed": False,
+                    "application_allowed": False,
+                    "worker_ready": False,
+                }
+
+            def serve():
+                try:
+                    handled.append(serve_check_only_listener(
+                        listener,
+                        snapshot_directory="/fixed/snapshots",
+                        watchdog_directory="/fixed/watchdog",
+                        stop_event=stop_event,
+                        expected_uid=os.geteuid(),
+                        expected_gid=os.getegid(),
+                        accept_timeout=0.05,
+                        connection_timeout=1.0,
+                        worker=worker,
+                    ))
+                except Exception as exc:
+                    errors.append(exc)
+
+            thread = threading.Thread(target=serve)
+            thread.start()
+            client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            try:
+                client.settimeout(2.0)
+                client.connect(path)
+                request = (
+                    '{"schema":1,"operation":"check_only","transaction_id":"'
+                    + TX + '"}'
+                ).encode()
+                send_ipc_frame(client, request)
+                response = decode_check_response(receive_ipc_frame(client))
+                self.assertEqual(response["status"], "verified")
+                self.assertEqual(response["transaction_id"], TX)
+                stop_event.set()
+                thread.join(2.0)
+                self.assertFalse(thread.is_alive(), "IPC accept loop did not stop")
+                self.assertEqual(errors, [])
+                self.assertEqual(handled, [1])
+            finally:
+                stop_event.set()
+                client.close()
+                listener.close()
+                thread.join(1.0)
+
+
 if __name__ == "__main__":
     unittest.main()
