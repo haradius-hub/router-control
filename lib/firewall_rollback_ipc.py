@@ -140,7 +140,7 @@ def decode_check_response(payload: bytes) -> dict[str, Any]:
     if normalized != transaction_id:
         raise FirewallRollbackIPCError("ID transakce v IPC odpovědi není kanonické.")
     status = response["status"]
-    if status not in {"verified", "failed_locked"}:
+    if not isinstance(status, str) or status not in {"verified", "failed_locked"}:
         raise FirewallRollbackIPCError("Stav IPC odpovědi není povolen.")
     return {
         "schema": 1,
