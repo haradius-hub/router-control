@@ -229,3 +229,57 @@ def authorize_unix_peer(
     if expected_gid is not None and credentials["gid"] != expected_gid:
         raise FirewallRollbackIPCError("GID IPC protistrany není povoleno.")
     return dict(credentials)
+
+def _recv_exact(sock: Any, size: int) -> bytes:
+    """Read exactly size bytes; EOF and socket errors fail closed."""
+    if type(size) is not int or size < 0:
+        raise FirewallRollbackIPCError("Požadovaná délka IPC čtení není platná.")
+    chunks: list[bytes] = []
+    remaining = size
+    while remaining:
+        try:
+            chunk = sock.recv(remaining)
+        except (OSError, TimeoutError) as exc:
+            raise FirewallRollbackIPCError("Čtení IPC streamu selhalo nebo vypršel timeout.") from exc
+        if not isinstance(chunk, (bytes, bytearray)) or not chunk:
+            raise FirewallRollbackIPCError("IPC protistrana předčasně ukončila stream.")
+        if len(chunk) > remaining:
+            raise FirewallRollbackIPCError("IPC socket vrátil více dat, než bylo požadováno.")
+        chunks.append(bytes(chunk))
+        remaining -= len(chunk)
+    return b"".join(chunks)
+
+
+def receive_ipc_frame(sock: Any) -> bytes:
+    """Receive one bounded frame from a connected stream socket.
+
+    The caller must configure a finite socket timeout before calling this
+    function. This helper never changes socket mode or timeout and never
+    decodes/authorizes the operation-specific payload.
+    """
+    header = _recv_exact(sock, _FRAME_HEADER_BYTES)
+    declared_size = int.from_bytes(header, "big")
+    if declared_size == 0 or declared_size > MAX_REQUEST_BYTES:
+        raise FirewallRollbackIPCError("Délka IPC rámce není povolená.")
+    payload = _recv_exact(sock, declared_size)
+    return decode_ipc_frame(header + payload)
+
+
+def send_ipc_frame(sock: Any, payload: bytes) -> None:
+    """Send one bounded frame, handling partial writes and zero-byte sends.
+
+    The caller must configure a finite socket timeout before calling this
+    function. No retry is attempted after a socket error or closed peer.
+    """
+    frame = encode_ipc_frame(payload)
+    view = memoryview(frame)
+    sent = 0
+    while sent < len(view):
+        try:
+            count = sock.send(view[sent:])
+        except (OSError, TimeoutError) as exc:
+            raise FirewallRollbackIPCError("Zápis IPC streamu selhal nebo vypršel timeout.") from exc
+        if type(count) is not int or count <= 0 or count > len(view) - sent:
+            raise FirewallRollbackIPCError("IPC socket nedokázal dokončit zápis rámce.")
+        sent += count
+
