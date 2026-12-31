@@ -8,6 +8,9 @@
 
 ## Unreleased
 
+- Roadmapa rozšířena o budoucí volitelné DNS filtrování domén a kategorií pro domácnosti a instituce: vlastní allow/deny seznamy, profily pro VLAN/klienty, časová pravidla, bezpečné zdroje seznamů a audit. Je výslovně uvedeno, že DNS filtrování samo neblokuje obcházení přes DoH/DoT, VPN ani přímé IP adresy. Funkce zatím není implementována.
+
+
 - Přidána a otestována validační hranice pro již otevřený systemd AF_UNIX stream listener: kontrola socket type, LISTEN stavu a přesné cesty; bez otevírání deskriptorů nebo accept loopu.
 
 - Doplněn návrhový kontrakt prvního root-only check-only IPC endpointu: UID/GID 0, adresář socketu 0700, socket 0600, systemd socket activation a explicitní hardening/akceptační brány. Záměrně nejde o neprivilegovanou service account; ta by vyžadovala redesign vlastnictví chráněných úložišť.

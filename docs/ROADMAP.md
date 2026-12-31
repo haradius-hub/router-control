@@ -161,6 +161,28 @@ a bezpečné řízení již existujících komponent.
 
 ### 0.8.x – monitoring, zálohování a údržba
 
+- **Volitelné DNS filtrování domén a kategorií (policy-based filtering)** pro
+  domácnosti, školy, firmy, knihovny a další instituce:
+  - vlastní denylist/allowlist domén a spravované seznamy kategorií (např.
+    malware/phishing, reklama a trackery, dospělý obsah); žádný pevný
+    univerzální seznam nebude povinný;
+  - samostatné profily pravidel přiřaditelné k LAN/VLAN, klientům nebo
+    skupinám zařízení, včetně časových plánů;
+  - jasná priorita výjimek, náhled změn, validace, audit změn a možnost
+    rychlého vypnutí filtrování bez zásahu do běžného routování;
+  - integrace přes podporovaný DNS backend (nejprve dnsmasq; další backendy
+    jen přes společné rozhraní a po ověření kompatibility);
+  - zdroje kategoriálních seznamů musí být konfigurovatelné, licenčně
+    prověřené, aktualizované bezpečně a s možností připnout verzi/hash;
+  - výchozí režim bude vypnutý; změny pravidel vyžadují oprávnění správce.
+- DNS filtrování není plnohodnotný webový filtr: klient může pravidla obejít
+  vlastním DNS, DoH/DoT, VPN, přímou IP adresou nebo jinou cestou. Případné
+  omezení těchto cest musí být samostatná, transparentní síťová politika
+  s výjimkami a nesmí se tvářit jako zaručené filtrování obsahu HTTPS.
+- Bezpečné selhání DNS filtru, logování s ohledem na soukromí, limity
+  velikosti seznamů a testy výkonu budou součástí akceptačních kritérií.
+
+
 - Pokračovat v bezpečném aktualizátoru a dodavatelském řetězci: podepsané
   release, SBOM, provenance, rotace/revokace klíčů a bezpečný recovery postup.
 - Vzdálený katalog doplňků zůstává blokován do dokončení izolovaného modelu
