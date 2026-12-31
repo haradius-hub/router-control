@@ -55,7 +55,7 @@ class FirewallRollbackWorkerTests(unittest.TestCase):
             "lib.firewall_rollback_worker.advance_rollback_progress"
         )
         self.create_progress_mock = self.create_progress.start()
-        self.advance_progress.start()
+        self.advance_progress_mock = self.advance_progress.start()
         self.addCleanup(self.create_progress.stop)
         self.addCleanup(self.advance_progress.stop)
 
@@ -72,7 +72,7 @@ class FirewallRollbackWorkerTests(unittest.TestCase):
         self.assertEqual(result["worker_mode"], "check_only")
         self.assertEqual(result["progress_phase"], "CHECK_ONLY_VERIFIED")
         self.assertIn("attempt_id", result)
-        self.assertEqual(self.advance_progress.call_args.kwargs["new_phase"], "CHECK_ONLY_VERIFIED")
+        self.assertEqual(self.advance_progress_mock.call_args.kwargs["new_phase"], "CHECK_ONLY_VERIFIED")
         self.assertTrue(result["preflight_verified"])
         self.assertTrue(result["nftables_check_verified"])
         self.assertFalse(result["journal_changed"])
@@ -144,10 +144,10 @@ class FirewallRollbackWorkerTests(unittest.TestCase):
                 preflight=preflight,
             )
         preflight.assert_not_called()
-        self.advance_progress.assert_not_called()
+        self.advance_progress_mock.assert_not_called()
 
     def test_successful_preflight_but_progress_commit_failure_fails_closed(self):
-        self.advance_progress.side_effect = FirewallRollbackProgressError(
+        self.advance_progress_mock.side_effect = FirewallRollbackProgressError(
             "cannot persist verified phase"
         )
         preflight = mock.Mock(return_value=safe_preflight_report())
