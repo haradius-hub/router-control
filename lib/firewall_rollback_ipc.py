@@ -148,3 +148,32 @@ def decode_check_response(payload: bytes) -> dict[str, Any]:
         "transaction_id": normalized,
         "status": status,
     }
+
+
+_FRAME_HEADER_BYTES = 4
+
+
+def encode_ipc_frame(payload: bytes) -> bytes:
+    """Prefix one bounded protocol payload with a 4-byte network-order length.
+
+    This is framing only: callers must still decode and validate the payload
+    with the operation-specific decoder. No socket or peer authorization is
+    provided here.
+    """
+    if not isinstance(payload, bytes) or not payload:
+        raise FirewallRollbackIPCError("IPC rámec musí obsahovat neprázdná data.")
+    if len(payload) > MAX_REQUEST_BYTES:
+        raise FirewallRollbackIPCError("IPC rámec překračuje maximální velikost.")
+    return len(payload).to_bytes(_FRAME_HEADER_BYTES, "big") + payload
+
+
+def decode_ipc_frame(frame: bytes) -> bytes:
+    """Decode exactly one length-prefixed frame; reject truncation/trailing data."""
+    if not isinstance(frame, bytes) or len(frame) < _FRAME_HEADER_BYTES:
+        raise FirewallRollbackIPCError("IPC rámec nemá úplnou hlavičku.")
+    declared_size = int.from_bytes(frame[:_FRAME_HEADER_BYTES], "big")
+    if declared_size == 0 or declared_size > MAX_REQUEST_BYTES:
+        raise FirewallRollbackIPCError("Délka IPC rámce není povolená.")
+    if len(frame) != _FRAME_HEADER_BYTES + declared_size:
+        raise FirewallRollbackIPCError("Délka IPC rámce neodpovídá hlavičce.")
+    return frame[_FRAME_HEADER_BYTES:]
