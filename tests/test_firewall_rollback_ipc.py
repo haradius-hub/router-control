@@ -520,5 +520,41 @@ class FirewallRollbackIPCTests(unittest.TestCase):
 
 
 
+    def test_systemd_activation_environment_accepts_exact_single_descriptor(self):
+        import os
+        from lib.firewall_rollback_ipc import validate_systemd_activation_environment
+        self.assertEqual(
+            validate_systemd_activation_environment(
+                {"LISTEN_PID": str(os.getpid()), "LISTEN_FDS": "1",
+                 "LISTEN_FDNAMES": "rollback"},
+                expected_pid=os.getpid(), expected_fd_name="rollback",
+            ),
+            3,
+        )
+
+    def test_systemd_activation_environment_rejects_bad_metadata(self):
+        import os
+        from lib.firewall_rollback_ipc import (
+            FirewallRollbackIPCError, validate_systemd_activation_environment,
+        )
+        pid = os.getpid()
+        invalid = (
+            ({}, pid, None),
+            ({"LISTEN_PID": str(pid + 1), "LISTEN_FDS": "1"}, pid, None),
+            ({"LISTEN_PID": str(pid), "LISTEN_FDS": "0"}, pid, None),
+            ({"LISTEN_PID": str(pid), "LISTEN_FDS": "2"}, pid, None),
+            ({"LISTEN_PID": str(pid), "LISTEN_FDS": "1:2"}, pid, None),
+            ({"LISTEN_PID": str(pid), "LISTEN_FDS": "1",
+              "LISTEN_FDNAMES": "other"}, pid, "rollback"),
+        )
+        for environ, expected_pid, expected_name in invalid:
+            with self.subTest(environ=environ):
+                with self.assertRaises(FirewallRollbackIPCError):
+                    validate_systemd_activation_environment(
+                        environ, expected_pid=expected_pid,
+                        expected_fd_name=expected_name,
+                    )
+
+
 if __name__ == "__main__":
     unittest.main()
