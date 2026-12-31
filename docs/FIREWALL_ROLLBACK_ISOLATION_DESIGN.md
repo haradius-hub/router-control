@@ -36,6 +36,11 @@ minimální odpovědní obálku `encode_check_response()` /
 `verified` nebo `failed_locked`. Odpověď nepřenáší diagnostiku, cesty,
 obsah journalu ani citlivé údaje. Transportní rámování a autentizace protistrany
 zůstávají neimplementované.
+Pro transportní rámování jsou doplněny čisté funkce `encode_ipc_frame()` a
+`decode_ipc_frame()`: čtyřbajtová big-endian délka, neprázdné tělo a limit
+4096 bajtů. Dekodér odmítá zkrácené rámce, nadbytečné bajty a neplatné délky.
+Rámování samo nečte ze socketu, neřeší částečné síťové čtení, timeouty,
+peer credentials ani autorizaci. Tyto funkce proto stále nejsou IPC serverem.
 Dekodér neposkytuje přístup k souborům, nftables ani oprávnění k mutaci.
 
 ## 2. Rozdělení oprávnění
