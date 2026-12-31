@@ -93,10 +93,11 @@ the first implementation:
 - stale socket cleanup is owned by systemd, not by an unsafe unlink routine
   in the service.
 
-The intended future service will receive the listening descriptor through
-systemd socket activation and own the accept loop. Descriptor validation and
-acquisition helpers exist, but their integration into a service entry point
-and a real systemd-managed socket has not yet been implemented or qualified.
+The library now includes a bounded sequential `serve_check_only_listener()`
+accept loop, validated systemd descriptor acquisition, and read-only checks of
+the existing socket path's immediate parent and socket ownership/modes. These
+helpers are not yet wired into a service entry point or a real systemd-managed
+socket, and no systemd unit or filesystem path is created by the service.
 The service must not trust an environment variable or request field to choose
 a different descriptor, socket path or state directory.
 
