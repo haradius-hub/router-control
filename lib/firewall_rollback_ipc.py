@@ -498,3 +498,94 @@ def acquire_systemd_unix_listener(
             pass
         raise
     return listener
+
+def serve_check_only_listener(
+    listener: Any,
+    *,
+    snapshot_directory: str,
+    watchdog_directory: str,
+    stop_event: Any,
+    expected_uid: int = 0,
+    expected_gid: int | None = 0,
+    connection_timeout: float = DEFAULT_IPC_TIMEOUT_SECONDS,
+    accept_timeout: float = 0.5,
+    worker: Callable[..., dict[str, Any]] | None = None,
+) -> int:
+    """Serve bounded, sequential check-only requests until stop_event is set.
+
+    The caller owns the activated listener and must close it after this
+    function returns. One client is handled at a time, so concurrency is
+    explicitly bounded to one without a thread pool or unbounded queue.
+    Individual client failures are isolated. The finite accept timeout lets
+    the loop observe a graceful stop request.
+    """
+    import socket
+
+    if getattr(listener, "family", None) != socket.AF_UNIX:
+        raise FirewallRollbackIPCError("IPC listener musí být AF_UNIX.")
+    try:
+        if listener.getsockopt(socket.SOL_SOCKET, socket.SO_TYPE) != socket.SOCK_STREAM:
+            raise FirewallRollbackIPCError("IPC listener musí být stream socket.")
+        if listener.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN) != 1:
+            raise FirewallRollbackIPCError("IPC socket nenaslouchá.")
+    except (OSError, AttributeError, TypeError, ValueError) as exc:
+        raise FirewallRollbackIPCError("Nelze ověřit IPC listener.") from exc
+
+    if not callable(getattr(stop_event, "is_set", None)):
+        raise FirewallRollbackIPCError("Stop event nemá podporované rozhraní.")
+    if (
+        isinstance(accept_timeout, bool)
+        or not isinstance(accept_timeout, (int, float))
+        or not math.isfinite(float(accept_timeout))
+        or accept_timeout <= 0
+        or accept_timeout > 5.0
+    ):
+        raise FirewallRollbackIPCError("Accept timeout IPC služby není platný.")
+    if (
+        isinstance(connection_timeout, bool)
+        or not isinstance(connection_timeout, (int, float))
+        or not math.isfinite(float(connection_timeout))
+        or connection_timeout <= 0
+        or connection_timeout > MAX_IPC_TIMEOUT_SECONDS
+    ):
+        raise FirewallRollbackIPCError("Timeout IPC spojení není platný.")
+
+    try:
+        listener.settimeout(float(accept_timeout))
+    except (OSError, AttributeError, TypeError, ValueError) as exc:
+        raise FirewallRollbackIPCError("Nelze nastavit accept timeout IPC listeneru.") from exc
+
+    handled = 0
+    while not stop_event.is_set():
+        try:
+            client, _address = listener.accept()
+        except socket.timeout:
+            continue
+        except OSError as exc:
+            if stop_event.is_set():
+                break
+            raise FirewallRollbackIPCError("Přijetí IPC spojení selhalo.") from exc
+
+        try:
+            try:
+                handle_check_only_connection(
+                    client,
+                    snapshot_directory=snapshot_directory,
+                    watchdog_directory=watchdog_directory,
+                    expected_uid=expected_uid,
+                    expected_gid=expected_gid,
+                    timeout=connection_timeout,
+                    worker=worker,
+                )
+            except Exception:
+                # A malformed or disconnected client must not terminate the
+                # service. No diagnostic is sent over the IPC connection.
+                pass
+            finally:
+                client.close()
+            handled += 1
+        except OSError:
+            # Closing a broken client socket is isolated to that connection.
+            handled += 1
+
+    return handled
