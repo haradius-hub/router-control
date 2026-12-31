@@ -225,5 +225,68 @@ class FirewallRollbackIPCTests(unittest.TestCase):
             decode_check_request(payload)
 
 
+    def test_receive_ipc_frame_handles_partial_reads(self):
+        from lib.firewall_rollback_ipc import receive_ipc_frame
+        payload = b"bounded-payload"
+        frame = encode_ipc_frame(payload)
+        class PartialReader:
+            def __init__(self, data):
+                self.data = data
+            def recv(self, size):
+                count = min(size, 2)
+                chunk, self.data = self.data[:count], self.data[count:]
+                return chunk
+        self.assertEqual(receive_ipc_frame(PartialReader(frame)), payload)
+
+    def test_receive_ipc_frame_rejects_eof_and_invalid_length(self):
+        from lib.firewall_rollback_ipc import receive_ipc_frame
+        class Reader:
+            def __init__(self, data):
+                self.data = data
+            def recv(self, size):
+                chunk, self.data = self.data[:size], self.data[size:]
+                return chunk
+        for frame in (b"\\x00\\x00", b"\\x00\\x00\\x00\\x00",
+                      (MAX_REQUEST_BYTES + 1).to_bytes(4, "big")):
+            with self.subTest(frame=frame):
+                with self.assertRaises(FirewallRollbackIPCError):
+                    receive_ipc_frame(Reader(frame))
+
+    def test_receive_ipc_frame_wraps_socket_errors(self):
+        from lib.firewall_rollback_ipc import receive_ipc_frame
+        class BrokenReader:
+            def recv(self, size):
+                raise OSError("closed")
+        with self.assertRaises(FirewallRollbackIPCError):
+            receive_ipc_frame(BrokenReader())
+
+    def test_send_ipc_frame_handles_partial_writes(self):
+        from lib.firewall_rollback_ipc import send_ipc_frame
+        class PartialWriter:
+            def __init__(self):
+                self.data = bytearray()
+            def send(self, view):
+                count = min(3, len(view))
+                self.data.extend(view[:count])
+                return count
+        writer = PartialWriter()
+        payload = b"partial-write-safe"
+        send_ipc_frame(writer, payload)
+        self.assertEqual(bytes(writer.data), encode_ipc_frame(payload))
+
+    def test_send_ipc_frame_rejects_zero_write_and_socket_errors(self):
+        from lib.firewall_rollback_ipc import send_ipc_frame
+        class ZeroWriter:
+            def send(self, view):
+                return 0
+        class BrokenWriter:
+            def send(self, view):
+                raise OSError("closed")
+        for writer in (ZeroWriter(), BrokenWriter()):
+            with self.subTest(writer=type(writer).__name__):
+                with self.assertRaises(FirewallRollbackIPCError):
+                    send_ipc_frame(writer, b"payload")
+
+
 if __name__ == "__main__":
     unittest.main()
