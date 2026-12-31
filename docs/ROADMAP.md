@@ -28,6 +28,8 @@ implementované, dokud nejsou výslovně označené jako hotové a ověřené.
   Izolovaný Debian Bookworm/nftables 1.0.6 namespace test ověřuje tuto dávku skutečným `nft -c`.
   Následné read-back ověřuje, že check-only tabulku nezměnil.
 - Snapshot decoder odmítá duplicitní JSON klíče a nefinite hodnoty, aby uložený důkaz nemohl mít více interpretací.
+- Byl doplněn návrhový kontrakt izolace rollback workeru v
+  [FIREWALL_ROLLBACK_ISOLATION_DESIGN.md](FIREWALL_ROLLBACK_ISOLATION_DESIGN.md): oddělení check-only a budoucí mutační fáze, minimální oprávnění, systemd hardening, IPC, zámky a crash-recovery brány. Jde pouze o návrh; samostatný proces ani systemd unit zatím neexistují.
 - Firewall apply a skutečný rollback worker zatím nejsou povoleny ani
   implementovány. Preflight ani planner nic neaplikují, nemění journal a
   neautorizují mutaci; izolované testy workeru a crash recovery stále zbývají.
