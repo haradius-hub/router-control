@@ -1,5 +1,8 @@
 ## Unreleased
 
+- Concurrentní compare-and-swap test potvrzuje, že ze dvou souběžných přechodů progress záznamu uspěje nejvýše jeden.
+- Simulace přerušení procesu potvrzuje, že trvalý `CHECK_STARTED` nelze při opakovaném pokusu přepsat; automatické zotavení zatím není implementováno.
+
 - Přidán `lib/firewall_rollback_progress.py`: root-only, checksumově ověřované a atomicky zapisované progress záznamy svázané s UUID transakce a pokusu; změny používají společný transakční zámek a compare-and-swap.
 - Progress store zatím povoluje pouze `CHECK_STARTED`, `CHECK_ONLY_VERIFIED` a `FAILED_LOCKED`; neobsahuje žádnou fázi APPLY/ROLLBACK. Check-only worker jej nyní používá: při zahájení založí záznam, při úspěchu jej uzavře jako `CHECK_ONLY_VERIFIED` a při chybě jako `FAILED_LOCKED`. Doplněno 8 testů úložiště a testy integrace workeru.
 - Přidán check-only worker boundary `lib/firewall_rollback_worker.py`: znovu validuje úplný výsledek preflightu a vrací pouze omezený report bez restore dávky.
@@ -403,9 +406,3 @@
 - Linuxový balicí skript s kontrolou syntaxe, statickými testy, ověřením archivu a SHA-256.
 - Základní dokumentace, statické testy a GitHub Actions CI.
 
-### Firewall rollback check-only progress integration
-- Integrated durable `CHECK_STARTED`, `CHECK_ONLY_VERIFIED`, and `FAILED_LOCKED` records into the read-only rollback worker boundary.
-- Added fail-closed handling for progress-store failures before preflight, after successful verification, and while recording a failed preflight.
-- Added a concurrent compare-and-swap test proving that only one progress phase transition can win.
-- Added an interruption simulation proving a surviving `CHECK_STARTED` record cannot be overwritten by a retry.
-- Clarified that interrupted attempts remain locked for manual handling; no automatic recovery or firewall mutation is enabled.
