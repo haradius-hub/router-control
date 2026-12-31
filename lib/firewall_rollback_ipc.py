@@ -408,6 +408,62 @@ def validate_systemd_unix_listener(
         )
 
 
+
+def validate_systemd_socket_path(
+    socket_path: str,
+    *,
+    expected_uid: int = 0,
+    expected_gid: int = 0,
+    directory_mode: int = 0o700,
+    socket_mode: int = 0o600,
+) -> None:
+    """Verify an existing systemd Unix socket and its immediate parent safely.
+
+    This is inspection only: it never creates, chmods, chowns, unlinks or
+    replaces either path. Both entries are inspected with lstat semantics so
+    symlinks are rejected rather than followed.
+    """
+    import os
+    import stat
+
+    if not isinstance(socket_path, str) or not socket_path.startswith("/"):
+        raise FirewallRollbackIPCError("Cesta IPC socketu musí být absolutní.")
+    if "\\x00" in socket_path:
+        raise FirewallRollbackIPCError("Cesta IPC socketu obsahuje neplatný znak.")
+    if (
+        type(expected_uid) is not int or expected_uid < 0
+        or type(expected_gid) is not int or expected_gid < 0
+        or type(directory_mode) is not int or directory_mode < 0
+        or type(socket_mode) is not int or socket_mode < 0
+    ):
+        raise FirewallRollbackIPCError("Očekávaná oprávnění IPC cesty nejsou platná.")
+
+    parent = os.path.dirname(socket_path.rstrip("/"))
+    if not parent or parent == socket_path:
+        raise FirewallRollbackIPCError("Adresář IPC socketu není platný.")
+    try:
+        directory_info = os.lstat(parent)
+        socket_info = os.lstat(socket_path)
+    except OSError as exc:
+        raise FirewallRollbackIPCError("IPC adresář nebo socket neexistuje či není přístupný.") from exc
+
+    if stat.S_ISLNK(directory_info.st_mode) or not stat.S_ISDIR(directory_info.st_mode):
+        raise FirewallRollbackIPCError("Adresář IPC socketu musí být skutečný adresář.")
+    if (
+        directory_info.st_uid != expected_uid
+        or directory_info.st_gid != expected_gid
+        or stat.S_IMODE(directory_info.st_mode) != directory_mode
+    ):
+        raise FirewallRollbackIPCError("Vlastník nebo oprávnění IPC adresáře neodpovídají politice.")
+    if stat.S_ISLNK(socket_info.st_mode) or not stat.S_ISSOCK(socket_info.st_mode):
+        raise FirewallRollbackIPCError("IPC cesta musí být skutečný Unix socket, nikoli symlink.")
+    if (
+        socket_info.st_uid != expected_uid
+        or socket_info.st_gid != expected_gid
+        or stat.S_IMODE(socket_info.st_mode) != socket_mode
+    ):
+        raise FirewallRollbackIPCError("Vlastník nebo oprávnění IPC socketu neodpovídají politice.")
+
 def validate_systemd_activation_environment(
     environ: Any,
     *,
