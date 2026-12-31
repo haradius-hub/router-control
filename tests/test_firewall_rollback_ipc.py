@@ -343,6 +343,8 @@ class FirewallRollbackIPCTests(unittest.TestCase):
                 )
             except Exception as exc:
                 errors.append(exc)
+            finally:
+                right.close()
         thread = threading.Thread(target=serve)
         try:
             thread.start()
