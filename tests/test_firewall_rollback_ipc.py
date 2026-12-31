@@ -615,5 +615,61 @@ class FirewallRollbackIPCTests(unittest.TestCase):
                 invalid.close()
 
 
+
+    def test_systemd_socket_path_validation_accepts_exact_owner_and_modes(self):
+        import os
+        import socket
+        import tempfile
+        from lib.firewall_rollback_ipc import validate_systemd_socket_path
+
+        with tempfile.TemporaryDirectory() as root:
+            directory = os.path.join(root, "router-control")
+            os.mkdir(directory, 0o700)
+            path = os.path.join(directory, "rollback.sock")
+            listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            try:
+                listener.bind(path)
+                os.chmod(directory, 0o700)
+                os.chmod(path, 0o600)
+                self.assertIsNone(validate_systemd_socket_path(
+                    path, expected_uid=os.geteuid(), expected_gid=os.getegid()
+                ))
+            finally:
+                listener.close()
+
+    def test_systemd_socket_path_validation_rejects_unsafe_directory_and_socket(self):
+        import os
+        import socket
+        import tempfile
+        from lib.firewall_rollback_ipc import validate_systemd_socket_path
+
+        with tempfile.TemporaryDirectory() as root:
+            directory = os.path.join(root, "router-control")
+            os.mkdir(directory, 0o700)
+            path = os.path.join(directory, "rollback.sock")
+            listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            try:
+                listener.bind(path)
+                os.chmod(path, 0o600)
+                os.chmod(directory, 0o755)
+                with self.assertRaises(FirewallRollbackIPCError):
+                    validate_systemd_socket_path(
+                        path, expected_uid=os.geteuid(), expected_gid=os.getegid()
+                    )
+                os.chmod(directory, 0o700)
+                os.chmod(path, 0o666)
+                with self.assertRaises(FirewallRollbackIPCError):
+                    validate_systemd_socket_path(
+                        path, expected_uid=os.geteuid(), expected_gid=os.getegid()
+                    )
+                os.unlink(path)
+                os.symlink(directory, path)
+                with self.assertRaises(FirewallRollbackIPCError):
+                    validate_systemd_socket_path(
+                        path, expected_uid=os.geteuid(), expected_gid=os.getegid()
+                    )
+            finally:
+                listener.close()
+
 if __name__ == "__main__":
     unittest.main()
