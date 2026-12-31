@@ -1,9 +1,9 @@
 ## 0.5.35
 
-- Dokončen bezpečný knihovní základ check-only IPC protokolu pro budoucí rollback proces: striktní požadavek a odpověď, délkové rámování s limitem 4096 bajtů a odmítání neúplných či nadbytečných dat.
+- Dokončen další knihovní základ check-only IPC protokolu: striktní požadavek a odpověď, délkové rámování s limitem 4096 bajtů a streamové `receive_ipc_frame()` / `send_ipc_frame()` s obsluhou částečného čtení a zápisu, EOF a socketových chyb. Konečný timeout musí nastavit budoucí volající.
 - Přidáno čtení kernelových Unix socket peer credentials přes Linux `SO_PEERCRED` a samostatná allow-check funkce pro explicitní očekávané UID a volitelné GID. Žádné výchozí UID není předpokládáno.
 - Negativní testy pokrývají neplatná credentials, neshodu UID/GID, poškozené rámce a hranice délky.
-- GitHub Actions run #962: Bash syntax, statické testy, Python unit testy, sestavení release archivu a Debian Bookworm/nftables izolovaný namespace test – vše úspěšné.
+- GitHub Actions run #970: Bash syntax, statické testy, Python unit testy, sestavení release archivu a Debian Bookworm/nftables izolovaný namespace test – vše úspěšné.
 - Jde o knihovní validační milník, nikoli IPC server nebo samostatný worker. Unix socket server, systemd identita služby, crash recovery a skutečný firewall rollback zůstávají nedokončené a zakázané.
 
 ## Unreleased
