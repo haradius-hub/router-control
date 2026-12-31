@@ -71,6 +71,9 @@ class FirewallRollbackWorkerTests(unittest.TestCase):
         )
         self.assertEqual(result["worker_mode"], "check_only")
         self.assertEqual(result["progress_phase"], "CHECK_ONLY_VERIFIED")
+        self.assertEqual(
+            result["next_step"], "implement_isolated_worker_and_crash_recovery"
+        )
         self.assertIn("attempt_id", result)
         self.assertEqual(self.advance_progress_mock.call_args.kwargs["new_phase"], "CHECK_ONLY_VERIFIED")
         self.assertTrue(result["preflight_verified"])
