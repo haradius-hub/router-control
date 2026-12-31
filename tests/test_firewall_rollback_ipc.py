@@ -9,6 +9,8 @@ from lib.firewall_rollback_ipc import (
     decode_check_request,
     decode_check_response,
     encode_check_response,
+    decode_ipc_frame,
+    encode_ipc_frame,
 )
 
 TX = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
@@ -130,6 +132,34 @@ class FirewallRollbackIPCTests(unittest.TestCase):
                 b'{"schema":1,"operation":"check_only_result",'
                 b'"transaction_id":"../invalid","status":"verified"}'
             )
+
+
+    def test_ipc_frame_round_trip(self):
+        payload = ('{"schema":1,"operation":"check_only","transaction_id":"' + TX + '"}').encode()
+        frame = encode_ipc_frame(payload)
+        self.assertEqual(int.from_bytes(frame[:4], "big"), len(payload))
+        self.assertEqual(decode_ipc_frame(frame), payload)
+        self.assertEqual(decode_check_request(decode_ipc_frame(frame))["transaction_id"], TX)
+
+    def test_ipc_frame_rejects_empty_nonbytes_and_bad_header(self):
+        for value in (b"", b"\\x00\\x00", "frame", None):
+            with self.subTest(value=value):
+                with self.assertRaises(FirewallRollbackIPCError):
+                    decode_ipc_frame(value)
+        for value in (b"\\x00\\x00\\x00\\x00", (MAX_REQUEST_BYTES + 1).to_bytes(4, "big") + b"x"):
+            with self.subTest(value=value):
+                with self.assertRaises(FirewallRollbackIPCError):
+                    decode_ipc_frame(value)
+
+    def test_ipc_frame_rejects_truncation_and_trailing_bytes(self):
+        for frame in (b"\\x00\\x00\\x00\\x03ab", b"\\x00\\x00\\x00\\x01ab"):
+            with self.subTest(frame=frame):
+                with self.assertRaises(FirewallRollbackIPCError):
+                    decode_ipc_frame(frame)
+        with self.assertRaises(FirewallRollbackIPCError):
+            encode_ipc_frame(b"" )
+        with self.assertRaises(FirewallRollbackIPCError):
+            encode_ipc_frame(b"x" * (MAX_REQUEST_BYTES + 1))
 
     def test_rejects_non_finite_json_constants(self):
         payload = (
