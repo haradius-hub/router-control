@@ -309,5 +309,163 @@ class FirewallRollbackIPCTests(unittest.TestCase):
             right.close()
 
 
+    def test_check_only_connection_handles_one_authenticated_request(self):
+        import os
+        import socket
+        import threading
+        from lib.firewall_rollback_ipc import (
+            handle_check_only_connection, receive_ipc_frame, decode_check_response,
+            send_ipc_frame,
+        )
+        left, right = socket.socketpair()
+        errors = []
+        calls = []
+        def worker(snapshot_dir, watchdog_dir, *, transaction_id, expected_uid):
+            calls.append((snapshot_dir, watchdog_dir, transaction_id, expected_uid))
+            return {
+                "transaction_id": transaction_id,
+                "worker_mode": "check_only",
+                "progress_phase": "CHECK_ONLY_VERIFIED",
+                "preflight_verified": True,
+                "journal_changed": False,
+                "nftables_mutated": False,
+                "rollback_allowed": False,
+                "application_allowed": False,
+                "worker_ready": False,
+            }
+        def serve():
+            try:
+                handle_check_only_connection(
+                    right, snapshot_directory="/fixed/snapshots",
+                    watchdog_directory="/fixed/watchdog",
+                    expected_uid=os.geteuid(), expected_gid=os.getegid(),
+                    timeout=1.0, worker=worker,
+                )
+            except Exception as exc:
+                errors.append(exc)
+        thread = threading.Thread(target=serve)
+        try:
+            thread.start()
+            request = (
+                '{"schema":1,"operation":"check_only","transaction_id":"' + TX + '"}'
+            ).encode()
+            send_ipc_frame(left, request)
+            response = decode_check_response(receive_ipc_frame(left))
+            thread.join(2.0)
+            self.assertFalse(thread.is_alive())
+            self.assertEqual(errors, [])
+            self.assertEqual(response["status"], "verified")
+            self.assertEqual(response["transaction_id"], TX)
+            self.assertEqual(calls, [(
+                "/fixed/snapshots", "/fixed/watchdog", TX, os.geteuid()
+            )])
+        finally:
+            left.close()
+            right.close()
+            if thread.is_alive():
+                thread.join(1.0)
+
+    def test_check_only_connection_rejects_wrong_peer_before_worker(self):
+        import os
+        import socket
+        import threading
+        from lib.firewall_rollback_ipc import handle_check_only_connection
+        left, right = socket.socketpair()
+        errors = []
+        calls = []
+        wrong_uid = 2147483646 if os.geteuid() == 2147483647 else 2147483647
+        def worker(*args, **kwargs):
+            calls.append(True)
+            raise AssertionError("worker must not run for an unauthorized peer")
+        def serve():
+            try:
+                handle_check_only_connection(
+                    right, snapshot_directory="/fixed/snapshots",
+                    watchdog_directory="/fixed/watchdog",
+                    expected_uid=wrong_uid, expected_gid=os.getegid(),
+                    timeout=1.0, worker=worker,
+                )
+            except Exception as exc:
+                errors.append(exc)
+        thread = threading.Thread(target=serve)
+        try:
+            thread.start()
+            left.settimeout(1.0)
+            self.assertEqual(left.recv(1), b"")
+            thread.join(2.0)
+            self.assertFalse(thread.is_alive())
+            self.assertEqual(len(errors), 1)
+            self.assertIsInstance(errors[0], FirewallRollbackIPCError)
+            self.assertEqual(calls, [])
+        finally:
+            left.close()
+            right.close()
+            if thread.is_alive():
+                thread.join(1.0)
+
+    def test_check_only_connection_rejects_mutation_claims_and_bad_timeout(self):
+        import os
+        import socket
+        import threading
+        from lib.firewall_rollback_ipc import handle_check_only_connection
+        for timeout in (0, -1, True, 31, float("inf")):
+            left, right = socket.socketpair()
+            try:
+                with self.subTest(timeout=timeout):
+                    with self.assertRaises(FirewallRollbackIPCError):
+                        handle_check_only_connection(
+                            right, snapshot_directory="/fixed/snapshots",
+                            watchdog_directory="/fixed/watchdog",
+                            expected_uid=os.geteuid(), expected_gid=os.getegid(),
+                            timeout=timeout, worker=lambda *a, **k: {},
+                        )
+            finally:
+                left.close()
+                right.close()
+
+        left, right = socket.socketpair()
+        errors = []
+        def bad_worker(snapshot_dir, watchdog_dir, *, transaction_id, expected_uid):
+            return {
+                "transaction_id": transaction_id,
+                "worker_mode": "check_only",
+                "progress_phase": "CHECK_ONLY_VERIFIED",
+                "preflight_verified": True,
+                "journal_changed": False,
+                "nftables_mutated": True,
+                "rollback_allowed": False,
+                "application_allowed": False,
+                "worker_ready": False,
+            }
+        def serve():
+            try:
+                handle_check_only_connection(
+                    right, snapshot_directory="/fixed/snapshots",
+                    watchdog_directory="/fixed/watchdog",
+                    expected_uid=os.geteuid(), expected_gid=os.getegid(),
+                    timeout=1.0, worker=bad_worker,
+                )
+            except Exception as exc:
+                errors.append(exc)
+        thread = threading.Thread(target=serve)
+        try:
+            thread.start()
+            request = (
+                '{"schema":1,"operation":"check_only","transaction_id":"' + TX + '"}'
+            ).encode()
+            send_ipc_frame(left, request)
+            left.settimeout(1.0)
+            self.assertEqual(left.recv(1), b"")
+            thread.join(2.0)
+            self.assertFalse(thread.is_alive())
+            self.assertEqual(len(errors), 1)
+            self.assertIsInstance(errors[0], FirewallRollbackIPCError)
+        finally:
+            left.close()
+            right.close()
+            if thread.is_alive():
+                thread.join(1.0)
+
+
 if __name__ == "__main__":
     unittest.main()
