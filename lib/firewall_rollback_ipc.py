@@ -6,8 +6,9 @@ acquire privileges, invoke nftables, or authorize firewall mutation.
 from __future__ import annotations
 
 import json
+import math
 import uuid
-from typing import Any
+from typing import Any, Callable
 
 MAX_REQUEST_BYTES = 4096
 _REQUEST_FIELDS = frozenset({"schema", "operation", "transaction_id"})
@@ -282,4 +283,85 @@ def send_ipc_frame(sock: Any, payload: bytes) -> None:
         if type(count) is not int or count <= 0 or count > len(view) - sent:
             raise FirewallRollbackIPCError("IPC socket nedokázal dokončit zápis rámce.")
         sent += count
+
+DEFAULT_IPC_TIMEOUT_SECONDS = 5.0
+MAX_IPC_TIMEOUT_SECONDS = 30.0
+
+
+def handle_check_only_connection(
+    client: Any,
+    *,
+    snapshot_directory: str,
+    watchdog_directory: str,
+    expected_uid: int = 0,
+    expected_gid: int | None = 0,
+    timeout: float = DEFAULT_IPC_TIMEOUT_SECONDS,
+    worker: Callable[..., dict[str, Any]] | None = None,
+) -> None:
+    """Handle one accepted AF_UNIX client connection in check-only mode.
+
+    The caller owns accept(), socket-path lifecycle and closing the connection.
+    Directories and identity policy are trusted local configuration, never
+    request fields. Any error closes the protocol by raising; no diagnostic
+    response is sent to an untrusted peer.
+    """
+    import socket
+
+    if getattr(client, "family", None) != socket.AF_UNIX:
+        raise FirewallRollbackIPCError("IPC přijímá pouze AF_UNIX spojení.")
+    if (
+        isinstance(timeout, bool)
+        or not isinstance(timeout, (int, float))
+        or not math.isfinite(float(timeout))
+        or timeout <= 0
+        or timeout > MAX_IPC_TIMEOUT_SECONDS
+    ):
+        raise FirewallRollbackIPCError("Timeout IPC spojení není platný.")
+    try:
+        client.settimeout(float(timeout))
+    except (OSError, AttributeError, TypeError, ValueError) as exc:
+        raise FirewallRollbackIPCError("Nelze nastavit timeout IPC spojení.") from exc
+
+    credentials = read_unix_peer_credentials(client)
+    authorize_unix_peer(
+        credentials, expected_uid=expected_uid, expected_gid=expected_gid
+    )
+    request = decode_check_request(receive_ipc_frame(client))
+
+    if worker is None:
+        from lib.firewall_rollback_worker import run_firewall_rollback_worker_check
+        worker = run_firewall_rollback_worker_check
+
+    try:
+        report = worker(
+            snapshot_directory,
+            watchdog_directory,
+            transaction_id=request["transaction_id"],
+            expected_uid=expected_uid,
+        )
+    except Exception as exc:
+        raise FirewallRollbackIPCError(
+            "Check-only worker selhal; IPC spojení bude ukončeno."
+        ) from exc
+
+    if (
+        not isinstance(report, dict)
+        or report.get("transaction_id") != request["transaction_id"]
+        or report.get("worker_mode") != "check_only"
+        or report.get("progress_phase") != "CHECK_ONLY_VERIFIED"
+        or report.get("preflight_verified") is not True
+        or report.get("journal_changed") is not False
+        or report.get("nftables_mutated") is not False
+        or report.get("rollback_allowed") is not False
+        or report.get("application_allowed") is not False
+        or report.get("worker_ready") is not False
+    ):
+        raise FirewallRollbackIPCError(
+            "Worker nevrátil platný check-only výsledek; IPC spojení bude ukončeno."
+        )
+
+    response = encode_check_response(
+        request["transaction_id"], status="verified"
+    )
+    send_ipc_frame(client, response)
 
