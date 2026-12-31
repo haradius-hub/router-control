@@ -450,3 +450,51 @@ def validate_systemd_activation_environment(
         if not isinstance(names, str) or names.count(":") != 0:
             raise FirewallRollbackIPCError("Systemd vrátil nejednoznačná jména descriptorů.")
     return 3
+
+
+
+def acquire_systemd_unix_listener(
+    *,
+    expected_path: str,
+    environ: Any = None,
+    expected_pid: int | None = None,
+    expected_fd_name: str | None = None,
+) -> Any:
+    """Duplicate and validate the single systemd-activated Unix listener.
+
+    The systemd-provided descriptor remains owned by the service manager;
+    socket.fromfd() creates a duplicate owned by this process. The duplicate
+    is closed on every validation failure. No fallback socket is created.
+    """
+    import os
+    import socket
+
+    if environ is None:
+        environ = os.environ
+    if expected_pid is None:
+        expected_pid = os.getpid()
+    descriptor = validate_systemd_activation_environment(
+        environ,
+        expected_pid=expected_pid,
+        expected_fd_count=1,
+        expected_fd_name=expected_fd_name,
+    )
+    try:
+        listener = socket.fromfd(
+            descriptor, socket.AF_UNIX, socket.SOCK_STREAM
+        )
+    except (OSError, TypeError, ValueError) as exc:
+        raise FirewallRollbackIPCError(
+            "Nelze převzít systemd IPC descriptor."
+        ) from exc
+    try:
+        validate_systemd_unix_listener(
+            listener, expected_path=expected_path
+        )
+    except Exception:
+        try:
+            listener.close()
+        except OSError:
+            pass
+        raise
+    return listener
