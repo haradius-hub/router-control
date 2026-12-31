@@ -365,3 +365,44 @@ def handle_check_only_connection(
     )
     send_ipc_frame(client, response)
 
+
+def validate_systemd_unix_listener(
+    listener: Any, *, expected_path: str
+) -> None:
+    """Validate an already-open systemd-activated AF_UNIX stream listener.
+
+    This does not discover or open file descriptors and does not accept clients.
+    The caller must obtain the descriptor from systemd's LISTEN_* contract,
+    duplicate it safely, and close its own descriptor when finished.
+    """
+    import socket
+
+    if not isinstance(expected_path, str) or not expected_path.startswith("/"):
+        raise FirewallRollbackIPCError("Cesta IPC socketu musí být absolutní.")
+    if "\x00" in expected_path:
+        raise FirewallRollbackIPCError("Cesta IPC socketu obsahuje neplatný znak.")
+    if getattr(listener, "family", None) != socket.AF_UNIX:
+        raise FirewallRollbackIPCError("Systemd descriptor není AF_UNIX socket.")
+    try:
+        socket_type = listener.getsockopt(socket.SOL_SOCKET, socket.SO_TYPE)
+        accepting = listener.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN)
+        actual_path = listener.getsockname()
+    except (OSError, AttributeError, TypeError, ValueError) as exc:
+        raise FirewallRollbackIPCError(
+            "Nelze ověřit systemd IPC listener."
+        ) from exc
+    if socket_type != socket.SOCK_STREAM or accepting != 1:
+        raise FirewallRollbackIPCError(
+            "Systemd IPC descriptor není naslouchající stream socket."
+        )
+    if isinstance(actual_path, bytes):
+        try:
+            actual_path = actual_path.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise FirewallRollbackIPCError(
+                "Cesta systemd IPC socketu není platné UTF-8."
+            ) from exc
+    if actual_path != expected_path:
+        raise FirewallRollbackIPCError(
+            "Systemd IPC listener neodpovídá pevně očekávané cestě."
+        )
