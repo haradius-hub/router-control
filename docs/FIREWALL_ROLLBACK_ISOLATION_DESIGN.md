@@ -41,6 +41,9 @@ Pro transportní rámování jsou doplněny čisté funkce `encode_ipc_frame()` 
 4096 bajtů. Dekodér odmítá zkrácené rámce, nadbytečné bajty a neplatné délky.
 Rámování samo nečte ze socketu, neřeší částečné síťové čtení, timeouty,
 peer credentials ani autorizaci. Tyto funkce proto stále nejsou IPC serverem.
+
+Pro bezpečné streamové I/O jsou nyní doplněny také `receive_ipc_frame()` a `send_ipc_frame()`: čtení opakuje `recv()` až do získání celé hlavičky a těla, zápis opakuje `send()` až do odeslání celého rámce. Předčasné EOF, nulový zápis, socketová chyba/timeout a neplatná délka končí fail-closed chybou. Funkce samy nenastavují timeout; jejich budoucí volající jej musí nastavit na konečnou hodnotu před I/O. Stále nejde o server: chybí bind/listen/accept, cesta a oprávnění socketu, peer authorization v request lifecycle, systemd activation i procesní izolace.
+
 Dekodér neposkytuje přístup k souborům, nftables ani oprávnění k mutaci.
 
 ## 2. Rozdělení oprávnění
