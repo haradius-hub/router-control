@@ -472,11 +472,7 @@ class FirewallRollbackIPCTests(unittest.TestCase):
             if thread.is_alive():
                 thread.join(1.0)
 
-
-if __name__ == "__main__":
-    unittest.main()
-
-    def test_systemd_listener_validation_accepts_only_expected_stream_listener(self):
+def test_systemd_listener_validation_accepts_only_expected_stream_listener(self):
         import os
         import socket
         import tempfile
@@ -521,3 +517,8 @@ if __name__ == "__main__":
             finally:
                 datagram.close()
 
+
+
+
+if __name__ == "__main__":
+    unittest.main()
