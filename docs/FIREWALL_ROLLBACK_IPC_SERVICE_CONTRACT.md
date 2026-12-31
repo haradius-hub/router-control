@@ -1,0 +1,149 @@
+# Firewall rollback IPC service contract
+
+**Status: design decision for the first check-only IPC service. No socket server,
+systemd unit, service activation, or firewall mutation is implemented.**
+
+This contract deliberately describes only the first non-mutating service. It
+does not authorize a rollback worker or a firewall apply path.
+
+## 1. Why the first service uses UID 0
+
+The existing journal, snapshot, progress store and transaction lock enforce a
+root-owned private state directory (UID 0, mode 0700) and default to
+`expected_uid=0`. The current check-only worker also uses that same storage
+contract. Introducing a separate service account now would require a
+coordinated redesign of ownership, group access, atomic file replacement,
+lock ownership and every reader/writer. Silently changing only the socket
+permissions would not solve that problem.
+
+Therefore the first IPC endpoint is intentionally root-only:
+
+- service effective UID: **0**;
+- service primary GID: **0**;
+- accepted client UID: **0**, verified from kernel `SO_PEERCRED`;
+- accepted client GID: **0**, verified from kernel `SO_PEERCRED`;
+- socket directory: `/run/router-control`, root:root, mode **0700**;
+- socket: `/run/router-control/rollback.sock`, root:root, mode **0600**;
+- no supplementary group grants access;
+- no TCP listener and no path, command, executable, nftables batch, UID,
+  GID, capability or filesystem location supplied by the request.
+
+This is a root-only local control endpoint, not a privilege-separated
+unprivileged service. It is suitable only for the initial check-only operation.
+The web GUI, optional modules and ordinary users must never receive access to
+this socket. A future non-root service identity requires a separate storage
+and privilege design before implementation.
+
+## 2. First service scope
+
+The server may accept exactly one operation: the existing schema-1
+`check_only` request containing only a canonical transaction UUID.
+
+The server must:
+
+1. accept only an AF_UNIX stream connection;
+2. obtain kernel peer credentials immediately after accept and reject any
+   peer not matching UID 0 and GID 0;
+3. set a finite per-connection timeout before any read or write;
+4. read exactly one bounded frame using `receive_ipc_frame()`;
+5. decode it with `decode_check_request()`;
+6. invoke the check-only worker using only server-owned, fixed configuration
+   for the snapshot and watchdog directories;
+7. return only the existing minimal `verified` / `failed_locked` envelope,
+   with the same transaction UUID;
+8. close the connection after one request and one response.
+
+Malformed input, identity mismatch, timeout, unexpected worker exception,
+transaction mismatch or response failure must close the connection and fail
+closed. No request may select paths, commands, modes, users or privileges.
+The server must not return tracebacks, paths, journal contents, nftables
+batches, secrets or detailed internal errors to the client.
+
+The server must not expose APPLY, ROLLBACK, RESUME, ARM, DISARM or arbitrary
+command operations. The existing worker is still check-only and reports
+that rollback is not allowed.
+
+## 3. systemd socket lifecycle
+
+Prefer systemd socket activation over a self-managed filesystem socket for
+the first implementation:
+
+- one `Accept=no` listening stream socket;
+- `ListenStream=/run/router-control/rollback.sock`;
+- `SocketUser=root`, `SocketGroup=root`, `SocketMode=0600`;
+- parent directory mode **0700**;
+- service `User=root`, `Group=root` to match the current state-store
+  ownership contract;
+- service starts disabled and is not enabled or started by installation or
+  upgrade;
+- no fallback to a manually created socket if activation fails;
+- stale socket cleanup is owned by systemd, not by an unsafe unlink routine
+  in the service.
+
+The service receives the listening descriptor and owns the accept loop.
+It must not trust an environment variable or request field to choose a
+different descriptor, socket path or state directory.
+
+## 4. Initial systemd hardening profile
+
+The first service must be read-only with respect to firewall state. Begin
+with the following restrictions and qualify each one in an isolated Debian
+Bookworm test before shipping a unit:
+
+- `NoNewPrivileges=yes`;
+- `ProtectSystem=strict`, `ProtectHome=yes`, `PrivateTmp=yes`;
+- `ProtectKernelTunables=yes`, `ProtectKernelModules=yes`,
+  `ProtectControlGroups=yes`;
+- `RestrictSUIDSGID=yes`, `LockPersonality=yes`;
+- empty `CapabilityBoundingSet=` and `AmbientCapabilities=` unless an
+  isolated test proves a specific capability is indispensable; any exception
+  needs a documented reason and a narrowly scoped follow-up review;
+- explicit read-only paths and the smallest possible writable state path;
+- restrict address families to those proven necessary (at minimum AF_UNIX
+  for IPC and AF_NETLINK only if the nftables read/check path requires it);
+- no shell interpreter in `ExecStart`, no shell command construction and no
+  user-controlled executable arguments.
+
+The current lock and progress implementations share the watchdog directory.
+That means an initial writable-path allowance may be broader than the ideal
+final design. Before enabling the service, split mutable progress/lock data
+from immutable journal/snapshot data or document and test the exact writable
+scope. `ProtectSystem=strict` alone is not proof of least privilege.
+
+Do not add `PrivateNetwork=yes`: nftables read/check operations may need
+host-kernel netlink access. Do not assume `nft -c` works without privileges;
+measure the actual capability requirements in the target Debian environment.
+A failed sandbox test means the service remains disabled.
+
+## 5. Firewall and crash-safety boundary
+
+The first server does not apply nftables rules, transition the watchdog
+journal, arm a watchdog or perform rollback. It only calls the existing
+check-only worker. A process crash during a check leaves the durable
+`CHECK_STARTED` progress record; automatic recovery is not implemented.
+A subsequent attempt must not overwrite it.
+
+No mutating worker may be added to this service merely by extending the IPC
+operation enum. Actual rollback needs a separate reviewed design for
+privilege separation, transaction-wide locking, durable APPLY/ROLLBACK
+progress, crash recovery, idempotent resume and independent post-restore
+verification. A future mutating broker must not inherit broad root access
+just because this initial check-only endpoint does.
+
+## 6. Implementation gates
+
+Before implementing the socket server:
+
+1. add tests for the service's fixed configuration and the one-request
+   lifecycle;
+2. verify root-only directory and socket ownership/modes, including rejection
+   of symlink and pre-existing unsafe paths;
+3. verify `SO_PEERCRED` UID and GID checks on accepted real Unix sockets;
+4. test partial frames, slow clients, timeout, EOF, oversized input,
+   concurrent clients and client disconnects;
+5. verify systemd socket activation and the hardening profile in an isolated
+   Debian Bookworm environment;
+6. prove the check-only service cannot mutate nftables or the journal;
+7. keep both socket and service disabled by default.
+
+Passing these gates still does not enable firewall apply or actual rollback.
