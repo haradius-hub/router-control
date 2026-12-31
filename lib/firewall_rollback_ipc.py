@@ -177,3 +177,55 @@ def decode_ipc_frame(frame: bytes) -> bytes:
     if len(frame) != _FRAME_HEADER_BYTES + declared_size:
         raise FirewallRollbackIPCError("Délka IPC rámce neodpovídá hlavičce.")
     return frame[_FRAME_HEADER_BYTES:]
+
+
+# Linux Unix-domain-socket peer credentials (struct ucred: pid, uid, gid).
+def read_unix_peer_credentials(sock: Any) -> dict[str, int]:
+    """Read kernel-authenticated SO_PEERCRED from an accepted Unix socket.
+
+    This function does not authorize the peer; callers must compare the
+    returned UID/GID against a locally configured policy. TCP is not accepted.
+    """
+    import socket
+    import struct
+
+    if not hasattr(socket, "SO_PEERCRED"):
+        raise FirewallRollbackIPCError("SO_PEERCRED není na tomto systému podporováno.")
+    try:
+        raw = sock.getsockopt(
+            socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")
+        )
+        if not isinstance(raw, (bytes, bytearray)) or len(raw) != struct.calcsize("3i"):
+            raise FirewallRollbackIPCError("Kernel vrátil neplatné peer credentials.")
+        pid, uid, gid = struct.unpack("3i", raw)
+    except FirewallRollbackIPCError:
+        raise
+    except (OSError, TypeError, ValueError, struct.error) as exc:
+        raise FirewallRollbackIPCError("Nelze ověřit identitu IPC protistrany.") from exc
+    if pid <= 0 or uid < 0 or gid < 0:
+        raise FirewallRollbackIPCError("Kernel vrátil neplatnou identitu IPC protistrany.")
+    return {"pid": pid, "uid": uid, "gid": gid}
+
+
+def authorize_unix_peer(
+    credentials: Any, *, expected_uid: int, expected_gid: int | None = None
+) -> dict[str, int]:
+    """Apply an explicit local UID/GID allow policy to kernel peer credentials."""
+    if (
+        not isinstance(credentials, dict)
+        or set(credentials) != {"pid", "uid", "gid"}
+        or any(type(credentials[key]) is not int for key in ("pid", "uid", "gid"))
+        or credentials["pid"] <= 0
+        or credentials["uid"] < 0
+        or credentials["gid"] < 0
+    ):
+        raise FirewallRollbackIPCError("Peer credentials nemají platný formát.")
+    if type(expected_uid) is not int or expected_uid < 0:
+        raise FirewallRollbackIPCError("Očekávané UID IPC protistrany není platné.")
+    if expected_gid is not None and (type(expected_gid) is not int or expected_gid < 0):
+        raise FirewallRollbackIPCError("Očekávané GID IPC protistrany není platné.")
+    if credentials["uid"] != expected_uid:
+        raise FirewallRollbackIPCError("UID IPC protistrany není povoleno.")
+    if expected_gid is not None and credentials["gid"] != expected_gid:
+        raise FirewallRollbackIPCError("GID IPC protistrany není povoleno.")
+    return dict(credentials)
