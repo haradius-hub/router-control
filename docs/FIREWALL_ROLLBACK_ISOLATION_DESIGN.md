@@ -1,0 +1,121 @@
+# Izolace firewall rollback workeru – návrh a bezpečnostní brány
+
+**Stav: návrhový kontrakt. Není implementována systemd služba ani mutující worker.**
+Tento dokument neurčuje povolení firewall apply a není souhlasem s nasazením.
+
+## 1. Rozhodnutí o hranici procesu
+
+Současný `run_firewall_rollback_worker_check()` je pouze knihovní check-only obal.
+Není to samostatný proces, systemd služba ani rollback worker. Nesmí být
+prezentován jako izolovaný nebo připravený k mutaci.
+
+Budoucí worker musí mít samostatný životní cyklus procesu. Volající část
+router-control nesmí předávat shellový příkaz, cestu k libovolnému souboru,
+nftables syntaxi ani libovolný restore batch. Předává pouze omezený identifikátor
+transakce a očekávaný režim operace. Worker si veškeré důkazy načítá z
+předem nakonfigurovaných, důvěryhodných umístění a sám je znovu validuje.
+
+Protokol musí být verzovaný, omezený velikostí a jednoznačný. Vstup i výstup
+musí odmítat duplicitní JSON klíče, neznámá povinná pole, neplatné typy,
+nadlimitní data a nekanonická UUID. Chybový výsledek nesmí obsahovat citlivý
+obsah journalu, snapshotu ani tajemství.
+
+## 2. Rozdělení oprávnění
+
+### Check-only fáze
+
+- Samostatná identita procesu; žádný obecný root shell.
+- Žádné `CAP_NET_ADMIN`, pokud konkrétní ověřený read-only postup pro daný
+  host prokáže, že není potřeba. Pokud jej čtení nftables vyžaduje, oprávnění
+  musí být posouzeno samostatně a omezeno na tento proces.
+- Žádný zápis do systémové konfigurace, síťových souborů ani modulů.
+- Přístup pouze ke konkrétním adresářům journalu, snapshotu a progress store.
+- Výstup pouze omezený report; žádný restore batch ani příkaz pro volajícího.
+
+### Budoucí mutační fáze – zatím zakázaná
+
+- Pokud bude skutečně nutná změna nftables, oprávnění `CAP_NET_ADMIN`
+  smí mít pouze úzce vymezený broker/worker, nikoli webové GUI, menu ani
+  obecný aplikační proces.
+- Oprávnění musí být aktivní pouze pro přesně vymezenou operaci a nesmí
+  umožnit obecný shell, libovolný příkaz ani změnu cizích tabulek.
+- Žádná cesta nesmí přijímat batch z UI, API nebo doplňku.
+- Před mutací se musí pod stejným transakčním zámkem znovu ověřit journal,
+  snapshot, boot/deadline evidence, ownership marker a živý fingerprint.
+- Po mutaci je povinné nezávislé načtení rulesetu a ověření přesné shody.
+  Nulový exit code nftables sám o sobě není důkaz úspěšného rollbacku.
+
+## 3. Požadované systemd omezení
+
+Konkrétní unit lze vytvořit až po uzavření IPC protokolu, identity a
+přístupových práv. Její výchozí stav musí být disabled a nesmí být aktivována
+instalací ani aktualizací.
+
+Před povolením musí laboratorní testy prokázat účinnost relevantních voleb:
+
+- `NoNewPrivileges=yes`
+- `ProtectSystem=strict`
+- `ProtectHome=yes`
+- `PrivateTmp=yes`
+- `PrivateDevices=yes`, pokud neblokuje nutné rozhraní
+- `ProtectKernelTunables=yes`, `ProtectKernelModules=yes`,
+  `ProtectControlGroups=yes`
+- `RestrictSUIDSGID=yes`, `LockPersonality=yes`
+- `RestrictAddressFamilies=` pouze s nezbytnými rodinami
+- `SystemCallFilter=` po ověření na podporované verzi Debianu
+- `CapabilityBoundingSet=` a `AmbientCapabilities=` prázdné pro
+  check-only profil; budoucí mutační profil se posuzuje odděleně
+- explicitní `ReadOnlyPaths=` a minimální `ReadWritePaths=`
+
+Nesmí se bez testu předpokládat, že kombinace hardening voleb funguje:
+nefunkční sandbox znamená odmítnutí spuštění, nikoli fallback na méně
+omezený režim. Unit nesmí mít `ExecStart` s interpretem shellu ani
+sestavovat příkaz z uživatelských dat.
+
+## 4. Zámky, souběh a crash recovery
+
+- Kernelový transakční zámek zůstává jediným serializačním bodem pro
+  watchdog, potvrzení, checker a budoucí worker.
+- Zámek se získává neblokujícím způsobem; obsazení znamená bezpečné odmítnutí
+  nebo omezené opakování, nikoli paralelní pokračování.
+- Progress záznam je svázán s transaction ID i attempt ID. Nový pokus nesmí
+  přepsat nedokončený pokus bez explicitního, testovaného recovery pravidla.
+- Stav `CHECK_STARTED` není důkazem provedené mutace ani automatickým
+  oprávněním pokračovat. Současný progress store neobsahuje APPLY/ROLLBACK
+  fáze a nesmí být rozšířen o ně bez samostatného kontraktu.
+- Po pádu se worker nejprve znovu připojí k journalu a živému stavu.
+  Pokud nelze jednoznačně určit dokončený krok, přejde do
+  `FAILED_LOCKED` a vyžádá zásah správce.
+- Žádný automatický retry nesmí opakovat nftables mutaci jen na základě
+  posledního progress záznamu.
+
+## 5. Povinné akceptační testy před systemd integrací
+
+1. Proces běží pod očekávanou identitou a nemůže získat další oprávnění.
+2. Check-only proces nedokáže měnit nftables ani systémové soubory.
+3. Přístup mimo explicitní adresáře je odmítnut; symlinky a hardlinky jsou
+   odmítnuty.
+4. Vstupní IPC odmítá neplatné, duplicitní, nadlimitní a neznámé požadavky.
+5. Souběžné spuštění, watchdog a administrátorské potvrzení jsou serializovány.
+6. Pád před/po každém trvalém kroku vede k ověřenému resume nebo
+   `FAILED_LOCKED`, nikdy k odhadované mutaci.
+7. Testy ověřují přesný auditní záznam bez úniku tajemství.
+8. Test v disposable network namespace prokáže nulovou změnu hostitelského
+   rulesetu a zákaz zásahu do cizí tabulky.
+9. Debian Bookworm a další podporované systemd/nftables kombinace jsou
+   kvalifikovány samostatně.
+10. Správce má explicitní možnost operaci odmítnout; žádná automatická
+    aktivace služby ani firewall apply.
+
+## 6. Rozhodovací brány
+
+1. Schválit procesní a IPC kontrakt.
+2. Implementovat pouze neprivilegovaný check-only proces a testy identity.
+3. Ověřit systemd sandbox v izolovaném prostředí.
+4. Doplnit a otestovat crash recovery bez firewallové mutace.
+5. Teprve poté samostatně navrhnout privilegovaný broker a mutační kontrakt.
+6. Po nezávislém bezpečnostním review a laboratorních testech zvážit
+   povolení firewall apply.
+
+**Do uzavření všech bran zůstává `application_allowed=false`,
+`rollback_allowed=false`, `watchdog_armed=false`.**
