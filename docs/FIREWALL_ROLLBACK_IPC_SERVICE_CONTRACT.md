@@ -49,8 +49,10 @@ The server must:
 5. decode it with `decode_check_request()`;
 6. invoke the check-only worker using only server-owned, fixed configuration
    for the snapshot and watchdog directories;
-7. return only the existing minimal `verified` / `failed_locked` envelope,
-   with the same transaction UUID;
+7. return the existing minimal `verified` envelope with the same transaction
+   UUID only after validating the complete check-only report; on any error,
+   close without sending diagnostics. The `failed_locked` response value is
+   reserved until the worker can return explicit durable failure evidence;
 8. close the connection after one request and one response.
 
 Malformed input, identity mismatch, timeout, unexpected worker exception,
