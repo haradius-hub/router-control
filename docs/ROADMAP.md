@@ -35,7 +35,8 @@ implementované, dokud nejsou výslovně označené jako hotové a ověřené.
 implementovány a pokryty negativními testy. Jde stále pouze o čisté funkce:
 Kernelové čtení `SO_PEERCRED` a explicitní UID/GID allow-check jsou
 implementovány jako čisté validační funkce a mají pozitivní i negativní testy.
-Jde stále pouze o knihovní stavební bloky: IPC socket/server, systemd identita služby a samostatný proces zatím neexistují. Nyní jsou doplněny streamové helpery `receive_ipc_frame()` a `send_ipc_frame()` s opakovaným částečným čtením/zápisem, odmítnutím EOF a socketových chyb; konečný timeout musí nastavit budoucí volající. Socket lifecycle, jeho oprávnění a procesní izolace stále chybí.
+Jde stále pouze o knihovní stavební bloky: IPC socket/server, systemd identita služby a samostatný proces zatím neexistují. Nad transportem je doplněn `handle_check_only_connection()`: pro jedno již přijaté AF_UNIX spojení nastaví konečný timeout, ověří kernelové UID/GID, zpracuje právě jeden check-only požadavek a vrátí minimální úspěšnou odpověď pouze po validaci worker reportu. Chybná identita, požadavek, worker report či timeout spojení fail-closed ukončí bez diagnostické odpovědi. Jde o handler jednoho spojení, nikoli o bind/listen/accept server nebo systemd službu.
+Nyní jsou doplněny streamové helpery `receive_ipc_frame()` a `send_ipc_frame()` s opakovaným částečným čtením/zápisem, odmítnutím EOF a socketových chyb; konečný timeout musí nastavit budoucí volající. Socket lifecycle, jeho oprávnění a procesní izolace stále chybí.
 - Firewall apply a skutečný rollback worker zatím nejsou povoleny ani
   implementovány. Preflight ani planner nic neaplikují, nemění journal a
   neautorizují mutaci; izolované testy workeru a crash recovery stále zbývají.
