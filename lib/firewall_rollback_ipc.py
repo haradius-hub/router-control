@@ -90,7 +90,7 @@ def encode_check_response(
         raise FirewallRollbackIPCError("ID transakce v IPC odpovědi není platné.") from exc
     if normalized != transaction_id:
         raise FirewallRollbackIPCError("ID transakce v IPC odpovědi není kanonické.")
-    if status not in {"verified", "failed_locked"}:
+    if not isinstance(status, str) or status not in {"verified", "failed_locked"}:
         raise FirewallRollbackIPCError("Stav IPC odpovědi není povolen.")
     payload = json.dumps(
         {
