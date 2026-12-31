@@ -30,7 +30,12 @@ neplatné UTF-8/JSON, nepodporované verze a operace, nekanonická UUID
 a nadlimitní vstupy. Testy jsou v `tests/test_firewall_rollback_ipc.py`.
 
 Toto je pouze validační stavební blok: zatím neexistuje socket/server,
-ověření identity protistrany, odpovědní protokol ani samostatný proces.
+ověření identity protistrany ani samostatný proces. Modul navíc definuje
+minimální odpovědní obálku `encode_check_response()` /
+`decode_check_response()`: pouze kanonické ID transakce a stav
+`verified` nebo `failed_locked`. Odpověď nepřenáší diagnostiku, cesty,
+obsah journalu ani citlivé údaje. Transportní rámování a autentizace protistrany
+zůstávají neimplementované.
 Dekodér neposkytuje přístup k souborům, nftables ani oprávnění k mutaci.
 
 ## 2. Rozdělení oprávnění
