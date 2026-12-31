@@ -556,5 +556,64 @@ class FirewallRollbackIPCTests(unittest.TestCase):
                     )
 
 
+    def test_acquire_systemd_listener_duplicates_and_validates_descriptor(self):
+        import os
+        import socket
+        import tempfile
+        from unittest.mock import patch
+        from lib.firewall_rollback_ipc import acquire_systemd_unix_listener
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "rollback.sock")
+            original = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            original.bind(path)
+            original.listen(1)
+            duplicate = original.dup()
+            try:
+                env = {
+                    "LISTEN_PID": str(os.getpid()),
+                    "LISTEN_FDS": "1",
+                    "LISTEN_FDNAMES": "rollback",
+                }
+                with patch("socket.fromfd", return_value=duplicate) as fromfd:
+                    acquired = acquire_systemd_unix_listener(
+                        expected_path=path, environ=env,
+                        expected_pid=os.getpid(), expected_fd_name="rollback",
+                    )
+                self.assertIs(acquired, duplicate)
+                fromfd.assert_called_once_with(3, socket.AF_UNIX, socket.SOCK_STREAM)
+                acquired.close()
+            finally:
+                original.close()
+                if duplicate.fileno() >= 0:
+                    duplicate.close()
+
+    def test_acquire_systemd_listener_closes_invalid_duplicate(self):
+        import os
+        import socket
+        from unittest.mock import patch
+        from lib.firewall_rollback_ipc import (
+            FirewallRollbackIPCError, acquire_systemd_unix_listener,
+        )
+        invalid = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        env = {
+            "LISTEN_PID": str(os.getpid()),
+            "LISTEN_FDS": "1",
+            "LISTEN_FDNAMES": "rollback",
+        }
+        try:
+            with patch("socket.fromfd", return_value=invalid):
+                with self.assertRaises(FirewallRollbackIPCError):
+                    acquire_systemd_unix_listener(
+                        expected_path="/run/router-control/rollback.sock",
+                        environ=env, expected_pid=os.getpid(),
+                        expected_fd_name="rollback",
+                    )
+            self.assertEqual(invalid.fileno(), -1)
+        finally:
+            if invalid.fileno() >= 0:
+                invalid.close()
+
+
 if __name__ == "__main__":
     unittest.main()
