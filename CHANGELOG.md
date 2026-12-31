@@ -8,6 +8,8 @@
 
 ## Unreleased
 
+- Přidána a otestována validační hranice pro již otevřený systemd AF_UNIX stream listener: kontrola socket type, LISTEN stavu a přesné cesty; bez otevírání deskriptorů nebo accept loopu.
+
 - Doplněn návrhový kontrakt prvního root-only check-only IPC endpointu: UID/GID 0, adresář socketu 0700, socket 0600, systemd socket activation a explicitní hardening/akceptační brány. Záměrně nejde o neprivilegovanou service account; ta by vyžadovala redesign vlastnictví chráněných úložišť.
 - Přidán `handle_check_only_connection()`: obslouží jedno přijaté AF_UNIX spojení, nastaví konečný timeout, ověří kernelové SO_PEERCRED UID/GID, přijme právě jeden bounded check-only požadavek a odešle minimální úspěšnou odpověď pouze po ověření výsledku workeru. Při chybě spojení ukončí bez diagnostického úniku.
 - Testy pokrývají skutečný socketpair, autentizované spojení, odmítnutí nesprávného UID, chybný report tvrdící mutaci a neplatné timeouty. Handler není listener/server; bind/listen/accept, systemd unit a crash recovery stále chybí.
