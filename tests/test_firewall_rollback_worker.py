@@ -44,17 +44,19 @@ def safe_preflight_report():
 class FirewallRollbackWorkerTests(unittest.TestCase):
     def setUp(self):
         self.create_progress = mock.patch(
-            "lib.firewall_rollback_worker.create_rollback_progress",
-            return_value={
-                "schema": 1, "transaction_id": TX,
-                "attempt_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-                "phase": "CHECK_STARTED", "sequence": 0,
-            },
+            "lib.firewall_rollback_worker.create_rollback_progress"
         )
         self.advance_progress = mock.patch(
             "lib.firewall_rollback_worker.advance_rollback_progress"
         )
         self.create_progress_mock = self.create_progress.start()
+        self.create_progress_mock.side_effect = lambda *args, **kwargs: {
+            "schema": 1,
+            "transaction_id": kwargs["transaction_id"],
+            "attempt_id": kwargs["attempt_id"],
+            "phase": "CHECK_STARTED",
+            "sequence": 0,
+        }
         self.advance_progress_mock = self.advance_progress.start()
         self.addCleanup(self.create_progress.stop)
         self.addCleanup(self.advance_progress.stop)
@@ -75,7 +77,8 @@ class FirewallRollbackWorkerTests(unittest.TestCase):
             result["next_step"], "implement_isolated_worker_and_crash_recovery"
         )
         self.assertEqual(
-            result["attempt_id"], "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+            result["attempt_id"],
+            self.create_progress_mock.call_args.kwargs["attempt_id"],
         )
         self.assertEqual(
             self.advance_progress_mock.call_args.kwargs["attempt_id"],
