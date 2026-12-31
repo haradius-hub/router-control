@@ -28,6 +28,7 @@ implementované, dokud nejsou výslovně označené jako hotové a ověřené.
   Izolovaný Debian Bookworm/nftables 1.0.6 namespace test ověřuje tuto dávku skutečným `nft -c`.
   Následné read-back ověřuje, že check-only tabulku nezměnil.
 - Snapshot decoder odmítá duplicitní JSON klíče a nefinite hodnoty, aby uložený důkaz nemohl mít více interpretací.
+- Byl doplněn samostatný [IPC service contract](FIREWALL_ROLLBACK_IPC_SERVICE_CONTRACT.md): první check-only endpoint je záměrně root-only (UID/GID 0), socket má být v `/run/router-control/rollback.sock` s adresářem 0700 a socketem 0600, preferuje se systemd socket activation. Je výslovně zdokumentováno, že nejde o neprivilegovanou izolaci a že samostatná service account vyžaduje redesign vlastnictví progress/journal/snapshot úložišť. Jde o návrh, server ani unit zatím nejsou implementovány.
 - Byl doplněn návrhový kontrakt izolace rollback workeru v
   [FIREWALL_ROLLBACK_ISOLATION_DESIGN.md](FIREWALL_ROLLBACK_ISOLATION_DESIGN.md): oddělení check-only a budoucí mutační fáze, minimální oprávnění, systemd hardening, IPC, zámky a crash-recovery brány. Jde pouze o návrh; samostatný proces ani systemd unit zatím neexistují.
 - První validační stavební blok IPC je implementován v `lib/firewall_rollback_ipc.py`: striktní check-only JSON požadavek s limitem 4096 bajtů, přesnou sadou polí a kanonickým UUID; negativní testy jsou v `tests/test_firewall_rollback_ipc.py`. Odpovědní obálka i čtyřbajtové length-prefixed rámování jsou rovněž
