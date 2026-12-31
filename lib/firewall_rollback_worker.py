@@ -188,5 +188,5 @@ def run_firewall_rollback_worker_check(
         "rollback_allowed": False,
         "application_allowed": False,
         "worker_ready": False,
-        "next_step": "durable_worker_progress_and_crash_recovery",
+        "next_step": "implement_isolated_worker_and_crash_recovery",
     }
