@@ -389,6 +389,8 @@ class FirewallRollbackIPCTests(unittest.TestCase):
                 )
             except Exception as exc:
                 errors.append(exc)
+            finally:
+                right.close()
         thread = threading.Thread(target=serve)
         try:
             thread.start()
@@ -409,7 +411,7 @@ class FirewallRollbackIPCTests(unittest.TestCase):
         import os
         import socket
         import threading
-        from lib.firewall_rollback_ipc import handle_check_only_connection
+        from lib.firewall_rollback_ipc import handle_check_only_connection, send_ipc_frame
         for timeout in (0, -1, True, 31, float("inf")):
             left, right = socket.socketpair()
             try:
@@ -449,6 +451,8 @@ class FirewallRollbackIPCTests(unittest.TestCase):
                 )
             except Exception as exc:
                 errors.append(exc)
+            finally:
+                right.close()
         thread = threading.Thread(target=serve)
         try:
             thread.start()
