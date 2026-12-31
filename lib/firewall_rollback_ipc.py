@@ -428,7 +428,7 @@ def validate_systemd_socket_path(
 
     if not isinstance(socket_path, str) or not socket_path.startswith("/"):
         raise FirewallRollbackIPCError("Cesta IPC socketu musí být absolutní.")
-    if "\\x00" in socket_path:
+    if "\x00" in socket_path:
         raise FirewallRollbackIPCError("Cesta IPC socketu obsahuje neplatný znak.")
     if (
         type(expected_uid) is not int or expected_uid < 0
