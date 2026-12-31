@@ -475,3 +475,49 @@ class FirewallRollbackIPCTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_systemd_listener_validation_accepts_only_expected_stream_listener(self):
+        import os
+        import socket
+        import tempfile
+        from lib.firewall_rollback_ipc import validate_systemd_unix_listener
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "rollback.sock")
+            listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            try:
+                listener.bind(path)
+                listener.listen(1)
+                self.assertIsNone(
+                    validate_systemd_unix_listener(listener, expected_path=path)
+                )
+            finally:
+                listener.close()
+
+    def test_systemd_listener_validation_rejects_wrong_path_and_socket_type(self):
+        import os
+        import socket
+        import tempfile
+        from lib.firewall_rollback_ipc import validate_systemd_unix_listener
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "rollback.sock")
+            other = os.path.join(directory, "other.sock")
+            listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            try:
+                listener.bind(path)
+                listener.listen(1)
+                with self.assertRaises(FirewallRollbackIPCError):
+                    validate_systemd_unix_listener(listener, expected_path=other)
+                with self.assertRaises(FirewallRollbackIPCError):
+                    validate_systemd_unix_listener(listener, expected_path="relative.sock")
+            finally:
+                listener.close()
+
+            datagram = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+            try:
+                with self.assertRaises(FirewallRollbackIPCError):
+                    validate_systemd_unix_listener(datagram, expected_path=path)
+            finally:
+                datagram.close()
+
