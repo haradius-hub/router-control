@@ -407,4 +407,5 @@
 - Integrated durable `CHECK_STARTED`, `CHECK_ONLY_VERIFIED`, and `FAILED_LOCKED` records into the read-only rollback worker boundary.
 - Added fail-closed handling for progress-store failures before preflight, after successful verification, and while recording a failed preflight.
 - Added a concurrent compare-and-swap test proving that only one progress phase transition can win.
+- Added an interruption simulation proving a surviving `CHECK_STARTED` record cannot be overwritten by a retry.
 - Clarified that interrupted attempts remain locked for manual handling; no automatic recovery or firewall mutation is enabled.
