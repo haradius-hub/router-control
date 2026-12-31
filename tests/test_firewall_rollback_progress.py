@@ -56,6 +56,14 @@ class FirewallRollbackProgressTests(unittest.TestCase):
             create_rollback_progress(
                 self.directory, transaction_id=TX, expected_uid=self.uid
             )
+        # Simulate a process disappearing after CHECK_STARTED: a new attempt
+        # must not overwrite the durable record or silently resume the check.
+        persisted = read_rollback_progress(
+            self.directory, transaction_id=TX, expected_uid=self.uid
+        )
+        self.assertEqual(persisted["attempt_id"], ATTEMPT)
+        self.assertEqual(persisted["phase"], "CHECK_STARTED")
+        self.assertEqual(persisted["sequence"], 0)
 
     def test_check_only_verified_is_durable_terminal_phase(self):
         create_rollback_progress(
