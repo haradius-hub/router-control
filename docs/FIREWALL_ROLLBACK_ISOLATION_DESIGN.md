@@ -142,3 +142,18 @@ sestavovat příkaz z uživatelských dat.
 
 **Do uzavření všech bran zůstává `application_allowed=false`,
 `rollback_allowed=false`, `watchdog_armed=false`.**
+
+
+### Kernelová identita IPC protistrany – validační stavební blok
+
+`read_unix_peer_credentials()` čte kernelové `SO_PEERCRED` z již přijatého
+Unix-domain socketu a vrací PID/UID/GID. `authorize_unix_peer()` porovnává
+credential s explicitně předaným lokálním očekávaným UID a volitelným GID;
+žádné výchozí UID ani automatická volba účtu nejsou zabudované. Testy pokrývají
+shodu, neshodu, neplatná data a ověření volání `getsockopt`.
+
+Toto stále není socket server: nevytváří socket, neřeší jeho cestu a práva,
+accept loop, timeouty, systemd socket activation ani identitu budoucí služby.
+Před transportní implementací musí být explicitně zvolen a zdokumentován
+oddělený service account a model přístupu k progress store. Žádné UID není
+odhadnuto ani automaticky schváleno.
