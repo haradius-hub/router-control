@@ -438,17 +438,32 @@ def validate_systemd_socket_path(
     ):
         raise FirewallRollbackIPCError("Očekávaná oprávnění IPC cesty nejsou platná.")
 
-    parent = os.path.dirname(socket_path.rstrip("/"))
+    normalized_path = os.path.normpath(socket_path)
+    if normalized_path != socket_path or socket_path == "/":
+        raise FirewallRollbackIPCError("Cesta IPC socketu musí být kanonická.")
+    parent = os.path.dirname(socket_path)
     if not parent or parent == socket_path:
         raise FirewallRollbackIPCError("Adresář IPC socketu není platný.")
+
+    # lstat() on the final parent alone still follows symlinked ancestors.
+    # Inspect every directory component from / down to the immediate parent
+    # so a path such as /run/alias/router-control/socket cannot hide one.
+    components = parent.split(os.sep)
+    current_directory = os.sep
     try:
+        for component in (part for part in components if part):
+            current_directory = os.path.join(current_directory, component)
+            directory_info = os.lstat(current_directory)
+            if stat.S_ISLNK(directory_info.st_mode) or not stat.S_ISDIR(directory_info.st_mode):
+                raise FirewallRollbackIPCError(
+                    "Každá část cesty IPC socketu musí být skutečný adresář."
+                )
         directory_info = os.lstat(parent)
         socket_info = os.lstat(socket_path)
+    except FirewallRollbackIPCError:
+        raise
     except OSError as exc:
         raise FirewallRollbackIPCError("IPC adresář nebo socket neexistuje či není přístupný.") from exc
-
-    if stat.S_ISLNK(directory_info.st_mode) or not stat.S_ISDIR(directory_info.st_mode):
-        raise FirewallRollbackIPCError("Adresář IPC socketu musí být skutečný adresář.")
     if (
         directory_info.st_uid != expected_uid
         or directory_info.st_gid != expected_gid
