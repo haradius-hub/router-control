@@ -64,8 +64,13 @@ class FirewallRollbackSupervisorTests(unittest.TestCase):
             _decode_worker_response(payload, TX)
 
     def test_child_crash_without_response_is_rejected(self):
+        called = []
         with self.assertRaises(FirewallRollbackSupervisorError):
-            _run_bounded_process(_child_crashes, (), timeout=3.0)
+            _run_bounded_process(
+                _child_crashes, (), timeout=3.0,
+                after_child_exit=lambda: called.append(True),
+            )
+        self.assertEqual(called, [True])
 
     def test_worker_entry_emits_only_minimal_verified_envelope(self):
         report = {

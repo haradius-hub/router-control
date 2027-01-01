@@ -29,7 +29,7 @@ Výchozí handler nyní volá pevný supervisor v `lib/firewall_rollback_supervi
 
 Procesní hranice má samostatný timeout (výchozí 35 s, pevný strop 60 s), maximální odpověď 1 KiB, přesné schéma odpovědi a ukončení potomka při timeoutu nebo poruše. Potomek vrací pouze `verified` nebo `failed_locked`; nevypisuje diagnostiku, journal, snapshot ani restore batch. IPC odešle úspěšnou odpověď pouze po ověření kompletního reportu. Selhání, neúplná odpověď, nadlimitní data, pád nebo neúspěšný stav končí fail-closed.
 
-Timeout IPC socketu omezuje síťové čtení/zápis; timeout worker procesu je samostatný limit. Timeout nebo zabití potomka může zanechat trvalý progress `CHECK_STARTED`. Automatické zotavení ani opakování transakce není implementováno: takový stav zůstává uzamčený pro pozdější explicitní recovery postup. Samotná procesní izolace není bezpečnostní sandbox a nedokládá omezení capabilities, filesystemu nebo syscallů.
+Timeout IPC socketu omezuje síťové čtení/zápis; timeout worker procesu je samostatný limit. Pokud supervisor zůstane živý, po potvrzeném ukončení a reapnutí potomka pod transakčním zámkem uzavře případný `CHECK_STARTED` jako `FAILED_LOCKED`. Nikdy neopakuje kontrolu a nemění již terminální záznam. Pokud spadne i supervisor před cleanupem, `CHECK_STARTED` zůstává uzamčený; automatické zotavení po restartu ani administrátorský recovery workflow zatím nejsou implementovány. Samotná procesní izolace není bezpečnostní sandbox a nedokládá omezení capabilities, filesystemu nebo syscallů.
 
 Dekodér neposkytuje přístup k souborům, nftables ani oprávnění k mutaci.
 
@@ -112,8 +112,9 @@ sestavovat příkaz z uživatelských dat.
 5. Souběžné spuštění, watchdog a administrátorské potvrzení jsou serializovány.
 6. Pád před/po každém trvalém kroku vede k ověřenému resume nebo
    `FAILED_LOCKED`, nikdy k odhadované mutaci. Zatím je ověřeno pouze
-   fail-closed chování check-only potomka; recovery trvalého `CHECK_STARTED`
-   ještě není implementováno.
+   fail-closed chování check-only potomka; při živém supervisoru se po reapnutí
+   potomka `CHECK_STARTED` uzavře jako `FAILED_LOCKED`. Recovery po pádu
+   samotného supervisoru ještě není implementováno.
 7. Testy ověřují přesný auditní záznam bez úniku tajemství.
 8. Test v disposable network namespace prokáže nulovou změnu hostitelského
    rulesetu a zákaz zásahu do cizí tabulky.

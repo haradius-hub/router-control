@@ -1,3 +1,10 @@
+## 0.5.37
+
+- Po bezpečném ukončení a reapnutí check-only potomka supervisor nyní pod transakčním zámkem uzavře osiřelý progress CHECK_STARTED jako FAILED_LOCKED.
+- Recovery nikdy neopakuje kontrolu, nepřepisuje terminální záznam CHECK_ONLY_VERIFIED/FAILED_LOCKED a při chybě progress úložiště selže uzavřeně.
+- Doplněny testy chybějícího záznamu, přechodu CHECK_STARTED, zachování terminálních stavů a callbacku až po ukončení potomka.
+- Pokud spadne i nadřazený supervisor dříve, než cleanup provede, CHECK_STARTED zůstává uzamčený; restart procesu jej automaticky neopravuje. Samostatný administrátorský recovery workflow a jakákoli mutace firewallu zůstávají nedokončené.
+
 ## 0.5.36
 
 - Dokončena první procesní izolace check-only rollback workeru: lib/firewall_rollback_supervisor.py spouští pevný worker entrypoint v procesu spawn; IPC požadavek nemůže dodat příkaz, cestu ani callback.

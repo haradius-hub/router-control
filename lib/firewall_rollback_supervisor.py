@@ -26,14 +26,20 @@ def _terminate_process(process: Any) -> bool:
     if not process.is_alive():
         process.join(timeout=0)
         return not process.is_alive()
-    process.terminate()
+    try:
+        process.terminate()
+    except ProcessLookupError:
+        pass
     process.join(timeout=1.0)
     if process.is_alive():
         kill = getattr(process, "kill", None)
-        if callable(kill):
-            kill()
-        else:
-            process.terminate()
+        try:
+            if callable(kill):
+                kill()
+            else:
+                process.terminate()
+        except ProcessLookupError:
+            pass
         process.join(timeout=1.0)
     return not process.is_alive()
 

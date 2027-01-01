@@ -139,9 +139,11 @@ A failed sandbox test means the service remains disabled.
 
 The first server does not apply nftables rules, transition the watchdog
 journal, arm a watchdog or perform rollback. It only calls the existing
-check-only worker. A process crash during a check leaves the durable
-`CHECK_STARTED` progress record; automatic recovery is not implemented.
-A subsequent attempt must not overwrite it.
+check-only worker. If the supervisor remains alive, it waits until the child is terminated and
+reaped, then changes a remaining `CHECK_STARTED` record to `FAILED_LOCKED`
+under the transaction lock. It never retries the check. If the supervisor
+itself crashes before this cleanup, `CHECK_STARTED` remains locked and a new
+attempt must not overwrite it; restart-time/admin recovery is not implemented.
 
 No mutating worker may be added to this service merely by extending the IPC
 operation enum. Actual rollback needs a separate reviewed design for
