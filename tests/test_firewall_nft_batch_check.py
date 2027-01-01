@@ -146,5 +146,31 @@ class FirewallNftBatchCheckTests(unittest.TestCase):
         runner.assert_not_called()
 
 
+    def test_rejects_non_completed_process_runner_result(self):
+        runner = mock.Mock(return_value={"returncode": 0, "stdout": "", "stderr": ""})
+        with self.assertRaises(FirewallNftCheckError):
+            check_rollback_batch(VALID, runner=runner)
+        runner.assert_called_once()
+
+    def test_rejects_non_text_runner_output(self):
+        runner = mock.Mock(return_value=subprocess.CompletedProcess(
+            ["nft", "-c", "-f", "-"], 0, b"", b""
+        ))
+        with self.assertRaises(FirewallNftCheckError):
+            check_rollback_batch(VALID, runner=runner)
+
+    def test_rejects_oversized_stdout_and_stderr(self):
+        for stdout, stderr in (
+            ("x" * (64 * 1024 + 1), ""),
+            ("", "x" * (64 * 1024 + 1)),
+        ):
+            with self.subTest(stdout_size=len(stdout), stderr_size=len(stderr)):
+                runner = mock.Mock(return_value=subprocess.CompletedProcess(
+                    ["nft", "-c", "-f", "-"], 0, stdout, stderr
+                ))
+                with self.assertRaises(FirewallNftCheckError):
+                    check_rollback_batch(VALID, runner=runner)
+
+
 if __name__ == "__main__":
     unittest.main()
