@@ -1,3 +1,11 @@
+## 0.5.38
+
+- Progress záznam přešel na schéma 2 a trvale ukládá identitu check-only workeru: PID, Linux procfs starttime a kernel boot ID.
+- Při dalším spuštění supervisor ověří, zda původní worker stále běží. Odpovídající živý proces ponechá beze změny; chybějící proces, PID reuse nebo změna boot ID uzavře CHECK_STARTED jako FAILED_LOCKED.
+- Nečitelný nebo neplatný procfs/boot ID důkaz ponechá záznam uzamčený. Žádné automatické opakování kontroly ani změna nftables.
+- Doplněny testy živého procesu, ukončeného procesu, PID reuse, předchozího bootu, nečitelného procfs a zachování terminálních záznamů.
+- Firewall apply, mutující rollback a systemd služba zůstávají zakázány.
+
 ## 0.5.37
 
 - Po bezpečném ukončení a reapnutí check-only potomka supervisor nyní pod transakčním zámkem uzavře osiřelý progress CHECK_STARTED jako FAILED_LOCKED.
