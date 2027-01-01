@@ -1064,5 +1064,111 @@ class FirewallRollbackIPCTests(unittest.TestCase):
                 listener.close()
 
 
+
+
+    def test_check_only_listener_isolates_client_disconnect_during_response(self):
+        import os
+        import socket
+        import tempfile
+        import threading
+        from lib.firewall_rollback_ipc import (
+            serve_check_only_listener, send_ipc_frame,
+            receive_ipc_frame, decode_check_response,
+        )
+
+        tx_disconnected = TX
+        tx_valid = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+        worker_started = threading.Event()
+        release_worker = threading.Event()
+        worker_calls = []
+        handled = []
+        errors = []
+        stop_event = threading.Event()
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "rollback.sock")
+            listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            listener.bind(path)
+            listener.listen(4)
+
+            def worker(snapshot_dir, watchdog_dir, *, transaction_id, expected_uid):
+                worker_calls.append(transaction_id)
+                if transaction_id == tx_disconnected:
+                    worker_started.set()
+                    if not release_worker.wait(2.0):
+                        raise RuntimeError("test did not release disconnected worker")
+                return {
+                    "transaction_id": transaction_id,
+                    "worker_mode": "check_only",
+                    "progress_phase": "CHECK_ONLY_VERIFIED",
+                    "preflight_verified": True,
+                    "journal_changed": False,
+                    "nftables_mutated": False,
+                    "rollback_allowed": False,
+                    "application_allowed": False,
+                    "worker_ready": False,
+                }
+
+            def serve():
+                try:
+                    handled.append(serve_check_only_listener(
+                        listener,
+                        snapshot_directory="/fixed/snapshots",
+                        watchdog_directory="/fixed/watchdog",
+                        stop_event=stop_event,
+                        expected_uid=os.geteuid(),
+                        expected_gid=os.getegid(),
+                        accept_timeout=0.05,
+                        connection_timeout=1.0,
+                        worker=worker,
+                    ))
+                except Exception as exc:
+                    errors.append(exc)
+
+            thread = threading.Thread(target=serve)
+            disconnected = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            valid = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            thread.start()
+            try:
+                disconnected.settimeout(2.0)
+                disconnected.connect(path)
+                request = (
+                    '{"schema":1,"operation":"check_only","transaction_id":"'
+                    + tx_disconnected + '"}'
+                ).encode()
+                send_ipc_frame(disconnected, request)
+                self.assertTrue(worker_started.wait(1.0))
+
+                # Refuse the response while keeping the request direction
+                # available. The worker is held until the read side is shut.
+                disconnected.shutdown(socket.SHUT_RD)
+                release_worker.set()
+
+                valid.settimeout(2.0)
+                valid.connect(path)
+                valid_request = (
+                    '{"schema":1,"operation":"check_only","transaction_id":"'
+                    + tx_valid + '"}'
+                ).encode()
+                send_ipc_frame(valid, valid_request)
+                response = decode_check_response(receive_ipc_frame(valid))
+                self.assertEqual(response["status"], "verified")
+                self.assertEqual(response["transaction_id"], tx_valid)
+
+                stop_event.set()
+                thread.join(2.0)
+                self.assertFalse(thread.is_alive(), "IPC accept loop did not stop")
+                self.assertEqual(errors, [])
+                self.assertEqual(handled, [2])
+                self.assertEqual(worker_calls, [tx_disconnected, tx_valid])
+            finally:
+                release_worker.set()
+                stop_event.set()
+                disconnected.close()
+                valid.close()
+                listener.close()
+                thread.join(1.0)
+
+
 if __name__ == "__main__":
     unittest.main()
