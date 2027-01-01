@@ -2,7 +2,9 @@
 
 **Status: check-only IPC listener and bounded process supervisor are implemented and covered by CI tests.**
 **Not implemented:** production socket path setup, systemd unit/activation integration,
-sandbox qualification on the target Futro, crash recovery and all firewall mutation.
+sandbox qualification on the target Futro, crash recovery for a future mutating
+rollback operation, and all firewall mutation. Check-only worker restart recovery
+is implemented; it never retries work or authorizes mutation.
 The listener is currently a library function; it is not installed or started as a service.
 
 This contract deliberately describes only the first non-mutating service. It
@@ -166,7 +168,7 @@ service integration:
 5. verify systemd socket activation and the hardening profile in an isolated
    Debian Bookworm environment;
 6. prove the check-only service cannot mutate nftables or the watchdog journal;
-7. design recovery for orphaned CHECK_STARTED records without automatic retry;
+7. retain and qualify the implemented check-only orphan recovery without automatic retry; design separate crash recovery for any future mutating rollback operation;
 8. keep both socket and service disabled by default.
 
 Passing these gates still does not enable firewall apply or actual rollback.

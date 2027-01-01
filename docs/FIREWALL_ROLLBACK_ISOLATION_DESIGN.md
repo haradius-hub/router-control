@@ -141,8 +141,10 @@ credential s explicitně předaným lokálním očekávaným UID a volitelným G
 žádné výchozí UID ani automatická volba účtu nejsou zabudované. Testy pokrývají
 shodu, neshodu, neplatná data a ověření volání `getsockopt`.
 
-Toto stále není socket server: nevytváří socket, neřeší jeho cestu a práva,
-accept loop, timeouty, systemd socket activation ani identitu budoucí služby.
-Před transportní implementací musí být explicitně zvolen a zdokumentován
-oddělený service account a model přístupu k progress store. Žádné UID není
-odhadnuto ani automaticky schváleno.
+Toto samo o sobě nevytváří ani neinstaluje produkční socket. Knihovní
+handler jednoho spojení, sekvenční listener loop, streamové timeouty a
+validace existujícího socketu jsou již implementovány. Stále chybí pevné
+produkční propojení se systemd socket activation, instalovaná služba a
+kvalifikace sandboxu. První kontrakt zůstává root-only; přechod na oddělený
+service account vyžaduje samostatný návrh vlastnictví progress/journal/snapshot
+úložišť. Žádné UID není odhadnuto ani automaticky schváleno.
