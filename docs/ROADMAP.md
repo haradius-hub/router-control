@@ -24,13 +24,13 @@ implementované, dokud nejsou výslovně označené jako hotové a ověřené.
   Check-only nftables hranice ověřuje také přesnou delete-only dávku pro předchozí stav `absent`; stále ji pouze kontroluje, nikdy neaplikuje.
   Planner pro stav `absent` vrací přesně tuto inertní dávku, nikoli pouze obecný popis operace.
   Preflight před úspěchem ověří dávku přes `nft -c -f -` a fail-closed odmítne chybu či nejednoznačný výsledek.
-  Výsledek výslovně označuje `rollback_worker_ready=false`; worker zatím neexistuje.
+  Výsledek výslovně označuje `rollback_worker_ready=false`: existuje pouze izolovaný check-only worker a supervisor. Mutující rollback worker neexistuje.
   Izolovaný Debian Bookworm/nftables 1.0.6 namespace test ověřuje tuto dávku skutečným `nft -c`.
   Následné read-back ověřuje, že check-only tabulku nezměnil.
 - Snapshot decoder odmítá duplicitní JSON klíče a nefinite hodnoty, aby uložený důkaz nemohl mít více interpretací.
 - Byl doplněn samostatný [IPC service contract](FIREWALL_ROLLBACK_IPC_SERVICE_CONTRACT.md): první check-only endpoint je záměrně root-only (UID/GID 0), socket má být v `/run/router-control/rollback.sock` s adresářem 0700 a socketem 0600, preferuje se systemd socket activation. Je výslovně zdokumentováno, že nejde o neprivilegovanou izolaci a že samostatná service account vyžaduje redesign vlastnictví progress/journal/snapshot úložišť. Jde o návrh, server ani unit zatím nejsou implementovány.
 - Byl doplněn návrhový kontrakt izolace rollback workeru v
-  [FIREWALL_ROLLBACK_ISOLATION_DESIGN.md](FIREWALL_ROLLBACK_ISOLATION_DESIGN.md): oddělení check-only a budoucí mutační fáze, minimální oprávnění, systemd hardening, IPC, zámky a crash-recovery brány. Jde pouze o návrh; samostatný proces ani systemd unit zatím neexistují.
+  [FIREWALL_ROLLBACK_ISOLATION_DESIGN.md](FIREWALL_ROLLBACK_ISOLATION_DESIGN.md): oddělení check-only a budoucí mutační fáze, minimální oprávnění, systemd hardening, IPC, zámky a crash-recovery brány. Check-only procesní supervisor je implementován a používán výchozím IPC handlerem; systemd unit/socket activation a sandbox kvalifikace zatím implementovány nejsou.
 - První validační stavební blok IPC je implementován v `lib/firewall_rollback_ipc.py`: striktní check-only JSON požadavek s limitem 4096 bajtů, přesnou sadou polí a kanonickým UUID; negativní testy jsou v `tests/test_firewall_rollback_ipc.py`. Odpovědní obálka i čtyřbajtové length-prefixed rámování jsou rovněž
 implementovány a pokryty negativními testy. Jde stále pouze o čisté funkce:
 Kernelové čtení `SO_PEERCRED` a explicitní UID/GID allow-check jsou
@@ -38,9 +38,11 @@ implementovány jako čisté validační funkce a mají pozitivní i negativní 
 Jde stále pouze o knihovní stavební bloky: IPC socket/server, systemd identita služby a samostatný proces zatím neexistují. Nad transportem je doplněn `handle_check_only_connection()`: pro jedno již přijaté AF_UNIX spojení nastaví konečný timeout, ověří kernelové UID/GID, zpracuje právě jeden check-only požadavek a vrátí minimální úspěšnou odpověď pouze po validaci worker reportu. Chybná identita, požadavek, worker report či timeout spojení fail-closed ukončí bez diagnostické odpovědi. Jde o handler jednoho spojení, nikoli o bind/listen/accept server nebo systemd službu.
 - Přidána `validate_systemd_unix_listener()`: ověří již otevřený systemd AF_UNIX stream listener podle typu, stavu LISTEN a přesné pevně očekávané cesty. Funkce sama nečte `LISTEN_*`, neotevírá deskriptory, nepřijímá spojení ani nevytváří socket; jde o bezpečný validační krok před budoucím accept loopem. Testy pokrývají správný listener, chybnou cestu, relativní cestu a datagram.
 Nyní jsou doplněny streamové helpery `receive_ipc_frame()` a `send_ipc_frame()` s opakovaným částečným čtením/zápisem, odmítnutím EOF a socketových chyb. `serve_check_only_listener()` zajišťuje sekvenční accept loop s konečným timeoutem, řízeným ukončením a izolací chyb klienta. `validate_systemd_socket_path()` pouze kontroluje existující socket a bezprostřední adresář přes `lstat`, vlastníka a přesná práva; nic nevytváří ani nemění. Zbývá propojení se skutečnou systemd službou/socketem, ověření celé cesty a kvalifikace sandboxu na Debianu Bookworm.
-- Firewall apply a skutečný rollback worker zatím nejsou povoleny ani
-  implementovány. Preflight ani planner nic neaplikují, nemění journal a
-  neautorizují mutaci; izolované testy workeru a crash recovery stále zbývají.
+- Firewall apply a mutující rollback worker zatím nejsou povoleny ani
+  implementovány. Check-only worker, procesní supervisor, durable progress a
+  restart recovery jsou implementovány a pokryty CI. Preflight ani planner nic
+  neaplikují, nemění journal a neautorizují mutaci; zbývá systemd integrace,
+  kvalifikace sandboxu a samostatný návrh mutačního lifecycle.
 - Nasazení a provozní testy na cílovém FUTRO S930 jsou samostatnou akceptační
   etapou; úspěšné CI samo o sobě neznamená ověření na hardwaru.
 
