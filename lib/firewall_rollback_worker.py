@@ -13,6 +13,7 @@ from lib.firewall_rollback_progress import (
     FirewallRollbackProgressError,
     advance_rollback_progress,
     create_rollback_progress,
+    read_current_process_identity,
 )
 from lib.firewall_rollback_preflight import (
     FirewallRollbackPreflightError,
@@ -126,6 +127,7 @@ def run_firewall_rollback_worker_check(
             transaction_id=txid,
             attempt_id=attempt_id,
             expected_uid=expected_uid,
+            worker_identity=read_current_process_identity(),
         )
     except FirewallRollbackProgressError as exc:
         raise FirewallRollbackWorkerError(
