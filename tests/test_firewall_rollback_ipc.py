@@ -374,7 +374,7 @@ class FirewallRollbackIPCTests(unittest.TestCase):
         from unittest.mock import patch
         from lib.firewall_rollback_ipc import (
             handle_check_only_connection, send_ipc_frame,
-            encode_check_request, receive_ipc_frame, decode_check_response,
+            receive_ipc_frame, decode_check_response,
         )
 
         left, right = socket.socketpair()
@@ -414,7 +414,8 @@ class FirewallRollbackIPCTests(unittest.TestCase):
                 side_effect=lambda *args, **kwargs: calls.append((args, kwargs)) or report,
             ):
                 thread.start()
-                send_ipc_frame(left, encode_check_request(TX))
+                request = ('{"schema":1,"operation":"check_only","transaction_id":"' + TX + '"}').encode()
+                send_ipc_frame(left, request)
                 response = decode_check_response(receive_ipc_frame(left))
                 thread.join(1.0)
 
