@@ -1036,5 +1036,33 @@ class FirewallRollbackIPCTests(unittest.TestCase):
                 thread.join(1.0)
 
 
+    def test_systemd_socket_path_validation_rejects_symlinked_ancestor(self):
+        import os
+        import socket
+        import tempfile
+        from lib.firewall_rollback_ipc import validate_systemd_socket_path
+
+        with tempfile.TemporaryDirectory() as root:
+            real_root = os.path.join(root, "real")
+            directory = os.path.join(real_root, "router-control")
+            alias = os.path.join(root, "alias")
+            os.mkdir(real_root, 0o700)
+            os.mkdir(directory, 0o700)
+            os.symlink(real_root, alias)
+            path = os.path.join(alias, "router-control", "rollback.sock")
+            actual_path = os.path.join(directory, "rollback.sock")
+            listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            try:
+                listener.bind(actual_path)
+                os.chmod(directory, 0o700)
+                os.chmod(actual_path, 0o600)
+                with self.assertRaises(FirewallRollbackIPCError):
+                    validate_systemd_socket_path(
+                        path, expected_uid=os.geteuid(), expected_gid=os.getegid()
+                    )
+            finally:
+                listener.close()
+
+
 if __name__ == "__main__":
     unittest.main()
