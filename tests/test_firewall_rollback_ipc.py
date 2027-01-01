@@ -923,5 +923,118 @@ class FirewallRollbackIPCTests(unittest.TestCase):
                 thread.join(1.0)
 
 
+    def test_check_only_listener_handles_clients_sequentially(self):
+        import os
+        import socket
+        import tempfile
+        import threading
+        from lib.firewall_rollback_ipc import (
+            serve_check_only_listener, send_ipc_frame,
+            receive_ipc_frame, decode_check_response,
+        )
+
+        tx_first = TX
+        tx_second = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+        first_worker_started = threading.Event()
+        release_first_worker = threading.Event()
+        second_worker_started = threading.Event()
+        worker_calls = []
+        handled = []
+        errors = []
+        stop_event = threading.Event()
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "rollback.sock")
+            listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            listener.bind(path)
+            listener.listen(4)
+
+            def worker(snapshot_dir, watchdog_dir, *, transaction_id, expected_uid):
+                worker_calls.append(transaction_id)
+                if transaction_id == tx_first:
+                    first_worker_started.set()
+                    if not release_first_worker.wait(2.0):
+                        raise RuntimeError("test did not release first worker")
+                elif transaction_id == tx_second:
+                    second_worker_started.set()
+                return {
+                    "transaction_id": transaction_id,
+                    "worker_mode": "check_only",
+                    "progress_phase": "CHECK_ONLY_VERIFIED",
+                    "preflight_verified": True,
+                    "journal_changed": False,
+                    "nftables_mutated": False,
+                    "rollback_allowed": False,
+                    "application_allowed": False,
+                    "worker_ready": False,
+                }
+
+            def serve():
+                try:
+                    handled.append(serve_check_only_listener(
+                        listener,
+                        snapshot_directory="/fixed/snapshots",
+                        watchdog_directory="/fixed/watchdog",
+                        stop_event=stop_event,
+                        expected_uid=os.geteuid(),
+                        expected_gid=os.getegid(),
+                        accept_timeout=0.05,
+                        connection_timeout=1.0,
+                        worker=worker,
+                    ))
+                except Exception as exc:
+                    errors.append(exc)
+
+            thread = threading.Thread(target=serve)
+            first = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            second = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            thread.start()
+            try:
+                first.settimeout(2.0)
+                first.connect(path)
+                first_request = (
+                    '{"schema":1,"operation":"check_only","transaction_id":"'
+                    + tx_first + '"}'
+                ).encode()
+                send_ipc_frame(first, first_request)
+                self.assertTrue(first_worker_started.wait(1.0))
+
+                second.settimeout(2.0)
+                second.connect(path)
+                second_request = (
+                    '{"schema":1,"operation":"check_only","transaction_id":"'
+                    + tx_second + '"}'
+                ).encode()
+                send_ipc_frame(second, second_request)
+
+                # The first worker is deliberately held open. The sequential
+                # listener must not invoke the second worker concurrently.
+                self.assertFalse(second_worker_started.wait(0.1))
+                self.assertEqual(worker_calls, [tx_first])
+
+                release_first_worker.set()
+                first_response = decode_check_response(receive_ipc_frame(first))
+                second_response = decode_check_response(receive_ipc_frame(second))
+                self.assertEqual(first_response["transaction_id"], tx_first)
+                self.assertEqual(second_response["transaction_id"], tx_second)
+                self.assertEqual(first_response["status"], "verified")
+                self.assertEqual(second_response["status"], "verified")
+                self.assertTrue(second_worker_started.is_set())
+
+                stop_event.set()
+                thread.join(2.0)
+                self.assertFalse(thread.is_alive(), "IPC accept loop did not stop")
+                self.assertEqual(errors, [])
+                self.assertEqual(handled, [2])
+                self.assertEqual(worker_calls, [tx_first, tx_second])
+            finally:
+                release_first_worker.set()
+                stop_event.set()
+                first.close()
+                second.close()
+                listener.close()
+                thread.join(1.0)
+
+
 if __name__ == "__main__":
     unittest.main()
