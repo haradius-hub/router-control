@@ -6,7 +6,7 @@ implementované, dokud nejsou výslovně označené jako hotové a ověřené.
 
 ## Aktuální stav
 
-- Aktuální vývojová verze: **0.5.35**.
+- Aktuální vývojová verze: **0.5.38**
 - Aktivní větev: `refactor/two-layer-architecture`.
 - Vývoj pokračuje v bezpečném dokončení transakčního modelu firewallu a v ochraně důvěryhodnosti doplňků.
 - Ve verzi 0.5.30 je přidán volitelný offline kalendář Easter Eggů; jde o čistě kosmetický doplněk bez vlivu na síťové funkce.
