@@ -7,6 +7,7 @@ import unittest
 from lib.firewall_rollback_supervisor import (
     FirewallRollbackSupervisorError,
     MAX_WORKER_RESPONSE_BYTES,
+    _decode_worker_response,
     _run_bounded_process,
     run_isolated_firewall_rollback_worker_check,
 )
@@ -42,8 +43,9 @@ class FirewallRollbackSupervisorTests(unittest.TestCase):
             _run_bounded_process(_child_sends_oversized, (), timeout=3.0)
 
     def test_invalid_child_payload_is_rejected(self):
+        payload = _run_bounded_process(_child_sends_invalid, (), timeout=3.0)
         with self.assertRaises(FirewallRollbackSupervisorError):
-            _run_bounded_process(_child_sends_invalid, (), timeout=3.0)
+            _decode_worker_response(payload, TX)
 
     def test_invalid_transaction_is_rejected_before_process_start(self):
         with self.assertRaises(FirewallRollbackSupervisorError):

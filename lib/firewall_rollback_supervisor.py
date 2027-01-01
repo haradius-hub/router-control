@@ -161,6 +161,28 @@ def _worker_process_entry(
         connection.close()
 
 
+def _decode_worker_response(payload: bytes, transaction_id: str) -> dict[str, Any]:
+    """Decode and validate the supervisor's small, versioned response."""
+    try:
+        result = json.loads(payload.decode("ascii"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise FirewallRollbackSupervisorError(
+            "Izolovaný worker vrátil neplatný formát odpovědi."
+        ) from exc
+    if (
+        not isinstance(result, dict)
+        or set(result) != {"schema", "transaction_id", "status"}
+        or type(result.get("schema")) is not int
+        or result["schema"] != 1
+        or result.get("transaction_id") != transaction_id
+        or result.get("status") != "verified"
+    ):
+        raise FirewallRollbackSupervisorError(
+            "Izolovaný worker nepotvrdil bezpečný check-only výsledek."
+        )
+    return result
+
+
 def run_isolated_firewall_rollback_worker_check(
     snapshot_directory: str,
     watchdog_directory: str,
@@ -188,23 +210,7 @@ def run_isolated_firewall_rollback_worker_check(
         (snapshot_directory, watchdog_directory, normalized, expected_uid),
         timeout=timeout,
     )
-    try:
-        result = json.loads(payload.decode("ascii"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise FirewallRollbackSupervisorError(
-            "Izolovaný worker vrátil neplatný formát odpovědi."
-        ) from exc
-    if (
-        not isinstance(result, dict)
-        or set(result) != {"schema", "transaction_id", "status"}
-        or type(result.get("schema")) is not int
-        or result["schema"] != 1
-        or result.get("transaction_id") != normalized
-        or result.get("status") != "verified"
-    ):
-        raise FirewallRollbackSupervisorError(
-            "Izolovaný worker nepotvrdil bezpečný check-only výsledek."
-        )
+    _decode_worker_response(payload, normalized)
     return {
         "transaction_id": normalized,
         "worker_mode": "check_only",
