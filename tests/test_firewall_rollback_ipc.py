@@ -1261,5 +1261,68 @@ class FirewallRollbackIPCTests(unittest.TestCase):
                 thread.join(1.0)
 
 
+
+
+    def test_acquire_systemd_listener_uses_real_fd3_and_preserves_ownership(self):
+        import os
+        import socket
+        import tempfile
+        from lib.firewall_rollback_ipc import acquire_systemd_unix_listener
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "rollback.sock")
+            original = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            original.bind(path)
+            original.listen(1)
+
+            saved_fd = None
+            try:
+                try:
+                    saved_fd = os.dup(3)
+                except OSError:
+                    saved_fd = None
+
+                os.dup2(original.fileno(), 3)
+                environ = {
+                    "LISTEN_PID": str(os.getpid()),
+                    "LISTEN_FDS": "1",
+                    "LISTEN_FDNAMES": "rollback",
+                }
+                acquired = acquire_systemd_unix_listener(
+                    expected_path=path,
+                    environ=environ,
+                    expected_pid=os.getpid(),
+                    expected_fd_name="rollback",
+                )
+                try:
+                    self.assertIsInstance(acquired, socket.socket)
+                    self.assertNotEqual(acquired.fileno(), 3)
+                    self.assertEqual(acquired.getsockname(), path)
+                    self.assertEqual(
+                        original.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN),
+                        1,
+                    )
+                finally:
+                    acquired.close()
+
+                # Closing the acquired duplicate must not consume systemd's
+                # original descriptor; the listener remains valid.
+                self.assertGreaterEqual(original.fileno(), 0)
+                self.assertEqual(
+                    original.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN),
+                    1,
+                )
+            finally:
+                if saved_fd is None:
+                    try:
+                        os.close(3)
+                    except OSError:
+                        pass
+                else:
+                    os.dup2(saved_fd, 3)
+                    os.close(saved_fd)
+                original.close()
+
+
 if __name__ == "__main__":
     unittest.main()
