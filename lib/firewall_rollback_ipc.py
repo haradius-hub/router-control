@@ -506,9 +506,12 @@ def validate_systemd_activation_environment(
         raise FirewallRollbackIPCError("LISTEN_PID není platné.")
     if not isinstance(count_value, str) or not count_value.isascii() or not count_value.isdigit():
         raise FirewallRollbackIPCError("LISTEN_FDS není platné.")
-    if int(pid_value) != expected_pid:
+    # systemd emits canonical decimal values. Exact comparison avoids
+    # converting attacker-controlled, arbitrarily long digit strings to int
+    # (and rejects ambiguous leading-zero spellings).
+    if pid_value != str(expected_pid):
         raise FirewallRollbackIPCError("Systemd descriptor nepatří tomuto procesu.")
-    if int(count_value) != expected_fd_count:
+    if count_value != str(expected_fd_count):
         raise FirewallRollbackIPCError("Počet systemd socket descriptorů není povolen.")
 
     names = environ.get("LISTEN_FDNAMES")
