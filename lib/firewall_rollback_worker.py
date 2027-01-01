@@ -2,8 +2,8 @@
 
 This module deliberately does not transition the journal or apply nftables.
 It is a narrow executable-facing wrapper around the read-only preflight. A
-future privileged service must not be enabled until durable progress,
-crash recovery, and post-restore verification are implemented separately.
+future mutating service must not be enabled until its separate privilege,
+apply/rollback lifecycle, crash recovery, and post-restore verification are reviewed.
 """
 from __future__ import annotations
 import uuid
