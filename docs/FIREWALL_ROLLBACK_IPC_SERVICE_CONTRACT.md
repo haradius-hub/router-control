@@ -141,9 +141,7 @@ The first server does not apply nftables rules, transition the watchdog
 journal, arm a watchdog or perform rollback. It only calls the existing
 check-only worker. If the supervisor remains alive, it waits until the child is terminated and
 reaped, then changes a remaining `CHECK_STARTED` record to `FAILED_LOCKED`
-under the transaction lock. It never retries the check. If the supervisor
-itself crashes before this cleanup, `CHECK_STARTED` remains locked and a new
-attempt must not overwrite it; restart-time/admin recovery is not implemented.
+under the transaction lock. It never retries the check. A later supervisor invocation checks the persisted worker PID, procfs starttime and boot ID. It closes the record as FAILED_LOCKED only when the original worker is proven gone; a matching live worker is preserved, and unreadable procfs evidence remains fail-closed. No check is retried and no firewall mutation is authorized.
 
 No mutating worker may be added to this service merely by extending the IPC
 operation enum. Actual rollback needs a separate reviewed design for
