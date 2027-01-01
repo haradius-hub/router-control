@@ -221,6 +221,16 @@ def run_isolated_firewall_rollback_worker_check(
     if type(expected_uid) is not int or expected_uid < 0:
         raise FirewallRollbackSupervisorError("UID rollback úložiště není platné.")
 
+    from lib.firewall_rollback_progress import recover_check_only_progress_after_supervisor_restart
+
+    previous = recover_check_only_progress_after_supervisor_restart(
+        watchdog_directory, transaction_id=normalized, expected_uid=expected_uid,
+    )
+    if previous is not None:
+        raise FirewallRollbackSupervisorError(
+            "Předchozí check-only pokus již existuje; automatické opakování je zakázáno."
+        )
+
     def close_abandoned_attempt() -> None:
         from lib.firewall_rollback_progress import (
             mark_check_only_progress_failed_after_child_exit,
