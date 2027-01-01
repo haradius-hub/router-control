@@ -450,25 +450,50 @@ def validate_systemd_socket_path(
     if not parent or parent == socket_path:
         raise FirewallRollbackIPCError("Adresář IPC socketu není platný.")
 
-    # lstat() on the final parent alone still follows symlinked ancestors.
-    # Inspect every directory component from / down to the immediate parent
-    # so a path such as /run/alias/router-control/socket cannot hide one.
-    components = parent.split(os.sep)
-    current_directory = os.sep
+    # Walk from / using held directory descriptors. O_NOFOLLOW prevents a
+    # component from being replaced by a symlink between path lookups; dir_fd
+    # keeps each subsequent lookup anchored to the directory already opened.
+    required_flags = ("O_DIRECTORY", "O_NOFOLLOW")
+    if any(not hasattr(os, flag) for flag in required_flags):
+        raise FirewallRollbackIPCError(
+            "Bezpečné procházení IPC cesty není na tomto systému podporováno."
+        )
+    directory_flags = (
+        os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    components = [part for part in parent.split(os.sep) if part]
+    socket_name = os.path.basename(socket_path)
+    directory_fd = -1
     try:
-        for component in (part for part in components if part):
-            current_directory = os.path.join(current_directory, component)
-            directory_info = os.lstat(current_directory)
-            if stat.S_ISLNK(directory_info.st_mode) or not stat.S_ISDIR(directory_info.st_mode):
-                raise FirewallRollbackIPCError(
-                    "Každá část cesty IPC socketu musí být skutečný adresář."
-                )
-        directory_info = os.lstat(parent)
-        socket_info = os.lstat(socket_path)
+        directory_fd = os.open(os.sep, directory_flags)
+        for component in components:
+            next_fd = os.open(component, directory_flags, dir_fd=directory_fd)
+            try:
+                component_info = os.fstat(next_fd)
+                if not stat.S_ISDIR(component_info.st_mode):
+                    raise FirewallRollbackIPCError(
+                        "Každá část cesty IPC socketu musí být skutečný adresář."
+                    )
+            except Exception:
+                os.close(next_fd)
+                raise
+            os.close(directory_fd)
+            directory_fd = next_fd
+
+        directory_info = os.fstat(directory_fd)
+        socket_info = os.stat(
+            socket_name, dir_fd=directory_fd, follow_symlinks=False
+        )
     except FirewallRollbackIPCError:
         raise
     except OSError as exc:
-        raise FirewallRollbackIPCError("IPC adresář nebo socket neexistuje či není přístupný.") from exc
+        raise FirewallRollbackIPCError(
+            "IPC adresář nebo socket neexistuje či není přístupný."
+        ) from exc
+    finally:
+        if directory_fd >= 0:
+            os.close(directory_fd)
     if (
         directory_info.st_uid != expected_uid
         or directory_info.st_gid != expected_gid
