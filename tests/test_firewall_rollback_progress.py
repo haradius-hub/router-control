@@ -14,6 +14,7 @@ from lib.firewall_rollback_progress import (
     advance_rollback_progress,
     create_rollback_progress,
     mark_check_only_progress_failed_after_child_exit,
+    recover_check_only_progress_after_supervisor_restart,
     read_rollback_progress,
 )
 
@@ -149,6 +150,68 @@ class FirewallRollbackProgressTests(unittest.TestCase):
                 self.directory, transaction_id=TX, expected_uid=self.uid,
             )
         )
+
+    def _proc_fixture(self, *, pid=4242, starttime=98765, state="S", boot="11111111-2222-4333-8444-555555555555"):
+        proc = os.path.join(self.temp.name, "proc")
+        os.makedirs(os.path.join(proc, str(pid)))
+        stat_fields = [state] + ["0"] * 18 + [str(starttime)]
+        with open(os.path.join(proc, str(pid), "stat"), "w", encoding="ascii") as handle:
+            handle.write(f"{pid} (worker with spaces) " + " ".join(stat_fields))
+        boot_path = os.path.join(self.temp.name, "boot_id")
+        with open(boot_path, "w", encoding="ascii") as handle:
+            handle.write(boot)
+        return proc, boot_path
+
+    def _create_with_identity(self):
+        return create_rollback_progress(
+            self.directory, transaction_id=TX, attempt_id=ATTEMPT,
+            expected_uid=self.uid,
+            worker_identity={"pid": 4242, "starttime": 98765, "boot_id": "11111111-2222-4333-8444-555555555555"},
+        )
+
+    def test_restart_recovery_keeps_matching_live_worker(self):
+        boot = "11111111-2222-4333-8444-555555555555"
+        proc, boot_path = self._proc_fixture(boot=boot)
+        self._create_with_identity()
+        result = recover_check_only_progress_after_supervisor_restart(self.directory, transaction_id=TX, expected_uid=self.uid, proc_root=proc, boot_id_path=boot_path)
+        self.assertEqual(result["phase"], "CHECK_STARTED")
+
+    def test_restart_recovery_marks_missing_worker_failed_locked(self):
+        boot = "11111111-2222-4333-8444-555555555555"
+        proc, boot_path = self._proc_fixture(boot=boot)
+        self._create_with_identity()
+        os.unlink(os.path.join(proc, "4242", "stat"))
+        result = recover_check_only_progress_after_supervisor_restart(self.directory, transaction_id=TX, expected_uid=self.uid, proc_root=proc, boot_id_path=boot_path)
+        self.assertEqual(result["phase"], "FAILED_LOCKED")
+
+    def test_restart_recovery_detects_pid_reuse(self):
+        boot = "11111111-2222-4333-8444-555555555555"
+        proc, boot_path = self._proc_fixture(boot=boot, starttime=98766)
+        self._create_with_identity()
+        result = recover_check_only_progress_after_supervisor_restart(self.directory, transaction_id=TX, expected_uid=self.uid, proc_root=proc, boot_id_path=boot_path)
+        self.assertEqual(result["phase"], "FAILED_LOCKED")
+
+    def test_restart_recovery_detects_previous_boot(self):
+        proc, boot_path = self._proc_fixture(boot="aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee")
+        self._create_with_identity()
+        result = recover_check_only_progress_after_supervisor_restart(self.directory, transaction_id=TX, expected_uid=self.uid, proc_root=proc, boot_id_path=boot_path)
+        self.assertEqual(result["phase"], "FAILED_LOCKED")
+
+    def test_restart_recovery_fails_closed_when_procfs_unreadable(self):
+        boot = "11111111-2222-4333-8444-555555555555"
+        proc, boot_path = self._proc_fixture(boot=boot)
+        self._create_with_identity()
+        os.unlink(os.path.join(proc, "4242", "stat"))
+        os.mkdir(os.path.join(proc, "4242", "stat"))
+        with self.assertRaises(FirewallRollbackProgressError):
+            recover_check_only_progress_after_supervisor_restart(self.directory, transaction_id=TX, expected_uid=self.uid, proc_root=proc, boot_id_path=boot_path)
+        self.assertEqual(read_rollback_progress(self.directory, transaction_id=TX, expected_uid=self.uid)["phase"], "CHECK_STARTED")
+
+    def test_restart_recovery_preserves_terminal_record(self):
+        self._create_with_identity()
+        terminal = advance_rollback_progress(self.directory, transaction_id=TX, attempt_id=ATTEMPT, expected_phase="CHECK_STARTED", new_phase="CHECK_ONLY_VERIFIED", expected_sequence=0, expected_uid=self.uid)
+        result = recover_check_only_progress_after_supervisor_restart(self.directory, transaction_id=TX, expected_uid=self.uid)
+        self.assertEqual(result, terminal)
 
     def test_compare_and_swap_rejects_wrong_attempt_or_stale_sequence(self):
         create_rollback_progress(
