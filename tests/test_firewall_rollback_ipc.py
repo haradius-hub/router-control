@@ -1170,5 +1170,96 @@ class FirewallRollbackIPCTests(unittest.TestCase):
                 thread.join(1.0)
 
 
+
+
+    def test_check_only_listener_isolates_eof_mid_frame_and_serves_next(self):
+        import os
+        import socket
+        import tempfile
+        import threading
+        from lib.firewall_rollback_ipc import (
+            serve_check_only_listener, send_ipc_frame,
+            receive_ipc_frame, decode_check_response,
+        )
+
+        worker_calls = []
+        handled = []
+        errors = []
+        stop_event = threading.Event()
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "rollback.sock")
+            listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            listener.bind(path)
+            listener.listen(4)
+
+            def worker(snapshot_dir, watchdog_dir, *, transaction_id, expected_uid):
+                worker_calls.append(transaction_id)
+                return {
+                    "transaction_id": transaction_id,
+                    "worker_mode": "check_only",
+                    "progress_phase": "CHECK_ONLY_VERIFIED",
+                    "preflight_verified": True,
+                    "journal_changed": False,
+                    "nftables_mutated": False,
+                    "rollback_allowed": False,
+                    "application_allowed": False,
+                    "worker_ready": False,
+                }
+
+            def serve():
+                try:
+                    handled.append(serve_check_only_listener(
+                        listener,
+                        snapshot_directory="/fixed/snapshots",
+                        watchdog_directory="/fixed/watchdog",
+                        stop_event=stop_event,
+                        expected_uid=os.geteuid(),
+                        expected_gid=os.getegid(),
+                        accept_timeout=0.05,
+                        connection_timeout=1.0,
+                        worker=worker,
+                    ))
+                except Exception as exc:
+                    errors.append(exc)
+
+            thread = threading.Thread(target=serve)
+            incomplete = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            valid = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            thread.start()
+            try:
+                incomplete.settimeout(2.0)
+                incomplete.connect(path)
+                # Declare an eight-byte payload, send only one byte, then
+                # close the write direction to force an EOF mid-frame.
+                incomplete.sendall((8).to_bytes(4, "big") + b"{")
+                incomplete.shutdown(socket.SHUT_WR)
+                self.assertEqual(incomplete.recv(1), b"")
+
+                valid.settimeout(2.0)
+                valid.connect(path)
+                request = (
+                    '{"schema":1,"operation":"check_only","transaction_id":"'
+                    + TX + '"}'
+                ).encode()
+                send_ipc_frame(valid, request)
+                response = decode_check_response(receive_ipc_frame(valid))
+                self.assertEqual(response["status"], "verified")
+                self.assertEqual(response["transaction_id"], TX)
+
+                stop_event.set()
+                thread.join(2.0)
+                self.assertFalse(thread.is_alive(), "IPC accept loop did not stop")
+                self.assertEqual(errors, [])
+                self.assertEqual(handled, [2])
+                self.assertEqual(worker_calls, [TX])
+            finally:
+                stop_event.set()
+                incomplete.close()
+                valid.close()
+                listener.close()
+                thread.join(1.0)
+
+
 if __name__ == "__main__":
     unittest.main()
