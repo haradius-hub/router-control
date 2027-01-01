@@ -1,7 +1,8 @@
 """Durable, non-authorizing progress records for rollback worker checks.
 
-Only check-only phases are supported. This store cannot record or authorize
-nftables application, journal transitions, rollback completion, or recovery.
+Only check-only phases are supported. It can persist worker identity and close
+an orphaned CHECK_STARTED record after restart; it cannot authorize nftables
+application, journal transitions, or rollback completion.
 """
 from __future__ import annotations
 
