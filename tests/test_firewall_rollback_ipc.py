@@ -1297,6 +1297,7 @@ class FirewallRollbackIPCTests(unittest.TestCase):
                 try:
                     self.assertIsInstance(acquired, socket.socket)
                     self.assertNotEqual(acquired.fileno(), 3)
+                    self.assertFalse(os.get_inheritable(acquired.fileno()))
                     self.assertEqual(acquired.getsockname(), path)
                     self.assertEqual(
                         original.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN),
