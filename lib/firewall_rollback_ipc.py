@@ -329,8 +329,13 @@ def handle_check_only_connection(
     request = decode_check_request(receive_ipc_frame(client))
 
     if worker is None:
-        from lib.firewall_rollback_worker import run_firewall_rollback_worker_check
-        worker = run_firewall_rollback_worker_check
+        # The production path always uses a bounded child process. The optional
+        # callable remains only as an explicit dependency-injection seam for
+        # unit tests; it is never selected from IPC request data.
+        from lib.firewall_rollback_supervisor import (
+            run_isolated_firewall_rollback_worker_check,
+        )
+        worker = run_isolated_firewall_rollback_worker_check
 
     try:
         report = worker(

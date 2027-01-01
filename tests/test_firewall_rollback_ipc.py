@@ -367,6 +367,70 @@ class FirewallRollbackIPCTests(unittest.TestCase):
             if thread.is_alive():
                 thread.join(1.0)
 
+    def test_default_worker_uses_isolated_process_supervisor(self):
+        import os
+        import socket
+        import threading
+        from unittest.mock import patch
+        from lib.firewall_rollback_ipc import (
+            handle_check_only_connection, send_ipc_frame,
+            encode_check_request, receive_ipc_frame, decode_check_response,
+        )
+
+        left, right = socket.socketpair()
+        errors = []
+        calls = []
+        report = {
+            "transaction_id": TX,
+            "worker_mode": "check_only",
+            "progress_phase": "CHECK_ONLY_VERIFIED",
+            "preflight_verified": True,
+            "journal_changed": False,
+            "nftables_mutated": False,
+            "rollback_allowed": False,
+            "application_allowed": False,
+            "worker_ready": False,
+        }
+
+        def serve():
+            try:
+                handle_check_only_connection(
+                    right,
+                    snapshot_directory="/fixed/snapshots",
+                    watchdog_directory="/fixed/watchdog",
+                    expected_uid=os.geteuid(),
+                    expected_gid=os.getegid(),
+                    timeout=1.0,
+                )
+            except Exception as exc:
+                errors.append(exc)
+            finally:
+                right.close()
+
+        thread = threading.Thread(target=serve)
+        try:
+            with patch(
+                "lib.firewall_rollback_supervisor.run_isolated_firewall_rollback_worker_check",
+                side_effect=lambda *args, **kwargs: calls.append((args, kwargs)) or report,
+            ):
+                thread.start()
+                send_ipc_frame(left, encode_check_request(TX))
+                response = decode_check_response(receive_ipc_frame(left))
+                thread.join(1.0)
+
+            self.assertFalse(thread.is_alive())
+            self.assertEqual(errors, [])
+            self.assertEqual(response["status"], "verified")
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(calls[0][0], ("/fixed/snapshots", "/fixed/watchdog"))
+            self.assertEqual(calls[0][1]["transaction_id"], TX)
+            self.assertEqual(calls[0][1]["expected_uid"], os.geteuid())
+        finally:
+            left.close()
+            right.close()
+            thread.join(1.0)
+
+
     def test_check_only_connection_rejects_wrong_peer_before_worker(self):
         import os
         import socket
