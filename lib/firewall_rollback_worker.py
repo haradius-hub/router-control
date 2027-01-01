@@ -76,7 +76,7 @@ def _validate_preflight_report(
             raise FirewallRollbackWorkerError(
                 "Preflight překročil povolený check-only režim."
             )
-    if report.get("next_step") != "implement_isolated_worker":
+    if report.get("next_step") != "design_mutating_worker_after_security_review":
         raise FirewallRollbackWorkerError(
             "Preflight vrátil neočekávaný další krok."
         )
@@ -190,5 +190,5 @@ def run_firewall_rollback_worker_check(
         "rollback_allowed": False,
         "application_allowed": False,
         "worker_ready": False,
-        "next_step": "implement_isolated_worker_and_crash_recovery",
+        "next_step": "design_mutating_worker_after_security_review",
     }

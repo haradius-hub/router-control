@@ -29,7 +29,7 @@ def safe_preflight_report():
         "application_allowed": False,
         "nftables_mutated": False,
         "journal_changed": False,
-        "next_step": "implement_isolated_worker",
+        "next_step": "design_mutating_worker_after_security_review",
         "batch_check": {
             "checked": True,
             "applied": False,
@@ -74,7 +74,7 @@ class FirewallRollbackWorkerTests(unittest.TestCase):
         self.assertEqual(result["worker_mode"], "check_only")
         self.assertEqual(result["progress_phase"], "CHECK_ONLY_VERIFIED")
         self.assertEqual(
-            result["next_step"], "implement_isolated_worker_and_crash_recovery"
+            result["next_step"], "design_mutating_worker_after_security_review"
         )
         self.assertEqual(
             result["attempt_id"],

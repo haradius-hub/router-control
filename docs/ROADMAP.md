@@ -110,12 +110,8 @@ a bezpečné řízení již existujících komponent.
   `nft -c`. Výstup výslovně ponechává `rollback_worker_ready=false`.
 - Check-only worker nyní běží v samostatném `spawn` procesu přes pevný supervisor; výchozí IPC handler tuto izolovanou cestu používá. Odpověď je omezena na 1 KiB a timeout potomka je omezený; chyby končí `failed_locked` bez úniku diagnostiky. Nejde o sandbox ani systemd službu.
 - Testy ověřují timeout a ukončení potomka, nadlimitní/neplatnou odpověď, pád procesu a fail-closed výsledek. CI #1026 ověřilo unit testy, sestavení release archivu a Debian Bookworm/nftables namespace test.
-- Po potvrzeném ukončení potomka supervisor pod transakčním zámkem uzavře osiřelý check-only záznam CHECK_STARTED jako FAILED_LOCKED; terminální záznamy nemění a nikdy neopakuje operaci. Pád samotného supervisoru před cleanupem zatím vyžaduje samostatný administrátorský recovery postup.
-- Zbývá mutující rollback worker a crash recovery: bezpečné spuštění batch/odstranění pod
-  společným transakčním zámkem, opakované ověření vlastnictví a fingerprintu,
-  ověření výsledku, trvalý záznam průběhu, crash recovery, idempotence,
-  souběh, omezené provedení, systemd integrace a testy v disposable network
-  namespace.
+- Po potvrzeném ukončení potomka supervisor pod transakčním zámkem uzavře osiřelý check-only záznam CHECK_STARTED jako FAILED_LOCKED; terminální záznamy nemění a nikdy neopakuje operaci. Při restartu supervisor ověří PID, procfs starttime a boot ID: chybějící či znovu použitý PID nebo předchozí boot uzavře jako FAILED_LOCKED; živý odpovídající proces ponechá beze změny. Nečitelný důkaz znamená fail-closed. Tato obnova se týká výhradně check-only fáze.
+- Zbývá samostatně navrhnout a bezpečnostně posoudit mutující rollback lifecycle: bezpečné spuštění batch/odstranění pod společným transakčním zámkem, opakované ověření vlastnictví a fingerprintu, ověření výsledku, trvalý záznam průběhu, crash recovery mutující operace, idempotence, souběh, omezené provedení a testy v disposable network namespace. Vedle toho zbývá systemd integrace a kvalifikace sandboxu pro současný check-only endpoint.
 - Teprve po nezávislém ověření workeru zvažovat zapojení do transakčního
   koordinátoru. Žádné `flush ruleset`, změny cizích tabulek ani implicitní
   převzetí cizích pravidel.

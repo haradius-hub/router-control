@@ -233,7 +233,7 @@ def _verify_firewall_rollback_preflight_locked(
         "application_allowed": False,
         "nftables_mutated": False,
         "journal_changed": False,
-        "next_step": "implement_isolated_worker",
+        "next_step": "design_mutating_worker_after_security_review",
     }
 
 

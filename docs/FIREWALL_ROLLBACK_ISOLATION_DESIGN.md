@@ -110,11 +110,7 @@ sestavovat příkaz z uživatelských dat.
    odmítnuty.
 4. Vstupní IPC odmítá neplatné, duplicitní, nadlimitní a neznámé požadavky.
 5. Souběžné spuštění, watchdog a administrátorské potvrzení jsou serializovány.
-6. Pád před/po každém trvalém kroku vede k ověřenému resume nebo
-   `FAILED_LOCKED`, nikdy k odhadované mutaci. Zatím je ověřeno pouze
-   fail-closed chování check-only potomka; při živém supervisoru se po reapnutí
-   potomka `CHECK_STARTED` uzavře jako `FAILED_LOCKED`. Recovery po pádu
-   samotného supervisoru ještě není implementováno.
+6. Check-only recovery po restartu supervisoru je implementováno: ověřuje PID, procfs starttime a boot ID; chybějící proces, PID reuse nebo změna bootu uzavře `CHECK_STARTED` jako `FAILED_LOCKED`, zatímco odpovídající živý proces zůstane nedotčen. Nečitelný důkaz fail-closed ponechá záznam uzamčený. Mutující operace a její crash recovery nejsou implementovány.
 7. Testy ověřují přesný auditní záznam bez úniku tajemství.
 8. Test v disposable network namespace prokáže nulovou změnu hostitelského
    rulesetu a zákaz zásahu do cizí tabulky.
@@ -128,7 +124,7 @@ sestavovat příkaz z uživatelských dat.
 1. Schválit procesní a IPC kontrakt.
 2. Implementovat pouze neprivilegovaný check-only proces a testy identity.
 3. Ověřit systemd sandbox v izolovaném prostředí.
-4. Doplnit a otestovat crash recovery bez firewallové mutace.
+4. Check-only crash recovery po restartu supervisoru je implementováno a pokryto testy; zbývá ověřit jej v systemd provozním modelu a kvalifikovat sandbox.
 5. Teprve poté samostatně navrhnout privilegovaný broker a mutační kontrakt.
 6. Po nezávislém bezpečnostním review a laboratorních testech zvážit
    povolení firewall apply.
