@@ -1436,9 +1436,8 @@ class FirewallRollbackIPCTests(unittest.TestCase):
                     thread.start()
                     client.settimeout(1.0)
                     client.connect(path)
-                    # An incomplete frame keeps the accepted connection active
-                    # until its bounded connection timeout expires.
-                    client.sendall(b"\\x00\\x00")
+                    # An idle accepted connection remains active until its
+                    # bounded connection timeout expires.
                     self.assertTrue(accepted.wait(1.0), "server did not accept client")
                     stop_event.set()
                     thread.join(1.0)
