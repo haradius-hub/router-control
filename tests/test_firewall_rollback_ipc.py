@@ -544,6 +544,9 @@ class FirewallRollbackIPCTests(unittest.TestCase):
             ({"LISTEN_PID": str(pid), "LISTEN_FDS": "0"}, pid, None),
             ({"LISTEN_PID": str(pid), "LISTEN_FDS": "2"}, pid, None),
             ({"LISTEN_PID": str(pid), "LISTEN_FDS": "1:2"}, pid, None),
+            ({"LISTEN_PID": "0" + str(pid), "LISTEN_FDS": "1"}, pid, None),
+            ({"LISTEN_PID": "9" * 5000, "LISTEN_FDS": "1"}, pid, None),
+            ({"LISTEN_PID": str(pid), "LISTEN_FDS": "9" * 5000}, pid, None),
             ({"LISTEN_PID": str(pid), "LISTEN_FDS": "1",
               "LISTEN_FDNAMES": "other"}, pid, "rollback"),
         )
