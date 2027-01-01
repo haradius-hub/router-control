@@ -175,7 +175,7 @@ def _decode_worker_response(payload: bytes, transaction_id: str) -> dict[str, An
         or type(result.get("schema")) is not int
         or result["schema"] != 1
         or result.get("transaction_id") != transaction_id
-        or result.get("status") != "verified"
+        or result.get("status") not in {"verified", "failed_locked"}
     ):
         raise FirewallRollbackSupervisorError(
             "Izolovaný worker nepotvrdil bezpečný check-only výsledek."
@@ -210,7 +210,11 @@ def run_isolated_firewall_rollback_worker_check(
         (snapshot_directory, watchdog_directory, normalized, expected_uid),
         timeout=timeout,
     )
-    _decode_worker_response(payload, normalized)
+    result = _decode_worker_response(payload, normalized)
+    if result["status"] != "verified":
+        raise FirewallRollbackSupervisorError(
+            "Izolovaný worker nepotvrdil bezpečný check-only výsledek."
+        )
     return {
         "transaction_id": normalized,
         "worker_mode": "check_only",
