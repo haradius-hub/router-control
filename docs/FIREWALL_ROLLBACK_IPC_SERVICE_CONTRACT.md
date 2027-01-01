@@ -1,8 +1,8 @@
 # Firewall rollback IPC service contract
 
-**Status: check-only IPC listener lifecycle implemented and covered by CI tests.**
-**Not implemented:** production socket path ownership/setup, systemd unit or activation
-integration, sandbox qualification on the target Futro, and all firewall mutation.
+**Status: check-only IPC listener and bounded process supervisor are implemented and covered by CI tests.**
+**Not implemented:** production socket path setup, systemd unit/activation integration,
+sandbox qualification on the target Futro, crash recovery and all firewall mutation.
 The listener is currently a library function; it is not installed or started as a service.
 
 This contract deliberately describes only the first non-mutating service. It
@@ -73,8 +73,11 @@ not create a socket path, change filesystem ownership, daemonize, or install a
 systemd unit.
 
 The server must not expose APPLY, ROLLBACK, RESUME, ARM, DISARM or arbitrary
-command operations. The existing worker is still check-only and reports
-that rollback is not allowed.
+command operations. The child process has a 35-second default timeout (60-second
+hard maximum) and a 1 KiB response limit; it returns only a versioned verified
+or failed_locked status. The parent sends a success response only after the
+complete check-only report has passed validation. This is process lifecycle
+isolation, not a systemd sandbox or privilege boundary.
 
 ## 3. systemd socket lifecycle
 
@@ -147,20 +150,23 @@ progress, crash recovery, idempotent resume and independent post-restore
 verification. A future mutating broker must not inherit broad root access
 just because this initial check-only endpoint does.
 
-## 6. Implementation gates
+## 6. Remaining implementation gates
 
-Before implementing the socket server:
+The library listener, one-request handler, kernel peer authorization and
+spawn-based check-only supervisor are already implemented. Before systemd
+service integration:
 
-1. add tests for the service's fixed configuration and the one-request
-   lifecycle;
+1. bind the already-tested listener to fixed production configuration without
+   accepting paths or commands from clients;
 2. verify root-only directory and socket ownership/modes, including rejection
    of symlink and pre-existing unsafe paths;
 3. verify `SO_PEERCRED` UID and GID checks on accepted real Unix sockets;
-4. test partial frames, slow clients, timeout, EOF, oversized input,
-   concurrent clients and client disconnects;
+4. retain regression coverage for partial frames, slow clients, timeout, EOF,
+   oversized input, sequential clients and client disconnects; add systemd lifecycle tests;
 5. verify systemd socket activation and the hardening profile in an isolated
    Debian Bookworm environment;
-6. prove the check-only service cannot mutate nftables or the journal;
-7. keep both socket and service disabled by default.
+6. prove the check-only service cannot mutate nftables or the watchdog journal;
+7. design recovery for orphaned CHECK_STARTED records without automatic retry;
+8. keep both socket and service disabled by default.
 
 Passing these gates still does not enable firewall apply or actual rollback.
