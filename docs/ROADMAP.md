@@ -106,7 +106,9 @@ a bezpečné řízení již existujících komponent.
 - Read-only preflight ověřuje journal, snapshot, transakční identitu, důvod
   rollbacku proti boot ID a systémovému času, čerstvý fingerprint a dávku přes
   `nft -c`. Výstup výslovně ponechává `rollback_worker_ready=false`.
-- Zbývá nezávislý rollback worker: bezpečné spuštění batch/odstranění pod
+- Check-only worker nyní běží v samostatném `spawn` procesu přes pevný supervisor; výchozí IPC handler tuto izolovanou cestu používá. Odpověď je omezena na 1 KiB a timeout potomka je omezený; chyby končí `failed_locked` bez úniku diagnostiky. Nejde o sandbox ani systemd službu.
+- Testy ověřují timeout a ukončení potomka, nadlimitní/neplatnou odpověď, pád procesu a fail-closed výsledek. CI #1026 ověřilo unit testy, sestavení release archivu a Debian Bookworm/nftables namespace test.
+- Zbývá mutující rollback worker a crash recovery: bezpečné spuštění batch/odstranění pod
   společným transakčním zámkem, opakované ověření vlastnictví a fingerprintu,
   ověření výsledku, trvalý záznam průběhu, crash recovery, idempotence,
   souběh, omezené provedení, systemd integrace a testy v disposable network

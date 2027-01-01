@@ -1,6 +1,6 @@
 # Izolace firewall rollback workeru – návrh a bezpečnostní brány
 
-**Stav: návrhový kontrakt. Není implementována systemd služba ani mutující worker.**
+**Stav k 1. 1. 2027: check-only worker je spuštěn přes otestovaný procesní supervisor a napojen na výchozí IPC handler. Systemd služba ani mutující rollback worker nejsou implementovány.**
 Tento dokument neurčuje povolení firewall apply a není souhlasem s nasazením.
 
 Konkrétní rozhodnutí pro první root-only check-only IPC endpoint (UID/GID, socket path a mode, systemd socket activation, omezení služby a implementační brány) je odděleně popsáno v [FIREWALL_ROLLBACK_IPC_SERVICE_CONTRACT.md](FIREWALL_ROLLBACK_IPC_SERVICE_CONTRACT.md). Jde o návrhový kontrakt; server ani systemd unit zatím nejsou implementovány.
@@ -8,9 +8,7 @@ Konkrétní rozhodnutí pro první root-only check-only IPC endpoint (UID/GID, s
 
 ## 1. Rozhodnutí o hranici procesu
 
-Současný `run_firewall_rollback_worker_check()` je pouze knihovní check-only obal.
-Není to samostatný proces, systemd služba ani rollback worker. Nesmí být
-prezentován jako izolovaný nebo připravený k mutaci.
+`run_firewall_rollback_worker_check()` zůstává pouze check-only obalem bez mutačních oprávnění. Produkční výchozí IPC cesta jej nyní spouští přes `run_isolated_firewall_rollback_worker_check()` v samostatném procesu `spawn`. Jde o procesní oddělení a časové/velikostní limity, nikoli o systemd sandbox nebo mutující rollback worker.
 
 Budoucí worker musí mít samostatný životní cyklus procesu. Volající část
 router-control nesmí předávat shellový příkaz, cestu k libovolnému souboru,
@@ -23,29 +21,15 @@ musí odmítat duplicitní JSON klíče, neznámá povinná pole, neplatné typy
 nadlimitní data a nekanonická UUID. Chybový výsledek nesmí obsahovat citlivý
 obsah journalu, snapshotu ani tajemství.
 
-### První IPC kontrakt – implementováno, zatím bez serveru
+### Check-only IPC a procesní hranice – implementováno, bez systemd služby
 
-`lib/firewall_rollback_ipc.py` nyní poskytuje čistý dekodér požadavku
-`decode_check_request()`. Přijímá nejvýše 4096 bajtů UTF-8 JSON a přesně
-tři pole: `schema: 1`, `operation: "check_only"` a kanonické UUID
-`transaction_id`. Odmítá duplicitní klíče, neznámá/chybějící pole,
-neplatné UTF-8/JSON, nepodporované verze a operace, nekanonická UUID
-a nadlimitní vstupy. Testy jsou v `tests/test_firewall_rollback_ipc.py`.
+`lib/firewall_rollback_ipc.py` obsahuje striktní požadavek/odpověď, 4096B length-prefixed rámování, streamové I/O s částečným čtením/zápisem, konečný socket timeout, kernelové `SO_PEERCRED` ověření UID/GID, handler jednoho spojení a sekvenční listener loop. Listener přebírá již otevřený AF_UNIX stream socket; systemd socket activation a unit zatím nejsou dodány ani povoleny.
 
-Toto je pouze validační stavební blok: zatím neexistuje socket/server,
-ověření identity protistrany ani samostatný proces. Modul navíc definuje
-minimální odpovědní obálku `encode_check_response()` /
-`decode_check_response()`: pouze kanonické ID transakce a stav
-`verified` nebo `failed_locked`. Odpověď nepřenáší diagnostiku, cesty,
-obsah journalu ani citlivé údaje. Transportní rámování a autentizace protistrany
-zůstávají neimplementované.
-Pro transportní rámování jsou doplněny čisté funkce `encode_ipc_frame()` a
-`decode_ipc_frame()`: čtyřbajtová big-endian délka, neprázdné tělo a limit
-4096 bajtů. Dekodér odmítá zkrácené rámce, nadbytečné bajty a neplatné délky.
-Rámování samo nečte ze socketu, neřeší částečné síťové čtení, timeouty,
-peer credentials ani autorizaci. Tyto funkce proto stále nejsou IPC serverem.
+Výchozí handler nyní volá pevný supervisor v `lib/firewall_rollback_supervisor.py`. Ten používá multiprocessing `spawn`, nikoli shell nebo uživatelem volitelný příkaz. Do potomka předává pouze důvěryhodné lokální cesty, kanonické UUID transakce a očekávané UID. Callback lze dodat pouze explicitně jako testovací seam; IPC data jej nikdy nevybírají.
 
-Pro bezpečné streamové I/O jsou nyní doplněny také `receive_ipc_frame()` a `send_ipc_frame()`: čtení opakuje `recv()` až do získání celé hlavičky a těla, zápis opakuje `send()` až do odeslání celého rámce. Předčasné EOF, nulový zápis, socketová chyba/timeout a neplatná délka končí fail-closed chybou. Funkce samy nenastavují timeout; jejich budoucí volající jej musí nastavit na konečnou hodnotu před I/O. Stále nejde o server: chybí bind/listen/accept, cesta a oprávnění socketu, peer authorization v request lifecycle, systemd activation i procesní izolace.
+Procesní hranice má samostatný timeout (výchozí 35 s, pevný strop 60 s), maximální odpověď 1 KiB, přesné schéma odpovědi a ukončení potomka při timeoutu nebo poruše. Potomek vrací pouze `verified` nebo `failed_locked`; nevypisuje diagnostiku, journal, snapshot ani restore batch. IPC odešle úspěšnou odpověď pouze po ověření kompletního reportu. Selhání, neúplná odpověď, nadlimitní data, pád nebo neúspěšný stav končí fail-closed.
+
+Timeout IPC socketu omezuje síťové čtení/zápis; timeout worker procesu je samostatný limit. Timeout nebo zabití potomka může zanechat trvalý progress `CHECK_STARTED`. Automatické zotavení ani opakování transakce není implementováno: takový stav zůstává uzamčený pro pozdější explicitní recovery postup. Samotná procesní izolace není bezpečnostní sandbox a nedokládá omezení capabilities, filesystemu nebo syscallů.
 
 Dekodér neposkytuje přístup k souborům, nftables ani oprávnění k mutaci.
 
@@ -127,7 +111,9 @@ sestavovat příkaz z uživatelských dat.
 4. Vstupní IPC odmítá neplatné, duplicitní, nadlimitní a neznámé požadavky.
 5. Souběžné spuštění, watchdog a administrátorské potvrzení jsou serializovány.
 6. Pád před/po každém trvalém kroku vede k ověřenému resume nebo
-   `FAILED_LOCKED`, nikdy k odhadované mutaci.
+   `FAILED_LOCKED`, nikdy k odhadované mutaci. Zatím je ověřeno pouze
+   fail-closed chování check-only potomka; recovery trvalého `CHECK_STARTED`
+   ještě není implementováno.
 7. Testy ověřují přesný auditní záznam bez úniku tajemství.
 8. Test v disposable network namespace prokáže nulovou změnu hostitelského
    rulesetu a zákaz zásahu do cizí tabulky.

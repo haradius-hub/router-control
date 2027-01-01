@@ -1,3 +1,12 @@
+## 0.5.36
+
+- Dokončena první procesní izolace check-only rollback workeru: lib/firewall_rollback_supervisor.py spouští pevný worker entrypoint v procesu spawn; IPC požadavek nemůže dodat příkaz, cestu ani callback.
+- Výchozí cesta handle_check_only_connection() nyní používá supervisor. Worker odpovídá pouze malou verzovanou obálkou (max. 1 KiB); diagnostika, snapshot ani restore batch se procesu volajícího nevrací.
+- Supervisor vynucuje timeout workeru, omezuje velikost odpovědi a při timeoutu/poruše ukončí potomka; chybný výsledek končí fail-closed jako failed_locked. Úspěch se potvrzuje pouze po validaci úplného check-only reportu.
+- Testy pokrývají timeout, nadlimitní a neplatnou odpověď, pád potomka, minimalizovanou úspěšnou/chybovou obálku a použití supervisoru z IPC.
+- GitHub Actions run #1026: všechny kontroly včetně Python unit testů, release archivu a Debian Bookworm/nftables namespace testu úspěšné.
+- Nejde o mutující rollback worker ani systemd službu. application_allowed=false, rollback_allowed=false; firewall se nemění. Nedokončené CHECK_STARTED se po pádu zatím samo neopravuje a vyžaduje samostatný recovery návrh.
+
 ## 0.5.35
 
 - Dokončen další knihovní základ check-only IPC protokolu: striktní požadavek a odpověď, délkové rámování s limitem 4096 bajtů a streamové `receive_ipc_frame()` / `send_ipc_frame()` s obsluhou částečného čtení a zápisu, EOF a socketových chyb. Konečný timeout musí nastavit budoucí volající.
