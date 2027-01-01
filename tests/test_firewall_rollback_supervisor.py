@@ -45,6 +45,15 @@ class FirewallRollbackSupervisorTests(unittest.TestCase):
             _run_bounded_process(_child_hangs, (), timeout=0.2)
         self.assertLess(time.monotonic() - started, 4.0)
 
+    def test_exit_callback_runs_only_after_timed_out_child_is_reaped(self):
+        called = []
+        with self.assertRaises(FirewallRollbackSupervisorError):
+            _run_bounded_process(
+                _child_hangs, (), timeout=0.2,
+                after_child_exit=lambda: called.append(True),
+            )
+        self.assertEqual(called, [True])
+
     def test_oversized_child_response_is_rejected(self):
         with self.assertRaises(FirewallRollbackSupervisorError):
             _run_bounded_process(_child_sends_oversized, (), timeout=3.0)

@@ -21,11 +21,11 @@ class FirewallRollbackSupervisorError(RuntimeError):
     """The isolated check-only worker did not complete safely."""
 
 
-def _terminate_process(process: Any) -> None:
-    """Stop a child, escalating to kill when terminate does not work."""
+def _terminate_process(process: Any) -> bool:
+    """Stop and reap a child, escalating to kill when terminate does not work."""
     if not process.is_alive():
         process.join(timeout=0)
-        return
+        return not process.is_alive()
     process.terminate()
     process.join(timeout=1.0)
     if process.is_alive():
@@ -35,6 +35,7 @@ def _terminate_process(process: Any) -> None:
         else:
             process.terminate()
         process.join(timeout=1.0)
+    return not process.is_alive()
 
 
 def _run_bounded_process(
@@ -42,6 +43,7 @@ def _run_bounded_process(
     args: tuple[Any, ...],
     *,
     timeout: float,
+    after_child_exit: Callable[[], None] | None = None,
 ) -> bytes:
     """Run one spawn-isolated child and receive one strictly bounded message.
 
@@ -109,10 +111,18 @@ def _run_bounded_process(
         except OSError:
             pass
         if started:
+            stopped = False
             try:
-                _terminate_process(process)
+                stopped = _terminate_process(process)
             except Exception:
-                pass
+                stopped = False
+            if stopped and after_child_exit is not None:
+                try:
+                    after_child_exit()
+                except Exception as exc:
+                    raise FirewallRollbackSupervisorError(
+                        "Po ukončení potomka nelze bezpečně uzavřít jeho progress záznam."
+                    ) from exc
 
 
 def _worker_process_entry(
@@ -205,10 +215,22 @@ def run_isolated_firewall_rollback_worker_check(
     if type(expected_uid) is not int or expected_uid < 0:
         raise FirewallRollbackSupervisorError("UID rollback úložiště není platné.")
 
+    def close_abandoned_attempt() -> None:
+        from lib.firewall_rollback_progress import (
+            mark_check_only_progress_failed_after_child_exit,
+        )
+
+        mark_check_only_progress_failed_after_child_exit(
+            watchdog_directory,
+            transaction_id=normalized,
+            expected_uid=expected_uid,
+        )
+
     payload = _run_bounded_process(
         _worker_process_entry,
         (snapshot_directory, watchdog_directory, normalized, expected_uid),
         timeout=timeout,
+        after_child_exit=close_abandoned_attempt,
     )
     result = _decode_worker_response(payload, normalized)
     if result["status"] != "verified":

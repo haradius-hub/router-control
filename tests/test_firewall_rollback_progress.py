@@ -13,6 +13,7 @@ from lib.firewall_rollback_progress import (
     FirewallRollbackProgressError,
     advance_rollback_progress,
     create_rollback_progress,
+    mark_check_only_progress_failed_after_child_exit,
     read_rollback_progress,
 )
 
@@ -101,6 +102,53 @@ class FirewallRollbackProgressTests(unittest.TestCase):
             expected_sequence=0, expected_uid=self.uid,
         )
         self.assertEqual(result["phase"], "FAILED_LOCKED")
+
+    def test_child_exit_recovery_marks_only_check_started_failed_locked(self):
+        create_rollback_progress(
+            self.directory, transaction_id=TX, attempt_id=ATTEMPT,
+            expected_uid=self.uid,
+        )
+        recovered = mark_check_only_progress_failed_after_child_exit(
+            self.directory, transaction_id=TX, expected_uid=self.uid,
+        )
+        self.assertEqual(recovered["phase"], "FAILED_LOCKED")
+        self.assertEqual(recovered["sequence"], 1)
+        self.assertEqual(
+            read_rollback_progress(
+                self.directory, transaction_id=TX, expected_uid=self.uid
+            ),
+            recovered,
+        )
+
+    def test_child_exit_recovery_does_not_change_terminal_records(self):
+        for terminal in ("CHECK_ONLY_VERIFIED", "FAILED_LOCKED"):
+            with self.subTest(terminal=terminal):
+                create_rollback_progress(
+                    self.directory, transaction_id=TX, attempt_id=ATTEMPT,
+                    expected_uid=self.uid,
+                )
+                advance_rollback_progress(
+                    self.directory, transaction_id=TX, attempt_id=ATTEMPT,
+                    expected_phase="CHECK_STARTED", new_phase=terminal,
+                    expected_sequence=0, expected_uid=self.uid,
+                )
+                before = read_rollback_progress(
+                    self.directory, transaction_id=TX, expected_uid=self.uid
+                )
+                after = mark_check_only_progress_failed_after_child_exit(
+                    self.directory, transaction_id=TX, expected_uid=self.uid,
+                )
+                self.assertEqual(after, before)
+                os.unlink(os.path.join(
+                    self.directory, f"rollback-progress-{TX}.json"
+                ))
+
+    def test_child_exit_recovery_missing_record_is_noop(self):
+        self.assertIsNone(
+            mark_check_only_progress_failed_after_child_exit(
+                self.directory, transaction_id=TX, expected_uid=self.uid,
+            )
+        )
 
     def test_compare_and_swap_rejects_wrong_attempt_or_stale_sequence(self):
         create_rollback_progress(

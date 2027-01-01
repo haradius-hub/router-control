@@ -317,6 +317,54 @@ def read_rollback_progress(
     return record
 
 
+def mark_check_only_progress_failed_after_child_exit(
+    directory: str, *, transaction_id: str, expected_uid: int = 0,
+) -> dict[str, Any] | None:
+    """Close an orphaned CHECK_STARTED attempt after its child is reaped.
+
+    The caller MUST establish that the worker process has exited and been
+    joined before calling this function. This never retries work or authorizes
+    nftables mutation. Missing records are a no-op; terminal records are kept.
+    """
+    _require_privilege(expected_uid)
+    txid = _transaction_id(transaction_id)
+    try:
+        with firewall_transaction_lock(directory, expected_uid=expected_uid):
+            directory_fd = _open_directory(directory, expected_uid)
+            try:
+                filename = _filename(txid)
+                try:
+                    os.stat(
+                        filename, dir_fd=directory_fd, follow_symlinks=False
+                    )
+                except FileNotFoundError:
+                    return None
+                current = _read_at(directory_fd, filename, expected_uid)
+                if current["transaction_id"] != txid:
+                    raise FirewallRollbackProgressError(
+                        "Progress záznam patří jiné transakci."
+                    )
+                if current["phase"] != "CHECK_STARTED":
+                    return current
+                updated = dict(
+                    current, phase="FAILED_LOCKED", sequence=1
+                )
+                _publish(
+                    directory_fd, filename, _encode(updated), create_only=False,
+                )
+                if _read_at(directory_fd, filename, expected_uid) != updated:
+                    raise FirewallRollbackProgressError(
+                        "Kontrolní čtení recovery progress záznamu nesouhlasí."
+                    )
+                return updated
+            finally:
+                os.close(directory_fd)
+    except FirewallTransactionLockError as exc:
+        raise FirewallRollbackProgressError(
+            "Recovery progress záznamu selhala: transakční zámek není dostupný."
+        ) from exc
+
+
 def advance_rollback_progress(
     directory: str, *, transaction_id: str, attempt_id: str,
     expected_phase: str, new_phase: str, expected_sequence: int,
