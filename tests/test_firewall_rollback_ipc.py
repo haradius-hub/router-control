@@ -1595,5 +1595,44 @@ class FirewallRollbackIPCTests(unittest.TestCase):
                 os.unlink(path)
 
 
+    def test_check_only_listener_stops_immediately_when_stop_is_already_set(self):
+        import os
+        import socket
+        import tempfile
+        import threading
+        from lib.firewall_rollback_ipc import serve_check_only_listener
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "rollback.sock")
+            listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            listener.bind(path)
+            listener.listen(1)
+            stop_event = threading.Event()
+            stop_event.set()
+            try:
+                handled = serve_check_only_listener(
+                    listener,
+                    snapshot_directory="/fixed/snapshots",
+                    watchdog_directory="/fixed/watchdog",
+                    stop_event=stop_event,
+                    expected_uid=os.geteuid(),
+                    expected_gid=os.getegid(),
+                    accept_timeout=0.02,
+                    connection_timeout=0.15,
+                    worker=lambda *args, **kwargs: self.fail(
+                        "pre-stopped listener must not invoke worker"
+                    ),
+                )
+                self.assertEqual(handled, 0)
+                # The serving loop does not own or close the activated FD.
+                self.assertEqual(
+                    listener.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN), 1
+                )
+                self.assertTrue(os.path.exists(path))
+            finally:
+                listener.close()
+                os.unlink(path)
+
+
 if __name__ == "__main__":
     unittest.main()
