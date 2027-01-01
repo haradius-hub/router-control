@@ -1525,5 +1525,75 @@ class FirewallRollbackIPCTests(unittest.TestCase):
                 thread.join(1.0)
 
 
+    def test_check_only_listener_can_restart_after_owner_closes_and_unlinks_socket(self):
+        import os
+        import socket
+        import tempfile
+        import threading
+        from lib.firewall_rollback_ipc import serve_check_only_listener
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "rollback.sock")
+
+            for cycle in (1, 2):
+                listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                listener.bind(path)
+                listener.listen(2)
+                stop_event = threading.Event()
+                handled = []
+                errors = []
+
+                def serve():
+                    try:
+                        handled.append(serve_check_only_listener(
+                            listener,
+                            snapshot_directory="/fixed/snapshots",
+                            watchdog_directory="/fixed/watchdog",
+                            stop_event=stop_event,
+                            expected_uid=os.geteuid(),
+                            expected_gid=os.getegid(),
+                            accept_timeout=0.02,
+                            connection_timeout=0.15,
+                            worker=lambda *args, **kwargs: self.fail(
+                                "idle restart probe must not reach worker"
+                            ),
+                        ))
+                    except Exception as exc:
+                        errors.append(exc)
+
+                thread = threading.Thread(target=serve)
+                client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                try:
+                    thread.start()
+                    client.settimeout(1.0)
+                    client.connect(path)
+                    stop_event.set()
+                    thread.join(1.0)
+                    self.assertFalse(thread.is_alive(), "IPC listener did not stop")
+                    self.assertEqual(errors, [])
+                    self.assertEqual(handled, [1])
+                finally:
+                    stop_event.set()
+                    client.close()
+                    listener.close()
+                    thread.join(1.0)
+
+                # The listener loop does not own the filesystem entry. Its
+                # service owner must close and unlink it before a restart.
+                os.unlink(path)
+                self.assertFalse(os.path.lexists(path))
+
+            # A second bind at the identical path proves the previous
+            # lifecycle left no live socket entry behind.
+            probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            try:
+                probe.bind(path)
+                probe.listen(1)
+                self.assertTrue(os.path.exists(path))
+            finally:
+                probe.close()
+                os.unlink(path)
+
+
 if __name__ == "__main__":
     unittest.main()
