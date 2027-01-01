@@ -1383,5 +1383,76 @@ class FirewallRollbackIPCTests(unittest.TestCase):
                 original.close()
 
 
+    def test_check_only_listener_stops_after_idle_client_times_out(self):
+        import os
+        import socket
+        import tempfile
+        import threading
+        from unittest.mock import patch
+        import lib.firewall_rollback_ipc as ipc
+
+        accepted = threading.Event()
+        stop_event = threading.Event()
+        handled = []
+        errors = []
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "rollback.sock")
+            listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            listener.bind(path)
+            listener.listen(2)
+
+            original_handler = ipc.handle_check_only_connection
+
+            def observe_handler(*args, **kwargs):
+                accepted.set()
+                return original_handler(*args, **kwargs)
+
+            def serve():
+                try:
+                    handled.append(ipc.serve_check_only_listener(
+                        listener,
+                        snapshot_directory="/fixed/snapshots",
+                        watchdog_directory="/fixed/watchdog",
+                        stop_event=stop_event,
+                        expected_uid=os.geteuid(),
+                        expected_gid=os.getegid(),
+                        accept_timeout=0.02,
+                        connection_timeout=0.15,
+                        worker=lambda *args, **kwargs: self.fail(
+                            "incomplete frame must not reach the worker"
+                        ),
+                    ))
+                except Exception as exc:
+                    errors.append(exc)
+
+            client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            thread = threading.Thread(target=serve)
+            try:
+                with patch(
+                    "lib.firewall_rollback_ipc.handle_check_only_connection",
+                    side_effect=observe_handler,
+                ):
+                    thread.start()
+                    client.settimeout(1.0)
+                    client.connect(path)
+                    # An incomplete frame keeps the accepted connection active
+                    # until its bounded connection timeout expires.
+                    client.sendall(b"\\x00\\x00")
+                    self.assertTrue(accepted.wait(1.0), "server did not accept client")
+                    stop_event.set()
+                    thread.join(1.0)
+
+                self.assertFalse(thread.is_alive(), "IPC server did not stop after client timeout")
+                self.assertEqual(errors, [])
+                self.assertEqual(handled, [1])
+                self.assertEqual(client.recv(1), b"")
+            finally:
+                stop_event.set()
+                client.close()
+                listener.close()
+                thread.join(1.0)
+
+
 if __name__ == "__main__":
     unittest.main()
