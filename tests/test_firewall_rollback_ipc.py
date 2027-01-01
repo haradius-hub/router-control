@@ -1325,5 +1325,60 @@ class FirewallRollbackIPCTests(unittest.TestCase):
                 original.close()
 
 
+
+
+    def test_acquire_systemd_listener_rejects_wrong_real_fd3_path_without_closing_original(self):
+        import os
+        import socket
+        import tempfile
+        from lib.firewall_rollback_ipc import (
+            FirewallRollbackIPCError, acquire_systemd_unix_listener,
+        )
+
+        with tempfile.TemporaryDirectory() as directory:
+            actual_path = os.path.join(directory, "actual.sock")
+            expected_path = os.path.join(directory, "expected.sock")
+            original = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            original.bind(actual_path)
+            original.listen(1)
+            saved_fd = None
+            try:
+                try:
+                    saved_fd = os.dup(3)
+                except OSError:
+                    saved_fd = None
+                os.dup2(original.fileno(), 3)
+                environ = {
+                    "LISTEN_PID": str(os.getpid()),
+                    "LISTEN_FDS": "1",
+                    "LISTEN_FDNAMES": "rollback",
+                }
+                with self.assertRaises(FirewallRollbackIPCError):
+                    acquire_systemd_unix_listener(
+                        expected_path=expected_path,
+                        environ=environ,
+                        expected_pid=os.getpid(),
+                        expected_fd_name="rollback",
+                    )
+                # Validation failure must close only the process-owned
+                # duplicate, never systemd's original listening descriptor.
+                self.assertGreaterEqual(original.fileno(), 0)
+                self.assertEqual(
+                    original.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN),
+                    1,
+                )
+                self.assertEqual(original.getsockname(), actual_path)
+            finally:
+                if saved_fd is None:
+                    try:
+                        os.close(3)
+                    except OSError:
+                        pass
+                else:
+                    os.dup2(saved_fd, 3)
+                    os.close(saved_fd)
+                original.close()
+
+
 if __name__ == "__main__":
     unittest.main()
