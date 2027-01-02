@@ -315,3 +315,8 @@ grep -q 'acquire_systemd_unix_listener' "$ROOT_DIR/lib/firewall_rollback_ipc_ser
 grep -q 'firewall-snapshots' "$ROOT_DIR/lib/firewall_rollback_ipc_service.py"
 grep -q 'ReadWritePaths=/var/lib/router-control/firewall-watchdog' "$ROOT_DIR/systemd/router-control-firewall-rollback-ipc.service"
 grep -q 'FileDescriptorName=rollback' "$ROOT_DIR/systemd/router-control-firewall-rollback-ipc.socket"
+grep -q 'Service=router-control-firewall-rollback-ipc.service' "$ROOT_DIR/systemd/router-control-firewall-rollback-ipc.socket"
+grep -q 'ConditionPathIsDirectory=/var/lib/router-control/firewall-snapshots' "$ROOT_DIR/systemd/router-control-firewall-rollback-ipc.service"
+grep -q 'ConditionPathIsDirectory=/var/lib/router-control/firewall-watchdog' "$ROOT_DIR/systemd/router-control-firewall-rollback-ipc.service"
+grep -q 'CapabilityBoundingSet=CAP_NET_ADMIN' "$ROOT_DIR/systemd/router-control-firewall-rollback-ipc.service"
+grep -q 'NoNewPrivileges=yes' "$ROOT_DIR/systemd/router-control-firewall-rollback-ipc.service"

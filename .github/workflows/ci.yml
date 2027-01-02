@@ -33,7 +33,9 @@ jobs:
             debian:bookworm-slim \
             bash -euxo pipefail -c '
               apt-get update
-              apt-get install -y --no-install-recommends nftables python3 util-linux
+              apt-get install -y --no-install-recommends nftables python3 util-linux systemd
               nft --version
+              systemd-analyze --version
+              systemd-analyze verify systemd/router-control-firewall-rollback-ipc.socket systemd/router-control-firewall-rollback-ipc.service
               unshare --net --mount-proc python3 tests/integration/test_nftables_bookworm.py
             '

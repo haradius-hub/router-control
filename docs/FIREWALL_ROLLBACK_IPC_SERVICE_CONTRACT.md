@@ -98,13 +98,13 @@ the first implementation:
 - stale socket cleanup is owned by systemd, not by an unsafe unlink routine
   in the service.
 
-The library now includes a bounded sequential `serve_check_only_listener()`
+The library includes a bounded sequential `serve_check_only_listener()`
 accept loop, validated systemd descriptor acquisition, and read-only checks of
-the existing socket path's immediate parent and socket ownership/modes. These
-helpers are not yet wired into a service entry point or a real systemd-managed
-socket, and no systemd unit or filesystem path is created by the service.
-The service must not trust an environment variable or request field to choose
-a different descriptor, socket path or state directory.
+the existing socket path's immediate parent and socket ownership/modes.
+The service entry point consumes the systemd-activated descriptor; no fallback
+socket is created. The unit files are included in release archives but remain
+disabled. The service must not trust an environment variable or request field
+to choose a different descriptor, socket path or state directory.
 
 ## 3.1 Implemented service entry point and fixed paths
 
@@ -151,7 +151,9 @@ Bookworm test before shipping a unit:
 - `RestrictSUIDSGID=yes`, `LockPersonality=yes`;
 - empty `CapabilityBoundingSet=` and `AmbientCapabilities=` unless an
   isolated test proves a specific capability is indispensable; any exception
-  needs a documented reason and a narrowly scoped follow-up review;
+  needs a documented reason and a narrowly scoped follow-up review. The current
+  unit uses the candidate exception `CapabilityBoundingSet=CAP_NET_ADMIN` for
+  nftables check-only validation; it is not yet proven necessary or sufficient;
 - explicit read-only paths and the smallest possible writable state path;
 - restrict address families to those proven necessary (at minimum AF_UNIX
   for IPC and AF_NETLINK only if the nftables read/check path requires it);
@@ -197,8 +199,9 @@ service integration:
 3. verify `SO_PEERCRED` UID and GID checks on accepted real Unix sockets;
 4. retain regression coverage for partial frames, slow clients, timeout, EOF,
    oversized input, sequential clients and client disconnects; add systemd lifecycle tests;
-5. verify systemd socket activation and the hardening profile in an isolated
-   Debian Bookworm environment;
+5. verify systemd unit syntax with `systemd-analyze verify`, then verify real
+   socket activation and the hardening profile in an isolated Debian Bookworm
+   environment;
 6. prove the check-only service cannot mutate nftables or the watchdog journal;
 7. retain and qualify the implemented check-only orphan recovery without automatic retry; design separate crash recovery for any future mutating rollback operation;
 8. keep both socket and service disabled by default.
