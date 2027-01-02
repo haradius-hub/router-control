@@ -38,7 +38,7 @@ jobs:
               systemd-analyze --version
               systemd-analyze verify systemd/router-control-firewall-rollback-ipc.socket systemd/router-control-firewall-rollback-ipc.service
               tmp_root="$(mktemp -d)"
-              trap 'rm -rf "$tmp_root"' EXIT
+              trap "rm -rf \"\$tmp_root\"" EXIT
               systemd-tmpfiles --root="$tmp_root" --create tmpfiles.d/router-control.conf
               for path in \
                 "$tmp_root/var/lib/router-control" \
