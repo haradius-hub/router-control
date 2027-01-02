@@ -306,3 +306,12 @@ grep -q "automatická instalace" "$ROOT_DIR/docs/UPDATE_SECURITY_MODEL.md"
 grep -q 'Rules of Engagement' "$ROOT_DIR/docs/SECURITY_TESTING.md"
 grep -q 'Plný penetrační test v laboratoři' "$ROOT_DIR/docs/SECURITY_TESTING.md"
 grep -qi 'akceptační brána před 1.0' "$ROOT_DIR/docs/SECURITY_TESTING.md"
+
+[[ -f "$ROOT_DIR/lib/firewall_rollback_ipc_service.py" ]]
+[[ -f "$ROOT_DIR/tests/test_firewall_rollback_ipc_service.py" ]]
+[[ -f "$ROOT_DIR/systemd/router-control-firewall-rollback-ipc.socket" ]]
+[[ -f "$ROOT_DIR/systemd/router-control-firewall-rollback-ipc.service" ]]
+grep -q 'acquire_systemd_unix_listener' "$ROOT_DIR/lib/firewall_rollback_ipc_service.py"
+grep -q 'firewall-snapshots' "$ROOT_DIR/lib/firewall_rollback_ipc_service.py"
+grep -q 'ReadWritePaths=/var/lib/router-control/firewall-watchdog' "$ROOT_DIR/systemd/router-control-firewall-rollback-ipc.service"
+grep -q 'FileDescriptorName=rollback' "$ROOT_DIR/systemd/router-control-firewall-rollback-ipc.socket"

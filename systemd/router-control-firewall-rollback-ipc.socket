@@ -1,0 +1,16 @@
+[Unit]
+Description=router-control check-only firewall rollback IPC socket
+Documentation=https://github.com/haradius-hub/router-control
+
+[Socket]
+ListenStream=/run/router-control/rollback.sock
+Accept=no
+SocketUser=root
+SocketGroup=root
+SocketMode=0600
+DirectoryMode=0700
+FileDescriptorName=rollback
+Service=router-control-firewall-rollback-ipc.service
+
+[Install]
+WantedBy=sockets.target

@@ -106,6 +106,38 @@ socket, and no systemd unit or filesystem path is created by the service.
 The service must not trust an environment variable or request field to choose
 a different descriptor, socket path or state directory.
 
+## 3.1 Implemented service entry point and fixed paths
+
+The check-only systemd entry point is implemented in
+`lib/firewall_rollback_ipc_service.py`. It accepts only the single
+systemd-activated descriptor named `rollback`, verifies the fixed socket
+path and root ownership/modes, installs SIGTERM/SIGINT stop handling, runs
+the existing bounded sequential listener, and closes its duplicated
+descriptor on every exit path. Activation failure is fatal; the process
+never creates a fallback socket.
+
+The production storage paths are now fixed as follows:
+
+- snapshots (read-only to the service):
+  `/var/lib/router-control/firewall-snapshots`;
+- watchdog journal, transaction lock and check-only progress:
+  `/var/lib/router-control/firewall-watchdog`.
+
+Both directories must already exist, be root-owned and have mode 0700.
+The socket unit creates only its runtime parent directory
+`/run/router-control` with mode 0700. The service unit is deliberately
+not enabled by installation. The socket unit can be enabled explicitly by
+an administrator after the directories and release files have been
+provisioned. The service remains check-only and has no APPLY/ROLLBACK API.
+
+The unit grants only CAP_NET_ADMIN for the nftables `-c` validation path
+and limits writable persistent state to the watchdog directory. This is a
+candidate hardening profile, not yet a qualified production sandbox:
+Debian Bookworm/systemd runtime qualification, capability verification and
+a proof that the service cannot mutate firewall state remain release gates.
+The units are shipped disabled; do not enable them on the router before
+those tests pass.
+
 ## 4. Initial systemd hardening profile
 
 The first service must be read-only with respect to firewall state. Begin
