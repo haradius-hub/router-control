@@ -1,11 +1,7 @@
 # Firewall rollback IPC service contract
 
-**Status: check-only IPC listener and bounded process supervisor are implemented and covered by CI tests.**
-**Not implemented:** production socket path setup, systemd unit/activation integration,
-sandbox qualification on the target Futro, crash recovery for a future mutating
-rollback operation, and all firewall mutation. Check-only worker restart recovery
-is implemented; it never retries work or authorizes mutation.
-The listener is currently a library function; it is not installed or started as a service.
+**Status: check-only IPC listener, systemd entry point and disabled socket/service units are implemented. CI verifies unit syntax on Debian Bookworm, static contracts, unit tests and release packaging.**
+**Not yet qualified:** real systemd socket-activation lifecycle, sandbox/capability profile, provisioning of persistent state directories, target Futro deployment, crash recovery for a future mutating rollback operation, and all firewall mutation. Check-only worker restart recovery is implemented; it never retries work or authorizes mutation.
 
 This contract deliberately describes only the first non-mutating service. It
 does not authorize a rollback worker or a firewall apply path.
@@ -186,24 +182,27 @@ progress, crash recovery, idempotent resume and independent post-restore
 verification. A future mutating broker must not inherit broad root access
 just because this initial check-only endpoint does.
 
-## 6. Remaining implementation gates
+## 6. Remaining qualification gates
 
-The library listener, one-request handler, kernel peer authorization and
-spawn-based check-only supervisor are already implemented. Before systemd
-service integration:
+The library listener, one-request handler, kernel peer authorization,
+spawn-based check-only supervisor, systemd entry point and disabled unit files
+are implemented. CI now runs `systemd-analyze verify` against both unit files
+on Debian Bookworm and verifies that the release archive contains the service,
+socket and entry point. The remaining gates are runtime and security
+qualification, not missing source integration:
 
-1. bind the already-tested listener to fixed production configuration without
-   accepting paths or commands from clients;
-2. verify root-only directory and socket ownership/modes, including rejection
-   of symlink and pre-existing unsafe paths;
-3. verify `SO_PEERCRED` UID and GID checks on accepted real Unix sockets;
-4. retain regression coverage for partial frames, slow clients, timeout, EOF,
-   oversized input, sequential clients and client disconnects; add systemd lifecycle tests;
-5. verify systemd unit syntax with `systemd-analyze verify`, then verify real
-   socket activation and the hardening profile in an isolated Debian Bookworm
-   environment;
-6. prove the check-only service cannot mutate nftables or the watchdog journal;
-7. retain and qualify the implemented check-only orphan recovery without automatic retry; design separate crash recovery for any future mutating rollback operation;
-8. keep both socket and service disabled by default.
+1. provision the fixed state directories root-owned with mode 0700 through a
+   reviewed installer/provisioning step; do not enable the units as part of it;
+2. verify real systemd socket activation, descriptor passing and orderly stop
+   in an isolated Debian Bookworm VM/container with systemd as PID 1;
+3. verify root-only directory and socket ownership/modes, including rejection
+   of symlink and pre-existing unsafe paths in that runtime environment;
+4. verify kernel `SO_PEERCRED` UID/GID checks on accepted real Unix sockets;
+5. prove the check-only service cannot mutate nftables or watchdog journal;
+6. measure whether `CAP_NET_ADMIN` is necessary and sufficient for `nft -c`,
+   and review all writable paths and sandbox directives;
+7. retain the implemented check-only orphan recovery without automatic retry;
+   design separate crash recovery for any future mutating rollback operation;
+8. keep both socket and service disabled by default until all gates pass.
 
 Passing these gates still does not enable firewall apply or actual rollback.
