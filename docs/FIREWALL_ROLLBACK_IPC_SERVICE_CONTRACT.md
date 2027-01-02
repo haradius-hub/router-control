@@ -119,7 +119,16 @@ The production storage paths are now fixed as follows:
 - watchdog journal, transaction lock and check-only progress:
   `/var/lib/router-control/firewall-watchdog`.
 
-Both directories must already exist, be root-owned and have mode 0700.
+Both directories must exist, be root-owned and have mode 0700. The release
+now ships `tmpfiles.d/router-control.conf`, which declares creation of the
+parent and both state directories with root ownership and mode 0700. On a
+Debian installation the administrator/package installation step can apply
+this declaration with `systemd-tmpfiles --create
+/usr/lib/tmpfiles.d/router-control.conf` (or the distribution's installed
+configuration path). This creates storage only: it does not enable or start
+either IPC unit. Existing paths must still be inspected before provisioning;
+a failed or ambiguous path check is a reason to stop, not to enable the
+service.
 The socket unit creates only its runtime parent directory
 `/run/router-control` with mode 0700. The service unit is deliberately
 not enabled by installation. The socket unit can be enabled explicitly by

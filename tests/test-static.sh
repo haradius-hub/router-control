@@ -320,3 +320,8 @@ grep -q 'ConditionPathIsDirectory=/var/lib/router-control/firewall-snapshots' "$
 grep -q 'ConditionPathIsDirectory=/var/lib/router-control/firewall-watchdog' "$ROOT_DIR/systemd/router-control-firewall-rollback-ipc.service"
 grep -q 'CapabilityBoundingSet=CAP_NET_ADMIN' "$ROOT_DIR/systemd/router-control-firewall-rollback-ipc.service"
 grep -q 'NoNewPrivileges=yes' "$ROOT_DIR/systemd/router-control-firewall-rollback-ipc.service"
+
+[[ -f "$ROOT_DIR/tmpfiles.d/router-control.conf" ]]
+grep -q '^d /var/lib/router-control 0700 root root -$' "$ROOT_DIR/tmpfiles.d/router-control.conf"
+grep -q '^d /var/lib/router-control/firewall-snapshots 0700 root root -$' "$ROOT_DIR/tmpfiles.d/router-control.conf"
+grep -q '^d /var/lib/router-control/firewall-watchdog 0700 root root -$' "$ROOT_DIR/tmpfiles.d/router-control.conf"
