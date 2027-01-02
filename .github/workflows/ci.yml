@@ -37,5 +37,16 @@ jobs:
               nft --version
               systemd-analyze --version
               systemd-analyze verify systemd/router-control-firewall-rollback-ipc.socket systemd/router-control-firewall-rollback-ipc.service
+              tmp_root="$(mktemp -d)"
+              trap 'rm -rf "$tmp_root"' EXIT
+              systemd-tmpfiles --root="$tmp_root" --create tmpfiles.d/router-control.conf
+              for path in \
+                "$tmp_root/var/lib/router-control" \
+                "$tmp_root/var/lib/router-control/firewall-snapshots" \
+                "$tmp_root/var/lib/router-control/firewall-watchdog"; do
+                test -d "$path"
+                test ! -L "$path"
+                test "$(stat -c '%a:%u:%g' "$path")" = "700:0:0"
+              done
               unshare --net --mount-proc python3 tests/integration/test_nftables_bookworm.py
             '
