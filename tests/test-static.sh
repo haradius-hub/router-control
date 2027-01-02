@@ -114,8 +114,6 @@ grep -q "root" "$ROOT_DIR/docs/MODULE_TRUST_SECURITY.md"
 grep -q "Ed25519" "$ROOT_DIR/docs/MODULE_TRUST_SECURITY.md"
 grep -q "Svátky a Easter Eggy" "$ROOT_DIR/modules/extra/easter_eggs.sh"
 grep -q "Ručníkový den" "$ROOT_DIR/lib/easter_eggs.py"
-echo "Statické testy router-control: OK"
-
 [[ -f "$ROOT_DIR/lib/access_control.py" ]]
 [[ -f "$ROOT_DIR/lib/monitoring_exporter.py" ]]
 [[ -f "$ROOT_DIR/tests/test_access_control.py" ]]
@@ -325,3 +323,5 @@ grep -q 'NoNewPrivileges=yes' "$ROOT_DIR/systemd/router-control-firewall-rollbac
 grep -q '^d /var/lib/router-control 0700 root root -$' "$ROOT_DIR/tmpfiles.d/router-control.conf"
 grep -q '^d /var/lib/router-control/firewall-snapshots 0700 root root -$' "$ROOT_DIR/tmpfiles.d/router-control.conf"
 grep -q '^d /var/lib/router-control/firewall-watchdog 0700 root root -$' "$ROOT_DIR/tmpfiles.d/router-control.conf"
+
+echo "Statické testy router-control: OK"
