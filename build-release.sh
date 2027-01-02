@@ -47,12 +47,12 @@ chmod 644 "$OUTPUT_DIR/$PACKAGE.tar.gz"
 (cd "$OUTPUT_DIR" && sha256sum "$PACKAGE.tar.gz" > "$PACKAGE.tar.gz.sha256")
 
 echo "[5/5] Ověření archivu..."
-tar -tzf "$OUTPUT_DIR/$PACKAGE.tar.gz" >/dev/null
+tar -tzf "$OUTPUT_DIR/$PACKAGE.tar.gz" > "$TMP_DIR/archive.list"
 for required in \
     "$PACKAGE/systemd/router-control-firewall-rollback-ipc.socket" \
     "$PACKAGE/systemd/router-control-firewall-rollback-ipc.service" \
     "$PACKAGE/lib/firewall_rollback_ipc_service.py"; do
-    tar -tzf "$OUTPUT_DIR/$PACKAGE.tar.gz" | grep -Fxq "$required" || {
+    grep -Fxq "$required" "$TMP_DIR/archive.list" || {
         echo "V archivu chybí povinná položka: $required" >&2
         exit 1
     }
